@@ -1,20 +1,20 @@
 /**
- * Cloudflare Worker: приймає заявки з сайту й надсилає їх у Telegram.
+- Cloudflare Worker: приймає заявки з сайту й надсилає їх у Telegram.
  *
- * Змінні (Settings -> Variables and Secrets у Cloudflare):
- *   BOT_TOKEN        (Secret)  токен бота від @BotFather
- *   CHAT_ID          (Secret)  id чату або групи, куди надходять заявки
- *   ALLOWED_ORIGINS  (Text)    адреси сайту через кому, напр.: https://ваш-домен.ua,https://ваш-логін.github.io
- *   SUPABASE_URL          (Text)    адреса проєкту CRM, https://xxxx.supabase.co
- *   SUPABASE_SERVICE_KEY  (Secret)  ключ service_role з Supabase (ніколи не додавайте його в код сайту)
- *   CRM_WEBHOOK_URL       (Text, необов'язково) додаткова адреса для пересилання заявок
- *   STALE_MINUTES         (Text, необов'язково) через скільки хвилин нагадати про заявку без відповіді (за замовчуванням 15)
- *   ESCALATE_MINUTES      (Text, необов'язково) через скільки хвилин надіслати друге, наполегливе нагадування (за замовчуванням 120)
- *   CRM_URL               (Text, необов'язково) адреса CRM для посилання в повідомленні
- *   TG_WEBHOOK_SECRET     (Secret)  довільний довгий рядок для захисту вебхука Telegram (етап 3, переписка)
- *   IG_VERIFY_TOKEN       (Secret)  довільний рядок для підтвердження вебхука Instagram у Meta
- *   IG_APP_SECRET         (Secret)  App Secret вашого застосунку Meta (для перевірки підпису вебхука)
- * Для нагадувань додайте Cron Trigger (Settings -> Triggers) на кожні 5 хвилин.
+- Змінні (Settings -> Variables and Secrets у Cloudflare):
+-   BOT_TOKEN        (Secret)  токен бота від @BotFather
+-   CHAT_ID          (Secret)  id чату або групи, куди надходять заявки
+-   ALLOWED_ORIGINS  (Text)    адреси сайту через кому, напр.: https://ваш-домен.ua,https://ваш-логін.github.io
+-   SUPABASE_URL          (Text)    адреса проєкту CRM, https://xxxx.supabase.co
+-   SUPABASE_SERVICE_KEY  (Secret)  ключ service_role з Supabase (ніколи не додавайте його в код сайту)
+-   CRM_WEBHOOK_URL       (Text, необов'язково) додаткова адреса для пересилання заявок
+-   STALE_MINUTES         (Text, необов'язково) через скільки хвилин нагадати про заявку без відповіді (за замовчуванням 15)
+-   ESCALATE_MINUTES      (Text, необов'язково) через скільки хвилин надіслати друге, наполегливе нагадування (за замовчуванням 120)
+-   CRM_URL               (Text, необов'язково) адреса CRM для посилання в повідомленні
+-   TG_WEBHOOK_SECRET     (Secret)  довільний довгий рядок для захисту вебхука Telegram (етап 3, переписка)
+-   IG_VERIFY_TOKEN       (Secret)  довільний рядок для підтвердження вебхука Instagram у Meta
+-   IG_APP_SECRET         (Secret)  App Secret вашого застосунку Meta (для перевірки підпису вебхука)
+- Для нагадувань додайте Cron Trigger (Settings -> Triggers) на кожні 5 хвилин.
  */
 const clip = (s, n = 500) => String(s == null ? '' : s).trim().slice(0, n);
 const esc = (s) => String(s).replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
@@ -253,10 +253,10 @@ async function handleSend(request, env, cors) {
     }
     const tok = await igToken(env);
     if (!tok) return json({ ok: false, error: 'no_token' }, 500, cors);
-    const ir = await fetch(IG_API + '/me/messages', {
+    const ir = await fetch(IG_API + '/' + (env.IG_PAGE_ID || 'me') + '/messages', {
       method: 'POST',
       headers: { Authorization: 'Bearer ' + tok.token, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ recipient: { id: cv.external_id }, message: { text } }),
+      body: JSON.stringify({ recipient: { id: cv.external_id }, messaging_type: 'RESPONSE', message: { text } }),
     });
     const ij = await ir.json().catch(() => ({}));
     if (!ir.ok) return json({ ok: false, error: 'instagram', detail: clip(ij.error && ij.error.message, 200) }, 502, cors);
@@ -298,7 +298,7 @@ async function handleSend(request, env, cors) {
 }
 
 // ===== Єдина переписка: Instagram (Instagram API with Instagram Login) =====
-const IG_API = 'https://graph.instagram.com/v25.0';
+const IG_API = 'https://graph.facebook.com/v27.0';
 async function hmacHex(secret, body) {
   const k = await crypto.subtle.importKey('raw', new TextEncoder().encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
   return [...new Uint8Array(await crypto.subtle.sign('HMAC', k, new TextEncoder().encode(body)))].map((b) => b.toString(16).padStart(2, '0')).join('');
@@ -323,6 +323,20 @@ async function handleInstagram(request, env) {
       if (!echo && tok) { const p = await fetch(IG_API + '/' + peer + '?fields=name,username', { headers: { Authorization: 'Bearer ' + tok.token } }); if (p.ok) { const j = await p.json(); name = j.name || null; username = j.username || null; } }
       const a = m.attachments && m.attachments[0], kinds = { image: 'фото', audio: 'голосове', video: 'відео' };
       const text = m.text || (a ? '[' + (kinds[a.type] || 'вкладення') + ']' : '[повідомлення]');
+      if (echo) {
+        // Ехо повідомлення, яке ми вже зберегли при відправці з CRM, не дублюємо.
+        // Невелика пауза: ехо може прийти раніше, ніж handleSend встигне записати рядок.
+        await new Promise((r) => setTimeout(r, 2000));
+        const cvr = await fetch(sbU(env, '/rest/v1/conversations?select=id&channel=eq.instagram&external_id=eq.' + encodeURIComponent(peer) + '&limit=1'), { headers: sbH(env) });
+        const cvRow = cvr.ok ? (await cvr.json().catch(() => []))[0] : null;
+        if (cvRow) {
+          const since = new Date(Date.now() - 5 * 60e3).toISOString();
+          const dr = await fetch(sbU(env, '/rest/v1/messages?select=id&direction=eq.out&sent_by=not.is.null&conversation_id=eq.' + cvRow.id +
+            '&text=eq.' + encodeURIComponent(clip(text, 4000)) + '&created_at=gte.' + encodeURIComponent(since) + '&limit=1'), { headers: sbH(env) });
+          const dup = dr.ok ? await dr.json().catch(() => []) : [];
+          if (dup.length) continue;
+        }
+      }
       const res = await rpc(env, 'inbox_add_message', { p_channel: 'instagram', p_external_id: peer, p_name: name, p_username: username, p_direction: echo ? 'out' : 'in',
         p_text: clip(text, 4000), p_ext_msg_id: String(m.mid), p_conn: null, p_at: new Date(+ev.timestamp || Date.now()).toISOString() });
       if (!res.ok) throw new Error('rpc');
@@ -376,7 +390,7 @@ async function checkStaleLeads(env, now = new Date()) {
 
 export { checkStaleLeads, handleTelegram, handleSend, handleInstagram, refreshIgToken };
 export default {
-  async scheduled(event, env, ctx) { ctx.waitUntil(Promise.all([checkStaleLeads(env), refreshIgToken(env)])); },
+  async scheduled(event, env, ctx) { ctx.waitUntil(checkStaleLeads(env)); },
 
   async fetch(request, env, ctx) {
     const path = new URL(request.url).pathname;
