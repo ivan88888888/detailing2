@@ -1,8 +1,3 @@
--- ============================================================================
--- Повний експорт метаданих схеми public у форматі єдиного JSON-об'єкта
--- Призначення: передача структури БД Supabase у контекст ШІ (Claude тощо)
--- ============================================================================
-
 [
   {
     "columns": [
@@ -2482,14 +2477,14 @@
       {
         "schemaname": "public",
         "tablename": "staff",
-        "policyname": "лише команда",
+        "policyname": "staff_select_team",
         "permissive": "PERMISSIVE",
         "roles": [
           "authenticated"
         ],
-        "cmd": "ALL",
-        "qual": "(auth.uid() = user_id)",
-        "with_check": "(auth.uid() = user_id)"
+        "cmd": "SELECT",
+        "qual": "is_staff()",
+        "with_check": null
       },
       {
         "schemaname": "public",
