@@ -30,9 +30,11 @@ function corsHeaders(origin, env) {
   };
 }
 
-function sendCorsHeaders(origin) {
+function sendCorsHeaders(origin, env) {
+  const allowed = String(env.ALLOWED_ORIGINS || '').split(',').map((s) => s.trim()).filter(Boolean);
+  if (!origin || allowed.indexOf(origin) === -1) return null;
   return {
-    'Access-Control-Allow-Origin': origin || '*',
+    'Access-Control-Allow-Origin': origin,
     'Access-Control-Allow-Methods': 'POST, OPTIONS',
     'Access-Control-Allow-Headers': 'Content-Type, Accept, Authorization',
     'Vary': 'Origin',
@@ -382,8 +384,9 @@ export default {
     const path = new URL(request.url).pathname;
     if (path === '/tg-webhook') return handleTelegram(request, env);
     if (path === '/ig-webhook') return handleInstagram(request, env);
-    if (path === '/tg-send' || path === '/chat-send') {
-      const sCors = sendCorsHeaders(request.headers.get('Origin'));
+   if (path === '/tg-send' || path === '/chat-send') {
+      const sCors = sendCorsHeaders(request.headers.get('Origin'), env);
+      if (!sCors) return json({ ok: false, error: 'forbidden' }, 403);
       if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: sCors });
       if (request.method !== 'POST') return json({ ok: false, error: 'method' }, 405, sCors);
       return handleSend(request, env, sCors);
