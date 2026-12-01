@@ -751,9 +751,21 @@
         } catch (err) { $('msg').textContent = 'Не вдалося надіслати: ' + (err.message === 'window_closed' ? 'минуло понад 24 години, Instagram не дозволяє відповісти з CRM' : err.message) + (WORKER_URL ? '' : ' (вкажіть WORKER_URL у файлі CRM)'); }
       };
       if ($('oc')) $('oc').onclick = () => { closeModal(); openClient(c.client_id); };
-      if ($('mk')) $('mk').onclick = async () => {
-        const { data, error } = await sb.from('clients').insert({ name: c.display_name || c.username || 'Клієнт', telegram: c.username ? '@' + c.username : null, source: 'telegram' }).select().single();
-        if (error) return $('msg').textContent = 'Помилка: ' + error.message; await sb.from('conversations').update({ client_id: data.id }).eq('id', c.id); closeModal(); openClient(data.id);
+  if ($('mk')) $('mk').onclick = async () => {
+        const ch = c.channel, wa = ch === 'whatsapp' ? '+' + c.external_id : null;
+        const row = {
+          name: c.display_name || c.username || 'Клієнт', source: ch,
+          telegram: ch === 'telegram' && c.username ? '@' + c.username : null,
+          instagram: ch === 'instagram' ? (c.username || null) : null,
+          phone: wa, whatsapp: wa
+        };
+        let { data, error } = await sb.from('clients').insert(row).select().single();
+        if (error && error.code === '23505' && wa) {
+          data = (await sb.from('clients').select('*').eq('phone', wa).single()).data; error = null;
+        }
+        if (error) return $('msg').textContent = 'Помилка: ' + error.message;
+        await sb.from('conversations').update({ client_id: data.id }).eq('id', c.id);
+        closeModal(); openClient(data.id);
       };
       if ($('lk')) $('lk').onclick = () => {
         modal(`<h2 class="mb-3 text-xl font-bold">Прив'язати до клієнта</h2><div class="grid gap-3"><input id="cs" type="search" placeholder="Ім'я або телефон" class="${INP}"><select id="cl" size="5" class="${INP}"></select><button id="go" class="${BTN}">Прив'язати</button></div>`);
