@@ -275,6 +275,7 @@ async function handleSend(request, env, cors) {
     return json({ ok: true }, 200, cors);
   }
 
+  if (cv.channel !== 'telegram') return json({ ok: false, error: 'channel_unsupported' }, 400, cors);
   const r = await tgApi(env, 'sendMessage', { chat_id: cv.external_id, text });
   if (!r.ok) return json({ ok: false, error: 'telegram', detail: clip(r.description, 200) }, 502, cors);
 
