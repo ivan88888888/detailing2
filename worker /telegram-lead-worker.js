@@ -1,20 +1,20 @@
 /**
-- Cloudflare Worker: приймає заявки з сайту й надсилає їх у Telegram.
+ * Cloudflare Worker: приймає заявки з сайту й надсилає їх у Telegram.
  *
-- Змінні (Settings -> Variables and Secrets у Cloudflare):
--   BOT_TOKEN        (Secret)  токен бота від @BotFather
--   CHAT_ID          (Secret)  id чату або групи, куди надходять заявки
--   ALLOWED_ORIGINS  (Text)    адреси сайту через кому, напр.: https://ваш-домен.ua,https://ваш-логін.github.io
--   SUPABASE_URL          (Text)    адреса проєкту CRM, https://xxxx.supabase.co
--   SUPABASE_SERVICE_KEY  (Secret)  ключ service_role з Supabase (ніколи не додавайте його в код сайту)
--   CRM_WEBHOOK_URL       (Text, необов'язково) додаткова адреса для пересилання заявок
--   STALE_MINUTES         (Text, необов'язково) через скільки хвилин нагадати про заявку без відповіді (за замовчуванням 15)
--   ESCALATE_MINUTES      (Text, необов'язково) через скільки хвилин надіслати друге, наполегливе нагадування (за замовчуванням 120)
--   CRM_URL               (Text, необов'язково) адреса CRM для посилання в повідомленні
--   TG_WEBHOOK_SECRET     (Secret)  довільний довгий рядок для захисту вебхука Telegram (етап 3, переписка)
--   IG_VERIFY_TOKEN       (Secret)  довільний рядок для підтвердження вебхука Instagram у Meta
--   IG_APP_SECRET         (Secret)  App Secret вашого застосунку Meta (для перевірки підпису вебхука)
-- Для нагадувань додайте Cron Trigger (Settings -> Triggers) на кожні 5 хвилин.
+ * Змінні (Settings -> Variables and Secrets у Cloudflare):
+ *   BOT_TOKEN        (Secret)  токен бота від @BotFather
+ *   CHAT_ID          (Secret)  id чату або групи, куди надходять заявки
+ *   ALLOWED_ORIGINS  (Text)    адреси сайту через кому, напр.: https://ваш-домен.ua,https://ваш-логін.github.io
+ *   SUPABASE_URL          (Text)    адреса проєкту CRM, https://xxxx.supabase.co
+ *   SUPABASE_SERVICE_KEY  (Secret)  ключ service_role з Supabase (ніколи не додавайте його в код сайту)
+ *   CRM_WEBHOOK_URL       (Text, необов'язково) додаткова адреса для пересилання заявок
+ *   STALE_MINUTES         (Text, необов'язково) через скільки хвилин нагадати про заявку без відповіді (за замовчуванням 15)
+ *   ESCALATE_MINUTES      (Text, необов'язково) через скільки хвилин надіслати друге, наполегливе нагадування (за замовчуванням 120)
+ *   CRM_URL               (Text, необов'язково) адреса CRM для посилання в повідомленні
+ *   TG_WEBHOOK_SECRET     (Secret)  довільний довгий рядок для захисту вебхука Telegram (етап 3, переписка)
+ *   IG_VERIFY_TOKEN       (Secret)  довільний рядок для підтвердження вебхука Instagram у Meta
+ *   IG_APP_SECRET         (Secret)  App Secret вашого застосунку Meta (для перевірки підпису вебхука)
+ * Для нагадувань додайте Cron Trigger (Settings -> Triggers) на кожні 5 хвилин.
  */
 const clip = (s, n = 500) => String(s == null ? '' : s).trim().slice(0, n);
 const esc = (s) => String(s).replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
@@ -111,7 +111,6 @@ async function sendTelegramMessage(env, text, replyToMessageId) {
   return { ok: true, messageId };
 }
 
-// Запис заявки в базу CRM (Supabase). Повертає null, якщо CRM ще не підключено.
 async function saveToCrm(d, env, tgMessageId = null) {
   if (!env.SUPABASE_URL || !env.SUPABASE_SERVICE_KEY) return null;
   const h = { apikey: env.SUPABASE_SERVICE_KEY, Authorization: 'Bearer ' + env.SUPABASE_SERVICE_KEY, 'Content-Type': 'application/json' };
@@ -140,7 +139,6 @@ async function saveToCrm(d, env, tgMessageId = null) {
   return r.ok;
 }
 
-// Публічний статус замовлення для клієнта: лише коли в CRM увімкнено "показувати клієнту". Без імен, телефонів і цін.
 async function handleStatus(token, env, cors) {
   if (!/^[a-f0-9]{32}$/.test(token || '') || !env.SUPABASE_URL || !env.SUPABASE_SERVICE_KEY) return json({ ok: false, error: 'not_found' }, 404, cors);
   const base = env.SUPABASE_URL.replace(/\/$/, ''), h = { apikey: env.SUPABASE_SERVICE_KEY, Authorization: 'Bearer ' + env.SUPABASE_SERVICE_KEY };
@@ -158,7 +156,6 @@ async function handleStatus(token, env, cors) {
   res.headers.set('Cache-Control', 'no-store'); return res;
 }
 
-// ===== Єдина переписка: Telegram Bot =====
 const sbH = (env) => ({ apikey: env.SUPABASE_SERVICE_KEY, Authorization: 'Bearer ' + env.SUPABASE_SERVICE_KEY, 'Content-Type': 'application/json' });
 const sbU = (env, p) => env.SUPABASE_URL.replace(/\/$/, '') + p;
 const tgApi = (env, method, body) => fetch('https://api.telegram.org/bot' + env.BOT_TOKEN + '/' + method, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).then((r) => r.json());
@@ -207,7 +204,6 @@ async function handleTelegram(request, env) {
   return new Response('ok');
 }
 
-// Відповідь із CRM: перевіряємо вхід користувача й що він у команді, потім шлемо від імені бота
 async function handleSend(request, env, cors) {
   if (!env.SUPABASE_URL || !env.SUPABASE_SERVICE_KEY || !env.BOT_TOKEN) {
     return json({ ok: false, error: 'config' }, 500, cors);
@@ -241,6 +237,10 @@ async function handleSend(request, env, cors) {
   const cvRows = await cvRes.json().catch(() => []);
   const cv = Array.isArray(cvRows) ? cvRows[0] : null;
   if (!cv) return json({ ok: false, error: 'not_found' }, 404, cors);
+
+  if (cv.channel !== 'telegram' && cv.channel !== 'instagram') {
+    return json({ ok: false, error: 'channel_unsupported', channel: cv.channel }, 400, cors);
+  }
 
   if (cv.channel === 'instagram') {
     const liRes = await fetch(
@@ -297,7 +297,6 @@ async function handleSend(request, env, cors) {
   return json({ ok: true }, 200, cors);
 }
 
-// ===== Єдина переписка: Instagram (Instagram API with Instagram Login) =====
 const IG_API = 'https://graph.facebook.com/v27.0';
 async function hmacHex(secret, body) {
   const k = await crypto.subtle.importKey('raw', new TextEncoder().encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
@@ -324,8 +323,6 @@ async function handleInstagram(request, env) {
       const a = m.attachments && m.attachments[0], kinds = { image: 'фото', audio: 'голосове', video: 'відео' };
       const text = m.text || (a ? '[' + (kinds[a.type] || 'вкладення') + ']' : '[повідомлення]');
       if (echo) {
-        // Ехо повідомлення, яке ми вже зберегли при відправці з CRM, не дублюємо.
-        // Невелика пауза: ехо може прийти раніше, ніж handleSend встигне записати рядок.
         await new Promise((r) => setTimeout(r, 2000));
         const cvr = await fetch(sbU(env, '/rest/v1/conversations?select=id&channel=eq.instagram&external_id=eq.' + encodeURIComponent(peer) + '&limit=1'), { headers: sbH(env) });
         const cvRow = cvr.ok ? (await cvr.json().catch(() => []))[0] : null;
@@ -344,7 +341,6 @@ async function handleInstagram(request, env) {
   } catch (e) { return new Response('error', { status: 500 }); }
   return new Response('ok');
 }
-// Токен Instagram живе 60 днів: раз на тиждень подовжуємо його автоматично
 async function refreshIgToken(env) {
   if (!env.SUPABASE_URL || !env.SUPABASE_SERVICE_KEY) return false;
   const t = await igToken(env); if (!t || Date.now() - new Date(t.updated_at) < 7 * 864e5) return false;
@@ -354,15 +350,13 @@ async function refreshIgToken(env) {
   return true;
 }
 
-// ===== Нагадування про заявки без відповіді =====
-// Працює лише в робочий час студії (Пн-Сб, 9:00-19:00 за Києвом), щоб не будити вночі.
 const WORK_DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'], WORK_FROM = 9, WORK_TO = 19;
 function kyivNow(now) {
   for (const tz of ['Europe/Kyiv', 'Europe/Kiev']) {
     try {
       const p = Object.fromEntries(new Intl.DateTimeFormat('en-GB', { timeZone: tz, weekday: 'short', hour: '2-digit', hour12: false }).formatToParts(now).map((x) => [x.type, x.value]));
       return { day: p.weekday, hour: parseInt(p.hour, 10) % 24 };
-    } catch (e) { /* пробуємо наступну назву зони */ }
+    } catch (e) {}
   }
   return null;
 }
