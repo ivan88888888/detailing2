@@ -341,14 +341,7 @@ async function handleInstagram(request, env) {
   } catch (e) { return new Response('error', { status: 500 }); }
   return new Response('ok');
 }
-async function refreshIgToken(env) {
-  if (!env.SUPABASE_URL || !env.SUPABASE_SERVICE_KEY) return false;
-  const t = await igToken(env); if (!t || Date.now() - new Date(t.updated_at) < 7 * 864e5) return false;
-  const r = await fetch('https://graph.instagram.com/refresh_access_token?grant_type=ig_refresh_token&access_token=' + encodeURIComponent(t.token)); if (!r.ok) return false;
-  const j = await r.json(); if (!j.access_token) return false;
-  await fetch(sbU(env, '/rest/v1/integration_tokens?channel=eq.instagram'), { method: 'PATCH', headers: sbH(env), body: JSON.stringify({ token: j.access_token, expires_at: new Date(Date.now() + (j.expires_in || 0) * 1000).toISOString(), updated_at: new Date().toISOString() }) });
-  return true;
-}
+
 
 const WORK_DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'], WORK_FROM = 9, WORK_TO = 19;
 function kyivNow(now) {
@@ -382,7 +375,7 @@ async function checkStaleLeads(env, now = new Date()) {
   return sent;
 }
 
-export { checkStaleLeads, handleTelegram, handleSend, handleInstagram, refreshIgToken };
+export { checkStaleLeads, handleTelegram, handleSend, handleInstagram };
 export default {
   async scheduled(event, env, ctx) { ctx.waitUntil(checkStaleLeads(env)); },
 
