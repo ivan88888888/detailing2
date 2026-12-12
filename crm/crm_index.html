@@ -189,6 +189,67 @@
       background: #ff5500;
       box-shadow: 0 0 12px 2px rgba(255, 85, 0, .65);
     }
+    /* ===== ПК: від 1024px (телефон не зачіпає) ===== */
+    @media (min-width: 1024px) {
+      :root { --side: 14rem; }
+      nav.app-nav { top: 0; right: auto; width: var(--side); flex-direction: column; justify-content: flex-start; gap: 2px; overflow: hidden; padding: 4.5rem .75rem 0; border-top: 0; border-right: 1px solid rgba(244,241,234,.14); -webkit-mask-image: none; mask-image: none; }
+      nav.app-nav::before { content: "Detailing Family IF"; top: 1.5rem; bottom: auto; left: 1.5rem; height: auto; background: none; font-weight: 700; color: #F4F1EA; }
+      nav.app-nav button { text-align: left; padding: .7rem .75rem; font-size: .875rem; border-radius: .75rem; }
+      nav.app-nav button:hover { background: rgba(255,255,255,.05); }
+      nav.app-nav button.is-active { background: rgba(255,85,0,.14); }
+      nav.app-nav .is-active::after { left: 0; right: auto; top: .6rem; bottom: .6rem; width: 3px; height: auto; }
+      nav.app-nav button > span { top: 50%; right: .6rem; transform: translateY(-50%); }
+      nav.app-nav #more-btn, #app #more-backdrop { display: none; }
+      #app #more-menu { display: block; left: .75rem; right: auto; bottom: .75rem !important; width: calc(var(--side) - 1.5rem); min-width: 0; padding: 0; border: 0; background: none; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+      #app #more-menu button { padding: .6rem .75rem; }
+
+      #app > main { max-width: none; margin: 0 0 0 var(--side); padding: 2rem 2.5rem 3rem; }
+      #view { max-width: 90rem; margin: 0 auto; }
+
+      #view[data-view="today"] #tb { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 1.5rem; align-items: start; }
+      #view #tb > *, #view #st > *, #view[data-view="clients"] #list > *, #view[data-view="stock"] #list > *, #view[data-view="price"] #list > * { margin: 0; min-width: 0; }
+
+      /* Ліди та замовлення: рядки замість карток */
+      #view:is([data-view="leads"], [data-view="orders"]) #list > button { display: grid; grid-template-columns: minmax(0,1.2fr) minmax(0,2fr) minmax(0,1.4fr) 6.5rem; gap: 1rem; align-items: center; padding: .75rem 1rem; border-radius: .75rem; }
+      #view:is([data-view="leads"], [data-view="orders"]) #list > button > div:first-child { display: contents; }
+      #view:is([data-view="leads"], [data-view="orders"]) #list > button > div { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+      #view:is([data-view="leads"], [data-view="orders"]) #list > button > div:nth-child(2) { order: 1; }
+      #view:is([data-view="leads"], [data-view="orders"]) #list > button > div:nth-child(3) { order: 2; }
+      #view:is([data-view="leads"], [data-view="orders"]) #list > button > div > span { order: 3; text-align: right; }
+
+      #view:is([data-view="clients"], [data-view="stock"]) #list { display: grid; grid-template-columns: repeat(auto-fill, minmax(17rem,1fr)); gap: .75rem; }
+      #view #list > p { grid-column: 1 / -1; }
+      #view[data-view="clients"] #q { max-width: 28rem; display: block; }
+
+      #view[data-view="cal"] > div:nth-child(2) { max-width: 28rem; }
+      #view[data-view="cal"] #list > button { display: grid; grid-template-columns: 10rem minmax(0,1fr); column-gap: 1rem; align-items: center; }
+      #view[data-view="cal"] #list > button > b { grid-row: 1 / 3; border-right: 2px solid #FF5500; }
+      #view[data-view="cal"] #list > button > div { grid-column: 2; }
+
+      #view[data-view="price"] #list { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 1.5rem; align-items: start; }
+
+      #view[data-view="stats"] #st { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 1.5rem; align-items: start; }
+      #view[data-view="stats"] #st > div:first-child, #view[data-view="stats"] #st > p { grid-column: 1 / -1; }
+      #view[data-view="stats"] #st > div:first-child { grid-template-columns: repeat(5, minmax(0,1fr)); }
+
+      #view #lf2 { grid-template-columns: repeat(2, minmax(0,1fr)); column-gap: 1.25rem; align-items: end; max-width: 60rem; }
+      #view #lf2 > :is(h2, p, button) { grid-column: 1 / -1; }
+
+      /* Мультичат: список зліва, розмова справа */
+      #view[data-view="chat"] { margin: 0; max-width: 20rem; }
+      #mod:has(#sf2) { left: calc(var(--side) + 24rem); padding: 0; overflow: hidden; background: #17181B; border-left: 1px solid rgba(244,241,234,.14); }
+      #mod:has(#sf2) > div { display: flex; flex-direction: column; height: 100%; max-width: none; margin: 0; border-radius: 0; }
+      #mod:has(#sf2) #thr { flex: 1; min-height: 0; max-height: none; }
+
+      /* Картки клієнта, замовлення, ліда: дві колонки */
+      #mod:has(.dk-cols) > div { max-width: 62rem; }
+      .dk-cols { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 2rem; align-items: start; }
+      .dk-cols > div > :first-child { margin-top: .75rem; }
+    }
+
+    @media (min-width: 1440px) {
+      #view[data-view="today"] #tb { grid-template-columns: repeat(3, minmax(0,1fr)); }
+    }
   </style>
 </head>
 
@@ -245,6 +306,7 @@
 
     /* ===== Каркас ===== */
     function render() {
+      if ($('sf2')) closeModal();
       const prevNav = document.querySelector('.app-nav');
       const navScrollLeft = prevNav ? prevNav.scrollLeft : 0;
 
@@ -275,6 +337,7 @@
   ${mainTabs.map(([k, l]) => `<button data-tab="${k}" class="font-semibold ${tab === k ? 'is-active text-accent' : 'text-mist/70'}">${l}</button>`).join('')}
   <button id="more-btn" type="button" aria-expanded="false" class="font-semibold ${isExtraActive ? 'is-active text-accent' : 'text-mist/70'}">Ще</button></nav>`;
 
+      $('view').dataset.view = tab;
       const nextNav = document.querySelector('.app-nav');
       if (nextNav && navScrollLeft) nextNav.scrollLeft = navScrollLeft;
 
@@ -331,12 +394,12 @@
     }
     function openLead(l) {
       const m = modal(`<div class="flex justify-between"><h2 class="text-xl font-bold">${esc(l.name)}</h2><button id="x" class="text-2xl leading-none text-mist/60" aria-label="Закрити">&times;</button></div>
-  <p class="mt-1 text-sm text-mist/80">${esc(l.contact_method)}: ${esc(l.contact)} · ${fmt(l.created_at)}</p><div class="mt-3 flex flex-wrap gap-2">${links({ contact: l.contact }, l.contact_method)}</div>
+  <div class="dk-cols"><div><p class="mt-1 text-sm text-mist/80">${esc(l.contact_method)}: ${esc(l.contact)} · ${fmt(l.created_at)}</p><div class="mt-3 flex flex-wrap gap-2">${links({ contact: l.contact }, l.contact_method)}</div>
   <dl class="mt-4 space-y-1 text-sm">${[['Послуга', l.service_interest], ['Авто', [l.car, l.car_class].filter(Boolean).join(', ')], ['Зручний час', l.preferred_time], ['Побажання', l.comment], ['Джерело', [l.utm_source, l.utm_medium, l.utm_campaign].filter(Boolean).join(' / ') || 'пряме'], ['Згода на пропозиції', l.consent_marketing ? 'так' : 'ні']].map(([k, v]) => v ? `<div><dt class="inline text-mist/60">${k}: </dt><dd class="inline">${esc(v)}</dd></div>` : '').join('')}</dl>
-  <div class="mt-5 grid gap-3"><select id="st" class="${INP}">${Object.entries(ST).map(([k, v]) => `<option value="${k}" ${l.status === k ? 'selected' : ''}>${v}</option>`).join('')}</select>
+  </div><div><div class="mt-5 grid gap-3"><select id="st" class="${INP}">${Object.entries(ST).map(([k, v]) => `<option value="${k}" ${l.status === k ? 'selected' : ''}>${v}</option>`).join('')}</select>
   <input id="lr" class="${INP}" placeholder="Причина відмови (якщо не підійшло)" value="${esc(l.lost_reason)}"><label class="text-sm text-mist/70">Наступний контакт<input id="nc" type="date" class="${INP} mt-1" value="${esc(l.next_contact_at)}"></label>
   <select id="as" class="${INP}"><option value="">Відповідальний: не призначено</option>${staff.map(s => `<option value="${s.user_id}" ${l.assignee === s.user_id ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}</select>
-  <button id="sv" class="${BTN}">Зберегти</button>${l.client_id ? '' : `<button id="mk" class="${BTN2}">Створити клієнта із заявки</button>`}<p id="msg" class="text-sm text-mist/70"></p></div>`);
+  <button id="sv" class="${BTN}">Зберегти</button>${l.client_id ? '' : `<button id="mk" class="${BTN2}">Створити клієнта із заявки</button>`}<p id="msg" class="text-sm text-mist/70"></p></div></div></div>`);
       $('x').onclick = closeModal;
       $('sv').onclick = async () => {
         const st = $('st').value, up = { status: st, lost_reason: $('lr').value || null, next_contact_at: $('nc').value || null, assignee: $('as').value || null };
@@ -392,12 +455,12 @@
       const [c, cars, tl] = await Promise.all([sb.from('clients').select('*').eq('id', id).single(), sb.from('cars').select('*').eq('client_id', id), sb.from('timeline').select('*').eq('client_id', id).order('created_at', { ascending: false }).limit(50)]);
       if (c.error) return; const k = c.data;
       const m = modal(`<div class="flex justify-between"><h2 class="text-xl font-bold">${esc(k.name)}</h2><button id="x" class="text-2xl leading-none text-mist/60" aria-label="Закрити">&times;</button></div>
-  <p class="mt-1 text-sm text-mist/80">${esc([k.phone, k.telegram, k.viber, k.email].filter(Boolean).join(' · '))}</p><div class="mt-3 flex flex-wrap gap-2">${links(k, '')}</div>
+  <div class="dk-cols"><div><p class="mt-1 text-sm text-mist/80">${esc([k.phone, k.telegram, k.viber, k.email].filter(Boolean).join(' · '))}</p><div class="mt-3 flex flex-wrap gap-2">${links(k, '')}</div>
   <p class="mt-3 text-xs text-mist/60">Згода на обробку: ${k.consent_processing ? 'так' : 'ні'} · на пропозиції: ${k.consent_marketing ? 'так' : 'ні'}${k.source ? ' · джерело: ' + esc(k.source) : ''}</p>
   <button id="no2" class="${BTN2} mt-4 w-full">Нове замовлення</button><button id="bn" class="${BTN2} mt-2 w-full">Бонуси та рекомендації</button><h3 class="mt-5 font-bold">Авто</h3><div class="mt-2 space-y-1 text-sm">${cars.data.length ? cars.data.map(a => `<div>${esc([a.brand, a.model, a.car_class, a.color, a.plate].filter(Boolean).join(' · '))}</div>`).join('') : '<span class="text-mist/60">Немає</span>'}</div>
   <form id="cf" class="mt-3 grid grid-cols-2 gap-2"><input name="model" required placeholder="Марка і модель" class="${INP} col-span-2"><select name="cls" class="${INP}"><option value="">Клас</option><option>Седан</option><option>Кросовер</option><option>Позашляховик</option></select><input name="plate" placeholder="Номер" class="${INP}"><button class="${BTN2} col-span-2">Додати авто</button></form>
-  <h3 class="mt-5 font-bold">Історія</h3><form id="nf2" class="mt-2 flex gap-2"><input name="t" required placeholder="Нотатка" class="${INP}"><button class="${BTN} px-4">+</button></form>
-  <div class="mt-3 space-y-2 text-sm">${tl.data.map(e => `<div class="border-l-2 border-accent pl-3"><span class="text-xs text-mist/60">${fmt(e.created_at)}</span><br>${esc(e.text)}</div>`).join('') || '<span class="text-mist/60">Поки порожньо</span>'}</div>`);
+  </div><div><h3 class="mt-5 font-bold">Історія</h3><form id="nf2" class="mt-2 flex gap-2"><input name="t" required placeholder="Нотатка" class="${INP}"><button class="${BTN} px-4">+</button></form>
+  <div class="mt-3 space-y-2 text-sm">${tl.data.map(e => `<div class="border-l-2 border-accent pl-3"><span class="text-xs text-mist/60">${fmt(e.created_at)}</span><br>${esc(e.text)}</div>`).join('') || '<span class="text-mist/60">Поки порожньо</span>'}</div></div></div>`);
       $('x').onclick = closeModal;
       $('no2').onclick = () => { closeModal(); newOrder(id); };
       $('bn').onclick = () => { closeModal(); openBonus(id); };
@@ -472,16 +535,16 @@
       const t = calc(items, od.usd_rate, od.discount_uah), next = OSN[OSN.indexOf(od.status) + 1];
       if (!LS) await loadLoyalty(); const bal = (await clientBonus(od.client_id)).balance, maxB = Math.floor(Math.max(0, Math.min(bal, t.total * (+LS.max_pay_share_percent) / 100)));
       modal(`<div class="flex justify-between"><div><h2 class="text-xl font-bold">${esc(od.clients.name)}</h2><p class="text-sm text-mist/70">${esc(od.cars ? [od.cars.model, od.cars.plate].filter(Boolean).join(' · ') : 'авто не вказано')} · ${OS[od.status]}</p></div><button id="x" class="text-2xl leading-none text-mist/60" aria-label="Закрити">&times;</button></div>
-  <h3 class="mt-4 font-bold">Послуги</h3><div class="mt-2 space-y-1 text-sm">${items.map(i => `<div class="flex items-center justify-between gap-2 rounded-xl bg-canvas px-3 py-2"><span>${esc(i.name)} × ${i.qty}</span><span class="shrink-0">${i.price} ${i.currency === 'USD' ? '$' : 'грн'}<button data-rm="${i.id}" class="ml-2 text-mist/50" aria-label="Видалити">&times;</button></span></div>`).join('') || '<span class="text-mist/60">Поки порожньо</span>'}</div>
+  <div class="dk-cols"><div><h3 class="mt-4 font-bold">Послуги</h3><div class="mt-2 space-y-1 text-sm">${items.map(i => `<div class="flex items-center justify-between gap-2 rounded-xl bg-canvas px-3 py-2"><span>${esc(i.name)} × ${i.qty}</span><span class="shrink-0">${i.price} ${i.currency === 'USD' ? '$' : 'грн'}<button data-rm="${i.id}" class="ml-2 text-mist/50" aria-label="Видалити">&times;</button></span></div>`).join('') || '<span class="text-mist/60">Поки порожньо</span>'}</div>
   <form id="af" class="mt-3 grid grid-cols-[1fr_5rem] gap-2"><select id="sv" class="${INP} col-span-2"><option value="">Додати послугу…</option>${services.filter(s => s.active).map(s => `<option value="${s.id}">${esc(s.category)}: ${esc(s.name)}</option>`).join('')}</select><input id="pr" type="number" step="any" min="0" placeholder="Ціна" class="${INP}"><input id="qt" type="number" step="any" min="0.1" value="1" class="${INP}"><button class="${BTN2} col-span-2">Додати</button></form>
   <h3 class="mt-5 font-bold">Фото</h3><div id="ph" class="mt-2 space-y-3"></div>
-  <div class="mt-4 rounded-xl bg-canvas p-3"><label class="flex gap-3 text-sm"><input id="sh" type="checkbox" class="mt-0.5 h-5 w-5 accent-accent" ${od.share_status ? 'checked' : ''}>Показувати клієнту статус і фото за посиланням</label><button id="lk" type="button" class="${BTN2} mt-3 w-full text-sm ${od.share_status ? '' : 'hidden'}">Поділитися посиланням</button></div>
+  </div><div><div class="mt-4 rounded-xl bg-canvas p-3"><label class="flex gap-3 text-sm"><input id="sh" type="checkbox" class="mt-0.5 h-5 w-5 accent-accent" ${od.share_status ? 'checked' : ''}>Показувати клієнту статус і фото за посиланням</label><button id="lk" type="button" class="${BTN2} mt-3 w-full text-sm ${od.share_status ? '' : 'hidden'}">Поділитися посиланням</button></div>
   <div class="mt-4 grid gap-3"><div class="grid grid-cols-2 gap-2"><label class="text-sm text-mist/70">Знижка, грн<input id="ds" type="number" min="0" class="${INP} mt-1" value="${od.discount_uah || 0}"></label><label class="text-sm text-mist/70">Коеф. витрат матеріалів<input id="mf" type="number" step="any" min="0" class="${INP} mt-1" value="${od.material_factor ?? 1}"></label>${hasUsd ? `<label class="text-sm text-mist/70">Курс $, грн<input id="rt" type="number" step="any" min="0" class="${INP} mt-1" value="${od.usd_rate || ''}"></label>` : ''}</div>
   <p class="text-lg font-bold">Разом: ${Math.round(t.total)} грн${t.need ? ' <span class="text-sm font-normal text-mist/70">(вкажіть курс $)</span>' : ''}</p>${od.stock_deducted ? `<p class="text-sm text-mist/70">Матеріали ${Math.round(od.materials_cost_uah || 0)} грн · робота ${Math.round(od.labor_cost_uah || 0)} грн · маржа ${Math.round(t.total - (od.bonus_used_uah || 0) - (od.materials_cost_uah || 0) - (od.labor_cost_uah || 0))} грн</p>` : ''}
   ${od.status !== 'delivered' && maxB > 0 ? `<label class="text-sm text-mist/70">Списати бонуси, грн (доступно ${Math.floor(bal)}, максимум ${maxB})<input id="bu" type="number" min="0" max="${maxB}" class="${INP} mt-1" value="${od.bonus_used_uah || 0}"></label>` : ''}${od.bonus_used_uah > 0 ? `<p class="text-sm">До сплати: ${Math.round(t.total - od.bonus_used_uah)} грн (бонусами ${od.bonus_used_uah} грн)</p>` : ''}
   <div class="grid grid-cols-2 gap-2"><select id="pm" class="${INP}"><option value="">Оплата…</option>${[['cash', 'Готівка'], ['card', 'Картка'], ['transfer', 'Переказ']].map(([k, v]) => `<option value="${k}" ${od.payment_method === k ? 'selected' : ''}>${v}</option>`).join('')}</select><input id="pd" type="number" min="0" placeholder="Сплачено, грн" class="${INP}" value="${od.paid_uah ?? ''}"></div>
   <textarea id="in" rows="2" placeholder="Стан авто при отриманні" class="${INP}">${esc(od.intake_notes)}</textarea><textarea id="dn" rows="2" placeholder="Нотатки при видачі" class="${INP}">${esc(od.delivery_notes)}</textarea>
-  <button id="sv2" class="${BTN}">Зберегти</button>${next ? `<button id="nx" class="${BTN2}">Статус: ${OS[next]}</button>` : ''}<p id="msg" class="text-sm text-mist/80"></p></div>`);
+  <button id="sv2" class="${BTN}">Зберегти</button>${next ? `<button id="nx" class="${BTN2}">Статус: ${OS[next]}</button>` : ''}<p id="msg" class="text-sm text-mist/80"></p></div></div></div>`);
       $('x').onclick = closeModal;
       renderPhotos(id, ph.data || [], $('ph'));
       $('sh').onchange = async e => { await sb.from('orders').update({ share_status: e.target.checked }).eq('id', id); $('lk').classList.toggle('hidden', !e.target.checked); };
@@ -734,21 +797,22 @@
         boxClass: 'mx-auto my-2 max-w-2xl rounded-2xl bg-card p-3.5 sm:my-4 sm:p-5'
       });
       $('x').onclick = closeModal;
+      const thr = $('thr');
       const load = async () => {
-        if (!$('thr')) return; const { data } = await sb.from('messages').select('*').eq('conversation_id', c.id).order('created_at').limit(200), box = $('thr'), end = box.scrollTop + box.clientHeight >= box.scrollHeight - 40;
+        if (!thr.isConnected) return; const { data } = await sb.from('messages').select('*').eq('conversation_id', c.id).order('created_at').limit(200); if (!thr.isConnected) return; const box = thr, end = box.scrollTop + box.clientHeight >= box.scrollHeight - 40;
         box.innerHTML = (data || []).map(m => `<div class="flex ${m.direction === 'out' ? 'justify-end' : ''}"><div class="max-w-[85%] rounded-2xl px-3 py-2 ${m.direction === 'out' ? 'bg-accent text-canvas' : 'bg-card'}"><div class="whitespace-pre-wrap break-words">${esc(m.text)}</div><div class="mt-1 text-[10px] opacity-60">${fmt(m.created_at)}</div></div></div>`).join('') || '<span class="text-mist/60">Повідомлень немає</span>';
         if (c.channel === 'instagram') { const li = (data || []).filter(m => m.direction === 'in').pop(), left = li ? 864e5 - (Date.now() - new Date(li.created_at)) : 0; $('win').textContent = left > 0 ? `Відповісти в Instagram можна ще ${Math.floor(left / 36e5)} год ${Math.floor(left % 36e5 / 6e4)} хв` : 'Минуло понад 24 години від останнього повідомлення клієнта: Instagram не дозволяє відповісти з CRM. Відповідайте в застосунку Instagram.'; $('sf2').querySelector('button').disabled = left <= 0; }
         if (end) box.scrollTop = box.scrollHeight; await sb.from('conversations').update({ unread: 0 }).eq('id', c.id).gt('unread', 0);
       };
-      await load(); $('thr').scrollTop = $('thr').scrollHeight; const timer = setInterval(() => { $('thr') ? load() : clearInterval(timer); }, 10000);
+      await load(); if (!thr.isConnected) return; thr.scrollTop = thr.scrollHeight; const timer = setInterval(() => { thr.isConnected ? load() : clearInterval(timer); }, 10000);
       $('sf2').onsubmit = async e => {
-        e.preventDefault(); const f = e.target, text = f.t.value.trim(); if (!text) return; $('msg').textContent = 'Надсилаємо…';
+        e.preventDefault(); const f = e.target, text = f.t.value.trim(); if (!text) return; const out = $('msg'); out.textContent = 'Надсилаємо…';
         try {
           const tok = (await sb.auth.getSession()).data.session.access_token;
           const r = await fetch(WORKER_URL + '/chat-send', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + tok }, body: JSON.stringify({ conversation_id: c.id, text }) });
           if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || r.status);
-          f.t.value = ''; $('msg').textContent = ''; load();
-        } catch (err) { $('msg').textContent = 'Не вдалося надіслати: ' + (err.message === 'window_closed' ? 'минуло понад 24 години, Instagram не дозволяє відповісти з CRM' : err.message) + (WORKER_URL ? '' : ' (вкажіть WORKER_URL у файлі CRM)'); }
+          f.t.value = ''; out.textContent = ''; load();
+        } catch (err) { out.textContent = 'Не вдалося надіслати: ' + (err.message === 'window_closed' ? 'минуло понад 24 години, Instagram не дозволяє відповісти з CRM' : err.message) + (WORKER_URL ? '' : ' (вкажіть WORKER_URL у файлі CRM)'); }
       };
       if ($('oc')) $('oc').onclick = () => { closeModal(); openClient(c.client_id); };
   if ($('mk')) $('mk').onclick = async () => {
