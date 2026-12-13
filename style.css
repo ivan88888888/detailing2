@@ -66,11 +66,6 @@ body.menu-open .site-header {
 
 /* Мобільне меню */
 .mobile-menu {
-  opacity: 0; visibility: hidden; transform: translateY(-12px);
-  transition: opacity .3s ease, transform .3s ease, visibility 0s linear .3s;
-}
-/* Мобільне меню */
-.mobile-menu {
   --menu-ease: cubic-bezier(0.22, 1, 0.36, 1);
   opacity: 0;
   visibility: hidden;
