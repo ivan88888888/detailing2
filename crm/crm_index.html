@@ -201,9 +201,9 @@
       nav.app-nav .app-brand span { color: #FF5500; }
       nav.app-nav button, #app #more-menu button { display: flex; align-items: center; flex: 0 0 2.5rem; height: 2.5rem; padding: 0 .75rem; border-radius: .6rem; text-align: left; font-size: .875rem; font-weight: 600; color: #C9CBD0; background: transparent; }
       nav.app-nav button:hover, #app #more-menu button:hover { background: rgba(255,255,255,.07); color: #FFFFFF; }
-      nav.app-nav button.is-active, #app #more-menu button.text-accent-ink { color: #FF5500; background: rgba(255,85,0,.16); box-shadow: inset 3px 0 0 #FF5500; }
+      nav.app-nav button.is-active, #app #more-menu button.text-accent-ink { color: #FFFFFF; background: rgba(255,255,255,.10); box-shadow: none; }
       nav.app-nav .is-active::after { content: none; }
-      nav.app-nav button > span { position: absolute; top: 50%; right: .6rem; transform: translateY(-50%); }
+      nav.app-nav button > .nav-badge { position: absolute; top: 50%; right: .6rem; transform: translateY(-50%); }
       nav.app-nav #more-btn, #app #more-backdrop { display: none; }
       #app #more-menu { display: flex; flex-direction: column; gap: 2px; position: fixed; left: 0; right: auto; top: calc(4.5rem + var(--main-n, 6) * (2.5rem + 2px) + .25rem); bottom: 0 !important; width: var(--side); min-width: 0; overflow-y: auto; padding: .5rem .75rem .75rem; border: 0; border-radius: 0; border-top: 1px solid rgba(255,255,255,.12); margin: 0; background: #17181B; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
       #app #more-menu > div { flex: 0 0 auto; margin: auto 0 .25rem; border-color: rgba(255,255,255,.12); }
@@ -266,6 +266,35 @@
     /* Світла тема: відділяємо білі картки від фону */
     #view .bg-card { box-shadow: 0 0 0 1px #E3E4E6; }
     #mod > div.bg-card { border: 1px solid #E3E4E6; }
+    /* ===== ПК: іконки, шапка, згортання меню ===== */
+    @media (min-width: 1024px) {
+      :root { --nav-w: 14rem; --side: var(--nav-w); }
+      html.nav-collapsed { --side: 0px; }
+
+      nav.app-nav button, #app #more-menu button { gap: 12px; white-space: nowrap; }
+      nav.app-nav button > svg, #app #more-menu button > svg { flex: none; width: 20px; height: 20px; }
+
+      nav.app-nav, #app #more-menu { width: var(--nav-w); transition: transform .25s ease, visibility .25s; }
+      html.nav-collapsed nav.app-nav, html.nav-collapsed #app #more-menu { transform: translateX(-100%); visibility: hidden; }
+
+      .app-top { position: sticky; top: 0; z-index: 10; align-items: center; height: 56px; margin-left: var(--side); padding: 0 1rem; background: #FFFFFF; border-bottom: 1px solid #E3E4E6; transition: margin-left .25s ease; }
+      .app-toggle { display: flex; flex: none; align-items: center; justify-content: center; width: 36px; height: 36px; margin-right: .75rem; border-radius: .5rem; color: #55585F; }
+      .app-toggle:hover { background: #F0F1F3; color: #17181B; }
+      .app-toggle:focus-visible { outline: 2px solid #FF5500; outline-offset: 1px; }
+      .app-title { font-size: 18px; font-weight: 600; white-space: nowrap; }
+      .app-date { margin-left: 16px; font-size: 14px; font-weight: 500; color: #55585F; white-space: nowrap; }
+
+      #app > main { min-height: calc(100dvh - 56px); padding-top: 1.5rem; transition: margin-left .25s ease; }
+      #mod:has(#sf2) { transition: left .25s ease; }
+
+      /* Назва розділу вже є в шапці */
+      #view > h1, #view > div:first-child > h1 { display: none; }
+      #view > div:first-child:has(> h1) { justify-content: flex-end; }
+    }
+
+    @media (min-width: 1024px) and (prefers-reduced-motion: reduce) {
+      nav.app-nav, #app #more-menu, .app-top, #app > main, #mod:has(#sf2) { transition: none; }
+    }
   </style>
 </head>
 
@@ -321,38 +350,81 @@
     }
 
     /* ===== Каркас ===== */
+    const svgAttr = 'viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"';
+    const ico = d => `<svg class="nav-ico hidden lg:block" ${svgAttr}>${d}</svg>`;
+    const ICO = {
+      today: ico('<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>'),
+      leads: ico('<path d="M3 4h18l-7 8.5V19l-4 2v-8.5z"/>'),
+      chat: ico('<path d="M14 9a2 2 0 0 1-2 2H6l-4 4V4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2z"/><path d="M18 9h2a2 2 0 0 1 2 2v11l-4-4h-6a2 2 0 0 1-2-2v-1"/>'),
+      clients: ico('<circle cx="9" cy="7" r="4"/><path d="M2 21v-2a4 4 0 0 1 4-4h6a4 4 0 0 1 4 4v2M16 3.1a4 4 0 0 1 0 7.8M22 21v-2a4 4 0 0 0-3-3.9"/>'),
+      cal: ico('<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/>'),
+      orders: ico('<rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2M8 12h8M8 16h6"/>'),
+      stock: ico('<path d="M21 8l-9-5-9 5v8l9 5 9-5zM3 8l9 5 9-5M12 13v8"/>'),
+      price: ico('<path d="M12 2H2v10l9.3 9.3a2.4 2.4 0 0 0 3.4 0l6.6-6.6a2.4 2.4 0 0 0 0-3.4z"/><path d="M7 7h.01"/>'),
+      stats: ico('<path d="M3 3v18h18M8 17v-4M13 17V7M18 17V9"/>'),
+      loyalty: ico('<rect x="3" y="8" width="18" height="4" rx="1"/><path d="M12 8v13M5 12v9h14v-9M7.5 8a2.5 2.5 0 0 1 0-5C11 3 12 8 12 8s1-5 4.5-5a2.5 2.5 0 0 1 0 5"/>'),
+      out: ico('<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/>')
+    };
+
+    const WDAYS = ['Неділя', 'Понеділок', 'Вівторок', 'Середа', 'Четвер', 'П’ятниця', 'Субота'];
+    const MONTHS = ['січ.', 'лют.', 'бер.', 'квіт.', 'трав.', 'черв.', 'лип.', 'серп.', 'вер.', 'жовт.', 'лист.', 'груд.'];
+    const headDate = (d = new Date()) => `Сьогодні - ${WDAYS[d.getDay()]} ${d.getDate()} ${MONTHS[d.getMonth()]}`;
+
+    const NAV_KEY = 'dfif_nav_collapsed';
+    let navCollapsed = false;
+    try { navCollapsed = localStorage.getItem(NAV_KEY) === '1'; } catch (e) { }
+    function applyNav() {
+      document.documentElement.classList.toggle('nav-collapsed', navCollapsed);
+      const b = $('nav-toggle'); if (!b) return;
+      const label = navCollapsed ? 'Розгорнути меню' : 'Згорнути меню';
+      b.setAttribute('aria-label', label); b.title = label;
+      b.setAttribute('aria-expanded', String(!navCollapsed));
+    }
+
     function render() {
       if ($('sf2')) closeModal();
       const prevNav = document.querySelector('.app-nav');
       const navScrollLeft = prevNav ? prevNav.scrollLeft : 0;
 
       const mainTabs = [
-        ['today', 'Сьогодні'],
-        ['leads', 'Ліди'],
-        ['chat', 'Мультичат'],
-        ['clients', 'Клієнти'],
-        ['cal', 'Календар'],
-        ['orders', 'Замовлення']
+        ['today', 'Сьогодні', ICO.today],
+        ['leads', 'Ліди', ICO.leads],
+        ['chat', 'Мультичат', ICO.chat],
+        ['clients', 'Клієнти', ICO.clients],
+        ['cal', 'Календар', ICO.cal],
+        ['orders', 'Замовлення', ICO.orders]
       ];
       const extraTabs = [
-        ['stock', 'Склад'],
-        ['price', 'Прайс'],
-        ['stats', 'Аналітика'],
-        ['loyalty', 'Бонуси']
+        ['stock', 'Склад', ICO.stock],
+        ['price', 'Прайс', ICO.price],
+        ['stats', 'Аналітика', ICO.stats],
+        ['loyalty', 'Бонуси', ICO.loyalty]
       ];
       const isExtraActive = extraTabs.some(([k]) => k === tab);
+      const title = [...mainTabs, ...extraTabs].find(([k]) => k === tab)[1];
 
-      app.innerHTML = `<main class="mx-auto min-h-dvh max-w-3xl bg-canvas px-4 pb-28 pt-4"><div id="view"></div></main>
+      app.innerHTML = `<header class="app-top hidden lg:flex">
+    <button id="nav-toggle" type="button" class="app-toggle"><svg width="20" height="20" ${svgAttr}><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18"/></svg></button>
+    <span class="app-title">${title}</span>${tab === 'today' ? `<span class="app-date">${headDate()}</span>` : ''}
+  </header>
+  <main class="mx-auto min-h-dvh max-w-3xl bg-canvas px-4 pb-28 pt-4"><div id="view"></div></main>
   <div id="more-backdrop" class="fixed inset-0 z-20 hidden bg-black/25"></div>
   <div id="more-menu" class="fixed right-3 z-30 hidden min-w-[12rem] rounded-2xl border border-ink/15 bg-card/95 p-1.5 shadow-2xl backdrop-blur-xl" style="bottom:calc(4rem + env(safe-area-inset-bottom))">
-    ${extraTabs.map(([k, l]) => `<button data-tab="${k}" class="flex w-full items-center justify-between rounded-xl px-4 py-3 text-left text-sm font-semibold ${tab === k ? 'bg-accent/15 text-accent-ink' : 'text-ink hover:bg-ink/5'}">${l}</button>`).join('')}
+    ${extraTabs.map(([k, l, i]) => `<button data-tab="${k}" class="flex w-full items-center justify-between rounded-xl px-4 py-3 text-left text-sm font-semibold ${tab === k ? 'bg-accent/15 text-accent-ink' : 'text-ink hover:bg-ink/5'}">${i}<span class="nav-label">${l}</span></button>`).join('')}
     <div class="my-1 border-t border-ink/10"></div>
-    <button id="out" class="flex w-full items-center rounded-xl px-4 py-3 text-left text-sm font-semibold text-mist hover:bg-ink/5">Вийти</button>
+    <button id="out" class="flex w-full items-center rounded-xl px-4 py-3 text-left text-sm font-semibold text-mist hover:bg-ink/5">${ICO.out}<span class="nav-label">Вийти</span></button>
   </div>
   <nav class="app-nav fixed inset-x-0 bottom-0 z-20" style="padding-bottom:env(safe-area-inset-bottom)">
   <div class="app-brand" aria-hidden="true">Detailing Family <span>IF</span></div>
-  ${mainTabs.map(([k, l]) => `<button data-tab="${k}" class="font-semibold ${tab === k ? 'is-active text-accent-ink' : 'text-mist'}">${l}</button>`).join('')}
+  ${mainTabs.map(([k, l, i]) => `<button data-tab="${k}" class="font-semibold ${tab === k ? 'is-active text-accent-ink' : 'text-mist'}">${i}<span class="nav-label">${l}</span></button>`).join('')}
   <button id="more-btn" type="button" aria-expanded="false" class="font-semibold ${isExtraActive ? 'is-active text-accent-ink' : 'text-mist'}">Ще</button></nav>`;
+
+      applyNav();
+      $('nav-toggle').onclick = () => {
+        navCollapsed = !navCollapsed;
+        try { localStorage.setItem(NAV_KEY, navCollapsed ? '1' : '0'); } catch (e) { }
+        applyNav();
+      };
 
       $('view').dataset.view = tab;
       app.style.setProperty('--main-n', mainTabs.length);
@@ -795,7 +867,7 @@
     const CH = { telegram: 'Telegram', viber: 'Viber', whatsapp: 'WhatsApp', instagram: 'Instagram' };
     async function unreadBadge() {
       const { data } = await sb.from('conversations').select('unread').gt('unread', 0), n = (data || []).reduce((a, x) => a + x.unread, 0), b = document.querySelector('[data-tab=chat]');
-      if (b && n) b.insertAdjacentHTML('beforeend', `<span class="absolute right-1 top-1.5 inline-flex h-4 min-w-[1rem] items-center justify-center rounded-full bg-accent px-1 text-[10px] font-bold leading-none text-ink">${n}</span>`);
+      if (b && n) b.insertAdjacentHTML('beforeend', `<span class="nav-badge absolute right-1 top-1.5 inline-flex h-4 min-w-[1rem] items-center justify-center rounded-full bg-accent px-1 text-[10px] font-bold leading-none text-ink">${n}</span>`);
     }
     async function viewChat() {
       $('view').innerHTML = `<h1 class="text-2xl font-extrabold">Мультичат</h1><p class="mt-1 text-xs text-mist">Підключені Telegram та Instagram. Viber і WhatsApp додамо пізніше.</p><div id="list" class="mt-4 space-y-2"></div>`;
@@ -864,7 +936,7 @@
     const KIND = { inspection: 'Огляд', work: 'Робота' }, AS = { planned: 'Запланований', done: 'Був', cancelled: 'Скасований', no_show: 'Не прийшов' };
     const wait = l => { const m = Math.round((Date.now() - new Date(l.created_at)) / 60000); return m < 60 ? m + ' хв' : m < 1440 ? Math.floor(m / 60) + ' год' : Math.floor(m / 1440) + ' дн'; };
     async function viewToday() {
-      $('view').innerHTML = `<h1 class="text-2xl font-extrabold">Сьогодні</h1><div id="tb" class="mt-4 space-y-6"><p class="text-mist">Завантаження…</p></div>`;
+      $('view').innerHTML = `<h1 class="text-2xl font-extrabold lg:hidden">Сьогодні</h1><div id="tb" class="mt-4 space-y-6 lg:mt-0"><p class="text-mist">Завантаження…</p></div>`;
       const [a, b] = dayRange(new Date()), today = iso(new Date()), soon = iso(new Date(Date.now() + 7 * 864e5));
       const [nl, fu, ap, rm, st] = await Promise.all([
         sb.from('leads').select('*').eq('status', 'new').order('created_at'),
