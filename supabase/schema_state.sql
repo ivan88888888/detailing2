@@ -1,2559 +1,1551 @@
-[
-  {
-    "columns": [
-      {
-        "table_name": "ad_spend",
-        "column_name": "id",
-        "data_type": "bigint",
-        "is_nullable": "NO",
-        "column_default": null
-      },
-      {
-        "table_name": "ad_spend",
-        "column_name": "month",
-        "data_type": "date",
-        "is_nullable": "NO",
-        "column_default": null
-      },
-      {
-        "table_name": "ad_spend",
-        "column_name": "channel",
-        "data_type": "text",
-        "is_nullable": "NO",
-        "column_default": null
-      },
-      {
-        "table_name": "ad_spend",
-        "column_name": "amount_uah",
-        "data_type": "numeric",
-        "is_nullable": "NO",
-        "column_default": null
-      },
-      {
-        "table_name": "ad_spend",
-        "column_name": "note",
-        "data_type": "text",
-        "is_nullable": "YES",
-        "column_default": null
-      },
-      {
-        "table_name": "ad_spend",
-        "column_name": "created_at",
-        "data_type": "timestamp with time zone",
-        "is_nullable": "NO",
-        "column_default": "now()"
-      },
-      {
-        "table_name": "appointments",
-        "column_name": "id",
-        "data_type": "uuid",
-        "is_nullable": "NO",
-        "column_default": "gen_random_uuid()"
-      },
-      {
-        "table_name": "appointments",
-        "column_name": "client_id",
-        "data_type": "uuid",
-        "is_nullable": "YES",
-        "column_default": null
-      },
-      {
-        "table_name": "appointments",
-        "column_name": "car_id",
-        "data_type": "uuid",
-        "is_nullable": "YES",
-        "column_default": null
-      },
-      {
-        "table_name": "appointments",
-        "column_name": "lead_id",
-        "data_type": "uuid",
-        "is_nullable": "YES",
-        "column_default": null
-      },
-      {
-        "table_name": "appointments",
-        "column_name": "kind",
-        "data_type": "text",
-        "is_nullable": "NO",
-        "column_default": "'inspection'::text"
-      },
-      {
-        "table_name": "appointments",
-        "column_name": "starts_at",
-        "data_type": "timestamp with time zone",
-        "is_nullable": "NO",
-        "column_default": null
-      },
-      {
-        "table_name": "appointments",
-        "column_name": "duration_min",
-        "data_type": "integer",
-        "is_nullable": "YES",
-        "column_default": null
-      },
-      {
-        "table_name": "appointments",
-        "column_name": "assignee",
-        "data_type": "uuid",
-        "is_nullable": "YES",
-        "column_default": null
-      },
-      {
-        "table_name": "appointments",
-        "column_name": "status",
-        "data_type": "text",
-        "is_nullable": "NO",
-        "column_default": "'planned'::text"
-      },
-      {
-        "table_name": "appointments",
-        "column_name": "notes",
-        "data_type": "text",
-        "is_nullable": "YES",
-        "column_default": null
-      },
-      {
-        "table_name": "appointments",
-        "column_name": "created_at",
-        "data_type": "timestamp with time zone",
-        "is_nullable": "NO",
-        "column_default": "now()"
-      },
-      {
-        "table_name": "bonus_moves",
-        "column_name": "id",
-        "data_type": "bigint",
-        "is_nullable": "NO",
-        "column_default": null
-      },
-      {
-        "table_name": "bonus_moves",
-        "column_name": "client_id",
-        "data_type": "uuid",
-        "is_nullable": "NO",
-        "column_default": null
-      },
-      {
-        "table_name": "bonus_moves",
-        "column_name": "kind",
-        "data_type": "text",
-        "is_nullable": "NO",
-        "column_default": null
-      },
-      {
-        "table_name": "bonus_moves",
-        "column_name": "amount_uah",
-        "data_type": "numeric",
-        "is_nullable": "NO",
-        "column_default": null
-      },
-      {
-        "table_name": "bonus_moves",
-        "column_name": "order_id",
-        "data_type": "uuid",
-        "is_nullable": "YES",
-        "column_default": null
-      },
-      {
-        "table_name": "bonus_moves",
-        "column_name": "expires_at",
-        "data_type": "date",
-        "is_nullable": "YES",
-        "column_default": null
-      },
-      {
-        "table_name": "bonus_moves",
-        "column_name": "note",
-        "data_type": "text",
-        "is_nullable": "YES",
-        "column_default": null
-      },
-      {
-        "table_name": "bonus_moves",
-        "column_name": "created_by",
-        "data_type": "uuid",
-        "is_nullable": "YES",
-        "column_default": null
-      },
-      {
-        "table_name": "bonus_moves",
-        "column_name": "created_at",
-        "data_type": "timestamp with time zone",
-        "is_nullable": "NO",
-        "column_default": "now()"
-      },
-      {
-        "table_name": "cars",
-        "column_name": "id",
-        "data_type": "uuid",
-        "is_nullable": "NO",
-        "column_default": "gen_random_uuid()"
-      },
-      {
-        "table_name": "cars",
-        "column_name": "client_id",
-        "data_type": "uuid",
-        "is_nullable": "NO",
-        "column_default": null
-      },
-      {
-        "table_name": "cars",
-        "column_name": "brand",
-        "data_type": "text",
-        "is_nullable": "YES",
-        "column_default": null
-      },
-      {
-        "table_name": "cars",
-        "column_name": "model",
-        "data_type": "text",
-        "is_nullable": "YES",
-        "column_default": null
-      },
-      {
-        "table_name": "cars",
-        "column_name": "car_class",
-        "data_type": "text",
-        "is_nullable": "YES",
-        "column_default": null
-      },
-      {
-        "table_name": "cars",
-        "column_name": "color",
-        "data_type": "text",
-        "is_nullable": "YES",
-        "column_default": null
-      },
-      {
-        "table_name": "cars",
-        "column_name": "plate",
-        "data_type": "text",
-        "is_nullable": "YES",
-        "column_default": null
-      },
-      {
-        "table_name": "cars",
-        "column_name": "year",
-        "data_type": "integer",
-        "is_nullable": "YES",
-        "column_default": null
-      },
-      {
-        "table_name": "cars",
-        "column_name": "notes",
-        "data_type": "text",
-        "is_nullable": "YES",
-        "column_default": null
-      },
-      {
-        "table_name": "clients",
-        "column_name": "id",
-        "data_type": "uuid",
-        "is_nullable": "NO",
-        "column_default": "gen_random_uuid()"
-      },
-      {
-        "table_name": "clients",
-        "column_name": "name",
-        "data_type": "text",
-        "is_nullable": "NO",
-        "column_default": null
-      },
-      {
-        "table_name": "clients",
-        "column_name": "phone",
-        "data_type": "text",
-        "is_nullable": "YES",
-        "column_default": null
-      },
-      {
-        "table_name": "clients",
-        "column_name": "telegram",
-        "data_type": "text",
-        "is_nullable": "YES",
-        "column_default": null
-      },
-      {
-        "table_name": "clients",
-        "column_name": "viber",
-        "data_type": "text",
-        "is_nullable": "YES",
-        "column_default": null
-      },
-      {
-        "table_name": "clients",
-        "column_name": "whatsapp",
-        "data_type": "text",
-        "is_nullable": "YES",
-        "column_default": null
-      },
-      {
-        "table_name": "clients",
-        "column_name": "instagram",
-        "data_type": "text",
-        "is_nullable": "YES",
-        "column_default": null
-      },
-      {
-        "table_name": "clients",
-        "column_name": "email",
-        "data_type": "text",
-        "is_nullable": "YES",
-        "column_default": null
-      },
-      {
-        "table_name": "clients",
-        "column_name": "source",
-        "data_type": "text",
-        "is_nullable": "YES",
-        "column_default": null
-      },
-      {
-        "table_name": "clients",
-        "column_name": "utm_source",
-        "data_type": "text",
-        "is_nullable": "YES",
-        "column_default": null
-      },
-      {
-        "table_name": "clients",
-        "column_name": "utm_medium",
-        "data_type": "text",
-        "is_nullable": "YES",
-        "column_default": null
-      },
-      {
-        "table_name": "clients",
-        "column_name": "utm_campaign",
-        "data_type": "text",
-        "is_nullable": "YES",
-        "column_default": null
-      },
-      {
-        "table_name": "clients",
-        "column_name": "consent_processing",
-        "data_type": "boolean",
-        "is_nullable": "NO",
-        "column_default": "false"
-      },
-      {
-        "table_name": "clients",
-        "column_name": "consent_processing_at",
-        "data_type": "timestamp with time zone",
-        "is_nullable": "YES",
-        "column_default": null
-      },
-      {
-        "table_name": "clients",
-        "column_name": "consent_marketing",
-        "data_type": "boolean",
-        "is_nullable": "NO",
-        "column_default": "false"
-      },
-      {
-        "table_name": "clients",
-        "column_name": "consent_marketing_at",
-        "data_type": "timestamp with time zone",
-        "is_nullable": "YES",
-        "column_default": null
-      },
-      {
-        "table_name": "clients",
-        "column_name": "consent_version",
-        "data_type": "text",
-        "is_nullable": "YES",
-        "column_default": null
-      },
-      {
-        "table_name": "clients",
-        "column_name": "notes",
-        "data_type": "text",
-        "is_nullable": "YES",
-        "column_default": null
-      },
-      {
-        "table_name": "clients",
-        "column_name": "created_at",
-        "data_type": "timestamp with time zone",
-        "is_nullable": "NO",
-        "column_default": "now()"
-      },
-      {
-        "table_name": "clients",
-        "column_name": "referred_by",
-        "data_type": "uuid",
-        "is_nullable": "YES",
-        "column_default": null
-      },
-      {
-        "table_name": "conversations",
-        "column_name": "id",
-        "data_type": "uuid",
-        "is_nullable": "NO",
-        "column_default": "gen_random_uuid()"
-      },
-      {
-        "table_name": "conversations",
-        "column_name": "channel",
-        "data_type": "text",
-        "is_nullable": "NO",
-        "column_default": null
-      },
-      {
-        "table_name": "conversations",
-        "column_name": "external_id",
-        "data_type": "text",
-        "is_nullable": "NO",
-        "column_default": null
-      },
-      {
-        "table_name": "conversations",
-        "column_name": "display_name",
-        "data_type": "text",
-        "is_nullable": "YES",
-        "column_default": null
-      },
-      {
-        "table_name": "conversations",
-        "column_name": "username",
-        "data_type": "text",
-        "is_nullable": "YES",
-        "column_default": null
-      },
-      {
-        "table_name": "conversations",
-        "column_name": "business_connection_id",
-        "data_type": "text",
-        "is_nullable": "YES",
-        "column_default": null
-      },
-      {
-        "table_name": "conversations",
-        "column_name": "client_id",
-        "data_type": "uuid",
-        "is_nullable": "YES",
-        "column_default": null
-      },
-      {
-        "table_name": "conversations",
-        "column_name": "last_text",
-        "data_type": "text",
-        "is_nullable": "YES",
-        "column_default": null
-      },
-      {
-        "table_name": "conversations",
-        "column_name": "last_message_at",
-        "data_type": "timestamp with time zone",
-        "is_nullable": "NO",
-        "column_default": "now()"
-      },
-      {
-        "table_name": "conversations",
-        "column_name": "unread",
-        "data_type": "integer",
-        "is_nullable": "NO",
-        "column_default": "0"
-      },
-      {
-        "table_name": "conversations",
-        "column_name": "created_at",
-        "data_type": "timestamp with time zone",
-        "is_nullable": "NO",
-        "column_default": "now()"
-      },
-      {
-        "table_name": "integration_tokens",
-        "column_name": "channel",
-        "data_type": "text",
-        "is_nullable": "NO",
-        "column_default": null
-      },
-      {
-        "table_name": "integration_tokens",
-        "column_name": "account_id",
-        "data_type": "text",
-        "is_nullable": "YES",
-        "column_default": null
-      },
-      {
-        "table_name": "integration_tokens",
-        "column_name": "token",
-        "data_type": "text",
-        "is_nullable": "NO",
-        "column_default": null
-      },
-      {
-        "table_name": "integration_tokens",
-        "column_name": "expires_at",
-        "data_type": "timestamp with time zone",
-        "is_nullable": "YES",
-        "column_default": null
-      },
-      {
-        "table_name": "integration_tokens",
-        "column_name": "updated_at",
-        "data_type": "timestamp with time zone",
-        "is_nullable": "NO",
-        "column_default": "now()"
-      },
-      {
-        "table_name": "leads",
-        "column_name": "id",
-        "data_type": "uuid",
-        "is_nullable": "NO",
-        "column_default": "gen_random_uuid()"
-      },
-      {
-        "table_name": "leads",
-        "column_name": "lead_id_site",
-        "data_type": "text",
-        "is_nullable": "YES",
-        "column_default": null
-      },
-      {
-        "table_name": "leads",
-        "column_name": "name",
-        "data_type": "text",
-        "is_nullable": "NO",
-        "column_default": null
-      },
-      {
-        "table_name": "leads",
-        "column_name": "contact_method",
-        "data_type": "text",
-        "is_nullable": "YES",
-        "column_default": null
-      },
-      {
-        "table_name": "leads",
-        "column_name": "contact",
-        "data_type": "text",
-        "is_nullable": "YES",
-        "column_default": null
-      },
-      {
-        "table_name": "leads",
-        "column_name": "service_interest",
-        "data_type": "text",
-        "is_nullable": "YES",
-        "column_default": null
-      },
-      {
-        "table_name": "leads",
-        "column_name": "status",
-        "data_type": "text",
-        "is_nullable": "NO",
-        "column_default": "'new'::text"
-      },
-      {
-        "table_name": "leads",
-        "column_name": "lost_reason",
-        "data_type": "text",
-        "is_nullable": "YES",
-        "column_default": null
-      },
-      {
-        "table_name": "leads",
-        "column_name": "assignee",
-        "data_type": "uuid",
-        "is_nullable": "YES",
-        "column_default": null
-      },
-      {
-        "table_name": "leads",
-        "column_name": "first_response_at",
-        "data_type": "timestamp with time zone",
-        "is_nullable": "YES",
-        "column_default": null
-      },
-      {
-        "table_name": "leads",
-        "column_name": "next_contact_at",
-        "data_type": "date",
-        "is_nullable": "YES",
-        "column_default": null
-      },
-      {
-        "table_name": "leads",
-        "column_name": "utm_source",
-        "data_type": "text",
-        "is_nullable": "YES",
-        "column_default": null
-      },
-      {
-        "table_name": "leads",
-        "column_name": "utm_medium",
-        "data_type": "text",
-        "is_nullable": "YES",
-        "column_default": null
-      },
-      {
-        "table_name": "leads",
-        "column_name": "utm_campaign",
-        "data_type": "text",
-        "is_nullable": "YES",
-        "column_default": null
-      },
-      {
-        "table_name": "leads",
-        "column_name": "utm_content",
-        "data_type": "text",
-        "is_nullable": "YES",
-        "column_default": null
-      },
-      {
-        "table_name": "leads",
-        "column_name": "utm_term",
-        "data_type": "text",
-        "is_nullable": "YES",
-        "column_default": null
-      },
-      {
-        "table_name": "leads",
-        "column_name": "landing_page",
-        "data_type": "text",
-        "is_nullable": "YES",
-        "column_default": null
-      },
-      {
-        "table_name": "leads",
-        "column_name": "referrer",
-        "data_type": "text",
-        "is_nullable": "YES",
-        "column_default": null
-      },
-      {
-        "table_name": "leads",
-        "column_name": "consent_processing",
-        "data_type": "boolean",
-        "is_nullable": "YES",
-        "column_default": "false"
-      },
-      {
-        "table_name": "leads",
-        "column_name": "consent_marketing",
-        "data_type": "boolean",
-        "is_nullable": "YES",
-        "column_default": "false"
-      },
-      {
-        "table_name": "leads",
-        "column_name": "consent_version",
-        "data_type": "text",
-        "is_nullable": "YES",
-        "column_default": null
-      },
-      {
-        "table_name": "leads",
-        "column_name": "car",
-        "data_type": "text",
-        "is_nullable": "YES",
-        "column_default": null
-      },
-      {
-        "table_name": "leads",
-        "column_name": "car_class",
-        "data_type": "text",
-        "is_nullable": "YES",
-        "column_default": null
-      },
-      {
-        "table_name": "leads",
-        "column_name": "preferred_time",
-        "data_type": "text",
-        "is_nullable": "YES",
-        "column_default": null
-      },
-      {
-        "table_name": "leads",
-        "column_name": "comment",
-        "data_type": "text",
-        "is_nullable": "YES",
-        "column_default": null
-      },
-      {
-        "table_name": "leads",
-        "column_name": "client_id",
-        "data_type": "uuid",
-        "is_nullable": "YES",
-        "column_default": null
-      },
-      {
-        "table_name": "leads",
-        "column_name": "created_at",
-        "data_type": "timestamp with time zone",
-        "is_nullable": "NO",
-        "column_default": "now()"
-      },
-      {
-        "table_name": "leads",
-        "column_name": "alert_level",
-        "data_type": "integer",
-        "is_nullable": "NO",
-        "column_default": "0"
-      },
-      {
-        "table_name": "leads",
-        "column_name": "tg_message_id",
-        "data_type": "bigint",
-        "is_nullable": "YES",
-        "column_default": null
-      },
-      {
-        "table_name": "loyalty_settings",
-        "column_name": "id",
-        "data_type": "integer",
-        "is_nullable": "NO",
-        "column_default": "1"
-      },
-      {
-        "table_name": "loyalty_settings",
-        "column_name": "cashback_percent",
-        "data_type": "numeric",
-        "is_nullable": "NO",
-        "column_default": "0"
-      },
-      {
-        "table_name": "loyalty_settings",
-        "column_name": "bonus_valid_days",
-        "data_type": "integer",
-        "is_nullable": "YES",
-        "column_default": null
-      },
-      {
-        "table_name": "loyalty_settings",
-        "column_name": "max_pay_share_percent",
-        "data_type": "numeric",
-        "is_nullable": "NO",
-        "column_default": "100"
-      },
-      {
-        "table_name": "loyalty_settings",
-        "column_name": "referral_referrer_uah",
-        "data_type": "numeric",
-        "is_nullable": "NO",
-        "column_default": "0"
-      },
-      {
-        "table_name": "loyalty_settings",
-        "column_name": "referral_referred_uah",
-        "data_type": "numeric",
-        "is_nullable": "NO",
-        "column_default": "0"
-      },
-      {
-        "table_name": "loyalty_settings",
-        "column_name": "referral_min_order_uah",
-        "data_type": "numeric",
-        "is_nullable": "NO",
-        "column_default": "0"
-      },
-      {
-        "table_name": "loyalty_settings",
-        "column_name": "referral_max_per_referrer",
-        "data_type": "integer",
-        "is_nullable": "YES",
-        "column_default": null
-      },
-      {
-        "table_name": "materials",
-        "column_name": "id",
-        "data_type": "bigint",
-        "is_nullable": "NO",
-        "column_default": null
-      },
-      {
-        "table_name": "materials",
-        "column_name": "name",
-        "data_type": "text",
-        "is_nullable": "NO",
-        "column_default": null
-      },
-      {
-        "table_name": "materials",
-        "column_name": "unit",
-        "data_type": "text",
-        "is_nullable": "NO",
-        "column_default": null
-      },
-      {
-        "table_name": "materials",
-        "column_name": "min_stock",
-        "data_type": "numeric",
-        "is_nullable": "NO",
-        "column_default": "0"
-      },
-      {
-        "table_name": "materials",
-        "column_name": "active",
-        "data_type": "boolean",
-        "is_nullable": "NO",
-        "column_default": "true"
-      },
-      {
-        "table_name": "materials",
-        "column_name": "note",
-        "data_type": "text",
-        "is_nullable": "YES",
-        "column_default": null
-      },
-      {
-        "table_name": "messages",
-        "column_name": "id",
-        "data_type": "uuid",
-        "is_nullable": "NO",
-        "column_default": "gen_random_uuid()"
-      },
-      {
-        "table_name": "messages",
-        "column_name": "conversation_id",
-        "data_type": "uuid",
-        "is_nullable": "NO",
-        "column_default": null
-      },
-      {
-        "table_name": "messages",
-        "column_name": "direction",
-        "data_type": "text",
-        "is_nullable": "NO",
-        "column_default": null
-      },
-      {
-        "table_name": "messages",
-        "column_name": "text",
-        "data_type": "text",
-        "is_nullable": "YES",
-        "column_default": null
-      },
-      {
-        "table_name": "messages",
-        "column_name": "ext_msg_id",
-        "data_type": "text",
-        "is_nullable": "YES",
-        "column_default": null
-      },
-      {
-        "table_name": "messages",
-        "column_name": "sent_by",
-        "data_type": "uuid",
-        "is_nullable": "YES",
-        "column_default": null
-      },
-      {
-        "table_name": "messages",
-        "column_name": "created_at",
-        "data_type": "timestamp with time zone",
-        "is_nullable": "NO",
-        "column_default": "now()"
-      },
-      {
-        "table_name": "order_items",
-        "column_name": "id",
-        "data_type": "uuid",
-        "is_nullable": "NO",
-        "column_default": "gen_random_uuid()"
-      },
-      {
-        "table_name": "order_items",
-        "column_name": "order_id",
-        "data_type": "uuid",
-        "is_nullable": "NO",
-        "column_default": null
-      },
-      {
-        "table_name": "order_items",
-        "column_name": "service_id",
-        "data_type": "bigint",
-        "is_nullable": "YES",
-        "column_default": null
-      },
-      {
-        "table_name": "order_items",
-        "column_name": "name",
-        "data_type": "text",
-        "is_nullable": "NO",
-        "column_default": null
-      },
-      {
-        "table_name": "order_items",
-        "column_name": "price",
-        "data_type": "numeric",
-        "is_nullable": "NO",
-        "column_default": null
-      },
-      {
-        "table_name": "order_items",
-        "column_name": "currency",
-        "data_type": "text",
-        "is_nullable": "NO",
-        "column_default": "'UAH'::text"
-      },
-      {
-        "table_name": "order_items",
-        "column_name": "qty",
-        "data_type": "numeric",
-        "is_nullable": "NO",
-        "column_default": "1"
-      },
-      {
-        "table_name": "order_items",
-        "column_name": "remind_at",
-        "data_type": "date",
-        "is_nullable": "YES",
-        "column_default": null
-      },
-      {
-        "table_name": "order_items",
-        "column_name": "revenue_uah",
-        "data_type": "numeric",
-        "is_nullable": "YES",
-        "column_default": null
-      },
-      {
-        "table_name": "order_items",
-        "column_name": "materials_cost_uah",
-        "data_type": "numeric",
-        "is_nullable": "YES",
-        "column_default": null
-      },
-      {
-        "table_name": "order_items",
-        "column_name": "labor_cost_uah",
-        "data_type": "numeric",
-        "is_nullable": "YES",
-        "column_default": null
-      },
-      {
-        "table_name": "order_photos",
-        "column_name": "id",
-        "data_type": "uuid",
-        "is_nullable": "NO",
-        "column_default": "gen_random_uuid()"
-      },
-      {
-        "table_name": "order_photos",
-        "column_name": "order_id",
-        "data_type": "uuid",
-        "is_nullable": "NO",
-        "column_default": null
-      },
-      {
-        "table_name": "order_photos",
-        "column_name": "kind",
-        "data_type": "text",
-        "is_nullable": "NO",
-        "column_default": null
-      },
-      {
-        "table_name": "order_photos",
-        "column_name": "path",
-        "data_type": "text",
-        "is_nullable": "NO",
-        "column_default": null
-      },
-      {
-        "table_name": "order_photos",
-        "column_name": "created_at",
-        "data_type": "timestamp with time zone",
-        "is_nullable": "NO",
-        "column_default": "now()"
-      },
-      {
-        "table_name": "orders",
-        "column_name": "id",
-        "data_type": "uuid",
-        "is_nullable": "NO",
-        "column_default": "gen_random_uuid()"
-      },
-      {
-        "table_name": "orders",
-        "column_name": "client_id",
-        "data_type": "uuid",
-        "is_nullable": "NO",
-        "column_default": null
-      },
-      {
-        "table_name": "orders",
-        "column_name": "car_id",
-        "data_type": "uuid",
-        "is_nullable": "YES",
-        "column_default": null
-      },
-      {
-        "table_name": "orders",
-        "column_name": "appointment_id",
-        "data_type": "uuid",
-        "is_nullable": "YES",
-        "column_default": null
-      },
-      {
-        "table_name": "orders",
-        "column_name": "status",
-        "data_type": "text",
-        "is_nullable": "NO",
-        "column_default": "'accepted'::text"
-      },
-      {
-        "table_name": "orders",
-        "column_name": "discount_uah",
-        "data_type": "numeric",
-        "is_nullable": "NO",
-        "column_default": "0"
-      },
-      {
-        "table_name": "orders",
-        "column_name": "usd_rate",
-        "data_type": "numeric",
-        "is_nullable": "YES",
-        "column_default": null
-      },
-      {
-        "table_name": "orders",
-        "column_name": "payment_method",
-        "data_type": "text",
-        "is_nullable": "YES",
-        "column_default": null
-      },
-      {
-        "table_name": "orders",
-        "column_name": "paid_uah",
-        "data_type": "numeric",
-        "is_nullable": "YES",
-        "column_default": null
-      },
-      {
-        "table_name": "orders",
-        "column_name": "paid_at",
-        "data_type": "timestamp with time zone",
-        "is_nullable": "YES",
-        "column_default": null
-      },
-      {
-        "table_name": "orders",
-        "column_name": "intake_notes",
-        "data_type": "text",
-        "is_nullable": "YES",
-        "column_default": null
-      },
-      {
-        "table_name": "orders",
-        "column_name": "delivery_notes",
-        "data_type": "text",
-        "is_nullable": "YES",
-        "column_default": null
-      },
-      {
-        "table_name": "orders",
-        "column_name": "delivered_at",
-        "data_type": "timestamp with time zone",
-        "is_nullable": "YES",
-        "column_default": null
-      },
-      {
-        "table_name": "orders",
-        "column_name": "created_at",
-        "data_type": "timestamp with time zone",
-        "is_nullable": "NO",
-        "column_default": "now()"
-      },
-      {
-        "table_name": "orders",
-        "column_name": "share_status",
-        "data_type": "boolean",
-        "is_nullable": "NO",
-        "column_default": "false"
-      },
-      {
-        "table_name": "orders",
-        "column_name": "public_token",
-        "data_type": "text",
-        "is_nullable": "NO",
-        "column_default": "replace((gen_random_uuid())::text, '-'::text, ''::text)"
-      },
-      {
-        "table_name": "orders",
-        "column_name": "material_factor",
-        "data_type": "numeric",
-        "is_nullable": "NO",
-        "column_default": "1"
-      },
-      {
-        "table_name": "orders",
-        "column_name": "stock_deducted",
-        "data_type": "boolean",
-        "is_nullable": "NO",
-        "column_default": "false"
-      },
-      {
-        "table_name": "orders",
-        "column_name": "materials_cost_uah",
-        "data_type": "numeric",
-        "is_nullable": "YES",
-        "column_default": null
-      },
-      {
-        "table_name": "orders",
-        "column_name": "total_uah",
-        "data_type": "numeric",
-        "is_nullable": "YES",
-        "column_default": null
-      },
-      {
-        "table_name": "orders",
-        "column_name": "labor_cost_uah",
-        "data_type": "numeric",
-        "is_nullable": "YES",
-        "column_default": null
-      },
-      {
-        "table_name": "orders",
-        "column_name": "bonus_used_uah",
-        "data_type": "numeric",
-        "is_nullable": "NO",
-        "column_default": "0"
-      },
-      {
-        "table_name": "orders",
-        "column_name": "bonus_accrued_uah",
-        "data_type": "numeric",
-        "is_nullable": "YES",
-        "column_default": null
-      },
-      {
-        "table_name": "service_norms",
-        "column_name": "id",
-        "data_type": "bigint",
-        "is_nullable": "NO",
-        "column_default": null
-      },
-      {
-        "table_name": "service_norms",
-        "column_name": "service_id",
-        "data_type": "bigint",
-        "is_nullable": "NO",
-        "column_default": null
-      },
-      {
-        "table_name": "service_norms",
-        "column_name": "material_id",
-        "data_type": "bigint",
-        "is_nullable": "NO",
-        "column_default": null
-      },
-      {
-        "table_name": "service_norms",
-        "column_name": "qty",
-        "data_type": "numeric",
-        "is_nullable": "NO",
-        "column_default": null
-      },
-      {
-        "table_name": "services",
-        "column_name": "id",
-        "data_type": "bigint",
-        "is_nullable": "NO",
-        "column_default": null
-      },
-      {
-        "table_name": "services",
-        "column_name": "category",
-        "data_type": "text",
-        "is_nullable": "NO",
-        "column_default": null
-      },
-      {
-        "table_name": "services",
-        "column_name": "name",
-        "data_type": "text",
-        "is_nullable": "NO",
-        "column_default": null
-      },
-      {
-        "table_name": "services",
-        "column_name": "price_from",
-        "data_type": "numeric",
-        "is_nullable": "YES",
-        "column_default": null
-      },
-      {
-        "table_name": "services",
-        "column_name": "currency",
-        "data_type": "text",
-        "is_nullable": "NO",
-        "column_default": "'UAH'::text"
-      },
-      {
-        "table_name": "services",
-        "column_name": "price_text",
-        "data_type": "text",
-        "is_nullable": "YES",
-        "column_default": null
-      },
-      {
-        "table_name": "services",
-        "column_name": "duration_text",
-        "data_type": "text",
-        "is_nullable": "YES",
-        "column_default": null
-      },
-      {
-        "table_name": "services",
-        "column_name": "return_interval_days",
-        "data_type": "integer",
-        "is_nullable": "YES",
-        "column_default": null
-      },
-      {
-        "table_name": "services",
-        "column_name": "active",
-        "data_type": "boolean",
-        "is_nullable": "NO",
-        "column_default": "true"
-      },
-      {
-        "table_name": "services",
-        "column_name": "sort",
-        "data_type": "integer",
-        "is_nullable": "NO",
-        "column_default": "0"
-      },
-      {
-        "table_name": "services",
-        "column_name": "work_minutes",
-        "data_type": "integer",
-        "is_nullable": "YES",
-        "column_default": null
-      },
-      {
-        "table_name": "settings",
-        "column_name": "id",
-        "data_type": "integer",
-        "is_nullable": "NO",
-        "column_default": "1"
-      },
-      {
-        "table_name": "settings",
-        "column_name": "hourly_cost_uah",
-        "data_type": "numeric",
-        "is_nullable": "NO",
-        "column_default": "0"
-      },
-      {
-        "table_name": "staff",
-        "column_name": "user_id",
-        "data_type": "uuid",
-        "is_nullable": "NO",
-        "column_default": null
-      },
-      {
-        "table_name": "staff",
-        "column_name": "name",
-        "data_type": "text",
-        "is_nullable": "NO",
-        "column_default": null
-      },
-      {
-        "table_name": "staff",
-        "column_name": "role",
-        "data_type": "text",
-        "is_nullable": "NO",
-        "column_default": "'owner'::text"
-      },
-      {
-        "table_name": "stock_moves",
-        "column_name": "id",
-        "data_type": "bigint",
-        "is_nullable": "NO",
-        "column_default": null
-      },
-      {
-        "table_name": "stock_moves",
-        "column_name": "material_id",
-        "data_type": "bigint",
-        "is_nullable": "NO",
-        "column_default": null
-      },
-      {
-        "table_name": "stock_moves",
-        "column_name": "kind",
-        "data_type": "text",
-        "is_nullable": "NO",
-        "column_default": null
-      },
-      {
-        "table_name": "stock_moves",
-        "column_name": "qty",
-        "data_type": "numeric",
-        "is_nullable": "NO",
-        "column_default": null
-      },
-      {
-        "table_name": "stock_moves",
-        "column_name": "unit_cost_uah",
-        "data_type": "numeric",
-        "is_nullable": "YES",
-        "column_default": null
-      },
-      {
-        "table_name": "stock_moves",
-        "column_name": "order_id",
-        "data_type": "uuid",
-        "is_nullable": "YES",
-        "column_default": null
-      },
-      {
-        "table_name": "stock_moves",
-        "column_name": "note",
-        "data_type": "text",
-        "is_nullable": "YES",
-        "column_default": null
-      },
-      {
-        "table_name": "stock_moves",
-        "column_name": "created_by",
-        "data_type": "uuid",
-        "is_nullable": "YES",
-        "column_default": null
-      },
-      {
-        "table_name": "stock_moves",
-        "column_name": "created_at",
-        "data_type": "timestamp with time zone",
-        "is_nullable": "NO",
-        "column_default": "now()"
-      },
-      {
-        "table_name": "tg_connections",
-        "column_name": "id",
-        "data_type": "text",
-        "is_nullable": "NO",
-        "column_default": null
-      },
-      {
-        "table_name": "tg_connections",
-        "column_name": "user_id",
-        "data_type": "bigint",
-        "is_nullable": "NO",
-        "column_default": null
-      },
-      {
-        "table_name": "tg_connections",
-        "column_name": "can_reply",
-        "data_type": "boolean",
-        "is_nullable": "NO",
-        "column_default": "true"
-      },
-      {
-        "table_name": "tg_connections",
-        "column_name": "is_enabled",
-        "data_type": "boolean",
-        "is_nullable": "NO",
-        "column_default": "true"
-      },
-      {
-        "table_name": "timeline",
-        "column_name": "id",
-        "data_type": "uuid",
-        "is_nullable": "NO",
-        "column_default": "gen_random_uuid()"
-      },
-      {
-        "table_name": "timeline",
-        "column_name": "client_id",
-        "data_type": "uuid",
-        "is_nullable": "YES",
-        "column_default": null
-      },
-      {
-        "table_name": "timeline",
-        "column_name": "lead_id",
-        "data_type": "uuid",
-        "is_nullable": "YES",
-        "column_default": null
-      },
-      {
-        "table_name": "timeline",
-        "column_name": "kind",
-        "data_type": "text",
-        "is_nullable": "NO",
-        "column_default": null
-      },
-      {
-        "table_name": "timeline",
-        "column_name": "text",
-        "data_type": "text",
-        "is_nullable": "YES",
-        "column_default": null
-      },
-      {
-        "table_name": "timeline",
-        "column_name": "created_by",
-        "data_type": "uuid",
-        "is_nullable": "YES",
-        "column_default": null
-      },
-      {
-        "table_name": "timeline",
-        "column_name": "created_at",
-        "data_type": "timestamp with time zone",
-        "is_nullable": "NO",
-        "column_default": "now()"
-      },
-      {
-        "table_name": "v_stock",
-        "column_name": "id",
-        "data_type": "bigint",
-        "is_nullable": "YES",
-        "column_default": null
-      },
-      {
-        "table_name": "v_stock",
-        "column_name": "name",
-        "data_type": "text",
-        "is_nullable": "YES",
-        "column_default": null
-      },
-      {
-        "table_name": "v_stock",
-        "column_name": "unit",
-        "data_type": "text",
-        "is_nullable": "YES",
-        "column_default": null
-      },
-      {
-        "table_name": "v_stock",
-        "column_name": "min_stock",
-        "data_type": "numeric",
-        "is_nullable": "YES",
-        "column_default": null
-      },
-      {
-        "table_name": "v_stock",
-        "column_name": "active",
-        "data_type": "boolean",
-        "is_nullable": "YES",
-        "column_default": null
-      },
-      {
-        "table_name": "v_stock",
-        "column_name": "balance",
-        "data_type": "numeric",
-        "is_nullable": "YES",
-        "column_default": null
-      },
-      {
-        "table_name": "v_stock",
-        "column_name": "avg_cost",
-        "data_type": "numeric",
-        "is_nullable": "YES",
-        "column_default": null
-      }
-    ],
-    "constraints": [
-      {
-        "table_name": "ad_spend",
-        "constraint_name": "ad_spend_pkey",
-        "constraint_type": "PRIMARY KEY",
-        "column_name": "id",
-        "foreign_table": "ad_spend",
-        "foreign_column": "id",
-        "delete_rule": null,
-        "update_rule": null
-      },
-      {
-        "table_name": "appointments",
-        "constraint_name": "appointments_assignee_fkey",
-        "constraint_type": "FOREIGN KEY",
-        "column_name": "assignee",
-        "foreign_table": "staff",
-        "foreign_column": "user_id",
-        "delete_rule": "NO ACTION",
-        "update_rule": "NO ACTION"
-      },
-      {
-        "table_name": "appointments",
-        "constraint_name": "appointments_car_id_fkey",
-        "constraint_type": "FOREIGN KEY",
-        "column_name": "car_id",
-        "foreign_table": "cars",
-        "foreign_column": "id",
-        "delete_rule": "SET NULL",
-        "update_rule": "NO ACTION"
-      },
-      {
-        "table_name": "appointments",
-        "constraint_name": "appointments_client_id_fkey",
-        "constraint_type": "FOREIGN KEY",
-        "column_name": "client_id",
-        "foreign_table": "clients",
-        "foreign_column": "id",
-        "delete_rule": "CASCADE",
-        "update_rule": "NO ACTION"
-      },
-      {
-        "table_name": "appointments",
-        "constraint_name": "appointments_lead_id_fkey",
-        "constraint_type": "FOREIGN KEY",
-        "column_name": "lead_id",
-        "foreign_table": "leads",
-        "foreign_column": "id",
-        "delete_rule": "SET NULL",
-        "update_rule": "NO ACTION"
-      },
-      {
-        "table_name": "appointments",
-        "constraint_name": "appointments_pkey",
-        "constraint_type": "PRIMARY KEY",
-        "column_name": "id",
-        "foreign_table": "appointments",
-        "foreign_column": "id",
-        "delete_rule": null,
-        "update_rule": null
-      },
-      {
-        "table_name": "bonus_moves",
-        "constraint_name": "bonus_moves_client_id_fkey",
-        "constraint_type": "FOREIGN KEY",
-        "column_name": "client_id",
-        "foreign_table": "clients",
-        "foreign_column": "id",
-        "delete_rule": "CASCADE",
-        "update_rule": "NO ACTION"
-      },
-      {
-        "table_name": "bonus_moves",
-        "constraint_name": "bonus_moves_order_id_fkey",
-        "constraint_type": "FOREIGN KEY",
-        "column_name": "order_id",
-        "foreign_table": "orders",
-        "foreign_column": "id",
-        "delete_rule": "SET NULL",
-        "update_rule": "NO ACTION"
-      },
-      {
-        "table_name": "bonus_moves",
-        "constraint_name": "bonus_moves_pkey",
-        "constraint_type": "PRIMARY KEY",
-        "column_name": "id",
-        "foreign_table": "bonus_moves",
-        "foreign_column": "id",
-        "delete_rule": null,
-        "update_rule": null
-      },
-      {
-        "table_name": "cars",
-        "constraint_name": "cars_client_id_fkey",
-        "constraint_type": "FOREIGN KEY",
-        "column_name": "client_id",
-        "foreign_table": "clients",
-        "foreign_column": "id",
-        "delete_rule": "CASCADE",
-        "update_rule": "NO ACTION"
-      },
-      {
-        "table_name": "cars",
-        "constraint_name": "cars_pkey",
-        "constraint_type": "PRIMARY KEY",
-        "column_name": "id",
-        "foreign_table": "cars",
-        "foreign_column": "id",
-        "delete_rule": null,
-        "update_rule": null
-      },
-      {
-        "table_name": "clients",
-        "constraint_name": "clients_referred_by_fkey",
-        "constraint_type": "FOREIGN KEY",
-        "column_name": "referred_by",
-        "foreign_table": "clients",
-        "foreign_column": "id",
-        "delete_rule": "SET NULL",
-        "update_rule": "NO ACTION"
-      },
-      {
-        "table_name": "clients",
-        "constraint_name": "clients_pkey",
-        "constraint_type": "PRIMARY KEY",
-        "column_name": "id",
-        "foreign_table": "clients",
-        "foreign_column": "id",
-        "delete_rule": null,
-        "update_rule": null
-      },
-      {
-        "table_name": "clients",
-        "constraint_name": "clients_phone_key",
-        "constraint_type": "UNIQUE",
-        "column_name": "phone",
-        "foreign_table": "clients",
-        "foreign_column": "phone",
-        "delete_rule": null,
-        "update_rule": null
-      },
-      {
-        "table_name": "conversations",
-        "constraint_name": "conversations_client_id_fkey",
-        "constraint_type": "FOREIGN KEY",
-        "column_name": "client_id",
-        "foreign_table": "clients",
-        "foreign_column": "id",
-        "delete_rule": "SET NULL",
-        "update_rule": "NO ACTION"
-      },
-      {
-        "table_name": "conversations",
-        "constraint_name": "conversations_pkey",
-        "constraint_type": "PRIMARY KEY",
-        "column_name": "id",
-        "foreign_table": "conversations",
-        "foreign_column": "id",
-        "delete_rule": null,
-        "update_rule": null
-      },
-      {
-        "table_name": "conversations",
-        "constraint_name": "conversations_channel_external_id_key",
-        "constraint_type": "UNIQUE",
-        "column_name": "channel",
-        "foreign_table": "conversations",
-        "foreign_column": "channel",
-        "delete_rule": null,
-        "update_rule": null
-      },
-      {
-        "table_name": "conversations",
-        "constraint_name": "conversations_channel_external_id_key",
-        "constraint_type": "UNIQUE",
-        "column_name": "channel",
-        "foreign_table": "conversations",
-        "foreign_column": "external_id",
-        "delete_rule": null,
-        "update_rule": null
-      },
-      {
-        "table_name": "conversations",
-        "constraint_name": "conversations_channel_external_id_key",
-        "constraint_type": "UNIQUE",
-        "column_name": "external_id",
-        "foreign_table": "conversations",
-        "foreign_column": "channel",
-        "delete_rule": null,
-        "update_rule": null
-      },
-      {
-        "table_name": "conversations",
-        "constraint_name": "conversations_channel_external_id_key",
-        "constraint_type": "UNIQUE",
-        "column_name": "external_id",
-        "foreign_table": "conversations",
-        "foreign_column": "external_id",
-        "delete_rule": null,
-        "update_rule": null
-      },
-      {
-        "table_name": "integration_tokens",
-        "constraint_name": "integration_tokens_pkey",
-        "constraint_type": "PRIMARY KEY",
-        "column_name": "channel",
-        "foreign_table": "integration_tokens",
-        "foreign_column": "channel",
-        "delete_rule": null,
-        "update_rule": null
-      },
-      {
-        "table_name": "leads",
-        "constraint_name": "leads_assignee_fkey",
-        "constraint_type": "FOREIGN KEY",
-        "column_name": "assignee",
-        "foreign_table": "staff",
-        "foreign_column": "user_id",
-        "delete_rule": "NO ACTION",
-        "update_rule": "NO ACTION"
-      },
-      {
-        "table_name": "leads",
-        "constraint_name": "leads_client_id_fkey",
-        "constraint_type": "FOREIGN KEY",
-        "column_name": "client_id",
-        "foreign_table": "clients",
-        "foreign_column": "id",
-        "delete_rule": "SET NULL",
-        "update_rule": "NO ACTION"
-      },
-      {
-        "table_name": "leads",
-        "constraint_name": "leads_pkey",
-        "constraint_type": "PRIMARY KEY",
-        "column_name": "id",
-        "foreign_table": "leads",
-        "foreign_column": "id",
-        "delete_rule": null,
-        "update_rule": null
-      },
-      {
-        "table_name": "leads",
-        "constraint_name": "leads_lead_id_site_key",
-        "constraint_type": "UNIQUE",
-        "column_name": "lead_id_site",
-        "foreign_table": "leads",
-        "foreign_column": "lead_id_site",
-        "delete_rule": null,
-        "update_rule": null
-      },
-      {
-        "table_name": "loyalty_settings",
-        "constraint_name": "loyalty_settings_pkey",
-        "constraint_type": "PRIMARY KEY",
-        "column_name": "id",
-        "foreign_table": "loyalty_settings",
-        "foreign_column": "id",
-        "delete_rule": null,
-        "update_rule": null
-      },
-      {
-        "table_name": "materials",
-        "constraint_name": "materials_pkey",
-        "constraint_type": "PRIMARY KEY",
-        "column_name": "id",
-        "foreign_table": "materials",
-        "foreign_column": "id",
-        "delete_rule": null,
-        "update_rule": null
-      },
-      {
-        "table_name": "messages",
-        "constraint_name": "messages_conversation_id_fkey",
-        "constraint_type": "FOREIGN KEY",
-        "column_name": "conversation_id",
-        "foreign_table": "conversations",
-        "foreign_column": "id",
-        "delete_rule": "CASCADE",
-        "update_rule": "NO ACTION"
-      },
-      {
-        "table_name": "messages",
-        "constraint_name": "messages_pkey",
-        "constraint_type": "PRIMARY KEY",
-        "column_name": "id",
-        "foreign_table": "messages",
-        "foreign_column": "id",
-        "delete_rule": null,
-        "update_rule": null
-      },
-      {
-        "table_name": "messages",
-        "constraint_name": "messages_conversation_id_ext_msg_id_key",
-        "constraint_type": "UNIQUE",
-        "column_name": "ext_msg_id",
-        "foreign_table": "messages",
-        "foreign_column": "conversation_id",
-        "delete_rule": null,
-        "update_rule": null
-      },
-      {
-        "table_name": "messages",
-        "constraint_name": "messages_conversation_id_ext_msg_id_key",
-        "constraint_type": "UNIQUE",
-        "column_name": "conversation_id",
-        "foreign_table": "messages",
-        "foreign_column": "conversation_id",
-        "delete_rule": null,
-        "update_rule": null
-      },
-      {
-        "table_name": "messages",
-        "constraint_name": "messages_conversation_id_ext_msg_id_key",
-        "constraint_type": "UNIQUE",
-        "column_name": "conversation_id",
-        "foreign_table": "messages",
-        "foreign_column": "ext_msg_id",
-        "delete_rule": null,
-        "update_rule": null
-      },
-      {
-        "table_name": "messages",
-        "constraint_name": "messages_conversation_id_ext_msg_id_key",
-        "constraint_type": "UNIQUE",
-        "column_name": "ext_msg_id",
-        "foreign_table": "messages",
-        "foreign_column": "ext_msg_id",
-        "delete_rule": null,
-        "update_rule": null
-      },
-      {
-        "table_name": "order_items",
-        "constraint_name": "order_items_order_id_fkey",
-        "constraint_type": "FOREIGN KEY",
-        "column_name": "order_id",
-        "foreign_table": "orders",
-        "foreign_column": "id",
-        "delete_rule": "CASCADE",
-        "update_rule": "NO ACTION"
-      },
-      {
-        "table_name": "order_items",
-        "constraint_name": "order_items_service_id_fkey",
-        "constraint_type": "FOREIGN KEY",
-        "column_name": "service_id",
-        "foreign_table": "services",
-        "foreign_column": "id",
-        "delete_rule": "NO ACTION",
-        "update_rule": "NO ACTION"
-      },
-      {
-        "table_name": "order_items",
-        "constraint_name": "order_items_pkey",
-        "constraint_type": "PRIMARY KEY",
-        "column_name": "id",
-        "foreign_table": "order_items",
-        "foreign_column": "id",
-        "delete_rule": null,
-        "update_rule": null
-      },
-      {
-        "table_name": "order_photos",
-        "constraint_name": "order_photos_order_id_fkey",
-        "constraint_type": "FOREIGN KEY",
-        "column_name": "order_id",
-        "foreign_table": "orders",
-        "foreign_column": "id",
-        "delete_rule": "CASCADE",
-        "update_rule": "NO ACTION"
-      },
-      {
-        "table_name": "order_photos",
-        "constraint_name": "order_photos_pkey",
-        "constraint_type": "PRIMARY KEY",
-        "column_name": "id",
-        "foreign_table": "order_photos",
-        "foreign_column": "id",
-        "delete_rule": null,
-        "update_rule": null
-      },
-      {
-        "table_name": "orders",
-        "constraint_name": "orders_appointment_id_fkey",
-        "constraint_type": "FOREIGN KEY",
-        "column_name": "appointment_id",
-        "foreign_table": "appointments",
-        "foreign_column": "id",
-        "delete_rule": "SET NULL",
-        "update_rule": "NO ACTION"
-      },
-      {
-        "table_name": "orders",
-        "constraint_name": "orders_car_id_fkey",
-        "constraint_type": "FOREIGN KEY",
-        "column_name": "car_id",
-        "foreign_table": "cars",
-        "foreign_column": "id",
-        "delete_rule": "SET NULL",
-        "update_rule": "NO ACTION"
-      },
-      {
-        "table_name": "orders",
-        "constraint_name": "orders_client_id_fkey",
-        "constraint_type": "FOREIGN KEY",
-        "column_name": "client_id",
-        "foreign_table": "clients",
-        "foreign_column": "id",
-        "delete_rule": "CASCADE",
-        "update_rule": "NO ACTION"
-      },
-      {
-        "table_name": "orders",
-        "constraint_name": "orders_pkey",
-        "constraint_type": "PRIMARY KEY",
-        "column_name": "id",
-        "foreign_table": "orders",
-        "foreign_column": "id",
-        "delete_rule": null,
-        "update_rule": null
-      },
-      {
-        "table_name": "service_norms",
-        "constraint_name": "service_norms_material_id_fkey",
-        "constraint_type": "FOREIGN KEY",
-        "column_name": "material_id",
-        "foreign_table": "materials",
-        "foreign_column": "id",
-        "delete_rule": "CASCADE",
-        "update_rule": "NO ACTION"
-      },
-      {
-        "table_name": "service_norms",
-        "constraint_name": "service_norms_service_id_fkey",
-        "constraint_type": "FOREIGN KEY",
-        "column_name": "service_id",
-        "foreign_table": "services",
-        "foreign_column": "id",
-        "delete_rule": "CASCADE",
-        "update_rule": "NO ACTION"
-      },
-      {
-        "table_name": "service_norms",
-        "constraint_name": "service_norms_pkey",
-        "constraint_type": "PRIMARY KEY",
-        "column_name": "id",
-        "foreign_table": "service_norms",
-        "foreign_column": "id",
-        "delete_rule": null,
-        "update_rule": null
-      },
-      {
-        "table_name": "service_norms",
-        "constraint_name": "service_norms_service_id_material_id_key",
-        "constraint_type": "UNIQUE",
-        "column_name": "material_id",
-        "foreign_table": "service_norms",
-        "foreign_column": "material_id",
-        "delete_rule": null,
-        "update_rule": null
-      },
-      {
-        "table_name": "service_norms",
-        "constraint_name": "service_norms_service_id_material_id_key",
-        "constraint_type": "UNIQUE",
-        "column_name": "service_id",
-        "foreign_table": "service_norms",
-        "foreign_column": "material_id",
-        "delete_rule": null,
-        "update_rule": null
-      },
-      {
-        "table_name": "service_norms",
-        "constraint_name": "service_norms_service_id_material_id_key",
-        "constraint_type": "UNIQUE",
-        "column_name": "service_id",
-        "foreign_table": "service_norms",
-        "foreign_column": "service_id",
-        "delete_rule": null,
-        "update_rule": null
-      },
-      {
-        "table_name": "service_norms",
-        "constraint_name": "service_norms_service_id_material_id_key",
-        "constraint_type": "UNIQUE",
-        "column_name": "material_id",
-        "foreign_table": "service_norms",
-        "foreign_column": "service_id",
-        "delete_rule": null,
-        "update_rule": null
-      },
-      {
-        "table_name": "services",
-        "constraint_name": "services_pkey",
-        "constraint_type": "PRIMARY KEY",
-        "column_name": "id",
-        "foreign_table": "services",
-        "foreign_column": "id",
-        "delete_rule": null,
-        "update_rule": null
-      },
-      {
-        "table_name": "settings",
-        "constraint_name": "settings_pkey",
-        "constraint_type": "PRIMARY KEY",
-        "column_name": "id",
-        "foreign_table": "settings",
-        "foreign_column": "id",
-        "delete_rule": null,
-        "update_rule": null
-      },
-      {
-        "table_name": "staff",
-        "constraint_name": "staff_user_id_fkey",
-        "constraint_type": "FOREIGN KEY",
-        "column_name": "user_id",
-        "foreign_table": null,
-        "foreign_column": null,
-        "delete_rule": "CASCADE",
-        "update_rule": "NO ACTION"
-      },
-      {
-        "table_name": "staff",
-        "constraint_name": "staff_pkey",
-        "constraint_type": "PRIMARY KEY",
-        "column_name": "user_id",
-        "foreign_table": "staff",
-        "foreign_column": "user_id",
-        "delete_rule": null,
-        "update_rule": null
-      },
-      {
-        "table_name": "stock_moves",
-        "constraint_name": "stock_moves_material_id_fkey",
-        "constraint_type": "FOREIGN KEY",
-        "column_name": "material_id",
-        "foreign_table": "materials",
-        "foreign_column": "id",
-        "delete_rule": "CASCADE",
-        "update_rule": "NO ACTION"
-      },
-      {
-        "table_name": "stock_moves",
-        "constraint_name": "stock_moves_order_id_fkey",
-        "constraint_type": "FOREIGN KEY",
-        "column_name": "order_id",
-        "foreign_table": "orders",
-        "foreign_column": "id",
-        "delete_rule": "SET NULL",
-        "update_rule": "NO ACTION"
-      },
-      {
-        "table_name": "stock_moves",
-        "constraint_name": "stock_moves_pkey",
-        "constraint_type": "PRIMARY KEY",
-        "column_name": "id",
-        "foreign_table": "stock_moves",
-        "foreign_column": "id",
-        "delete_rule": null,
-        "update_rule": null
-      },
-      {
-        "table_name": "tg_connections",
-        "constraint_name": "tg_connections_pkey",
-        "constraint_type": "PRIMARY KEY",
-        "column_name": "id",
-        "foreign_table": "tg_connections",
-        "foreign_column": "id",
-        "delete_rule": null,
-        "update_rule": null
-      },
-      {
-        "table_name": "timeline",
-        "constraint_name": "timeline_client_id_fkey",
-        "constraint_type": "FOREIGN KEY",
-        "column_name": "client_id",
-        "foreign_table": "clients",
-        "foreign_column": "id",
-        "delete_rule": "CASCADE",
-        "update_rule": "NO ACTION"
-      },
-      {
-        "table_name": "timeline",
-        "constraint_name": "timeline_lead_id_fkey",
-        "constraint_type": "FOREIGN KEY",
-        "column_name": "lead_id",
-        "foreign_table": "leads",
-        "foreign_column": "id",
-        "delete_rule": "CASCADE",
-        "update_rule": "NO ACTION"
-      },
-      {
-        "table_name": "timeline",
-        "constraint_name": "timeline_pkey",
-        "constraint_type": "PRIMARY KEY",
-        "column_name": "id",
-        "foreign_table": "timeline",
-        "foreign_column": "id",
-        "delete_rule": null,
-        "update_rule": null
-      }
-    ],
-    "indexes": [
-      {
-        "tablename": "ad_spend",
-        "indexname": "ad_spend_pkey",
-        "indexdef": "CREATE UNIQUE INDEX ad_spend_pkey ON public.ad_spend USING btree (id)"
-      },
-      {
-        "tablename": "appointments",
-        "indexname": "appointments_pkey",
-        "indexdef": "CREATE UNIQUE INDEX appointments_pkey ON public.appointments USING btree (id)"
-      },
-      {
-        "tablename": "bonus_moves",
-        "indexname": "bonus_moves_pkey",
-        "indexdef": "CREATE UNIQUE INDEX bonus_moves_pkey ON public.bonus_moves USING btree (id)"
-      },
-      {
-        "tablename": "cars",
-        "indexname": "cars_pkey",
-        "indexdef": "CREATE UNIQUE INDEX cars_pkey ON public.cars USING btree (id)"
-      },
-      {
-        "tablename": "clients",
-        "indexname": "clients_phone_key",
-        "indexdef": "CREATE UNIQUE INDEX clients_phone_key ON public.clients USING btree (phone)"
-      },
-      {
-        "tablename": "clients",
-        "indexname": "clients_pkey",
-        "indexdef": "CREATE UNIQUE INDEX clients_pkey ON public.clients USING btree (id)"
-      },
-      {
-        "tablename": "conversations",
-        "indexname": "conversations_channel_external_id_key",
-        "indexdef": "CREATE UNIQUE INDEX conversations_channel_external_id_key ON public.conversations USING btree (channel, external_id)"
-      },
-      {
-        "tablename": "conversations",
-        "indexname": "conversations_pkey",
-        "indexdef": "CREATE UNIQUE INDEX conversations_pkey ON public.conversations USING btree (id)"
-      },
-      {
-        "tablename": "integration_tokens",
-        "indexname": "integration_tokens_pkey",
-        "indexdef": "CREATE UNIQUE INDEX integration_tokens_pkey ON public.integration_tokens USING btree (channel)"
-      },
-      {
-        "tablename": "leads",
-        "indexname": "leads_lead_id_site_key",
-        "indexdef": "CREATE UNIQUE INDEX leads_lead_id_site_key ON public.leads USING btree (lead_id_site)"
-      },
-      {
-        "tablename": "leads",
-        "indexname": "leads_pkey",
-        "indexdef": "CREATE UNIQUE INDEX leads_pkey ON public.leads USING btree (id)"
-      },
-      {
-        "tablename": "loyalty_settings",
-        "indexname": "loyalty_settings_pkey",
-        "indexdef": "CREATE UNIQUE INDEX loyalty_settings_pkey ON public.loyalty_settings USING btree (id)"
-      },
-      {
-        "tablename": "materials",
-        "indexname": "materials_pkey",
-        "indexdef": "CREATE UNIQUE INDEX materials_pkey ON public.materials USING btree (id)"
-      },
-      {
-        "tablename": "messages",
-        "indexname": "messages_conv_idx",
-        "indexdef": "CREATE INDEX messages_conv_idx ON public.messages USING btree (conversation_id, created_at)"
-      },
-      {
-        "tablename": "messages",
-        "indexname": "messages_conversation_id_ext_msg_id_key",
-        "indexdef": "CREATE UNIQUE INDEX messages_conversation_id_ext_msg_id_key ON public.messages USING btree (conversation_id, ext_msg_id)"
-      },
-      {
-        "tablename": "messages",
-        "indexname": "messages_pkey",
-        "indexdef": "CREATE UNIQUE INDEX messages_pkey ON public.messages USING btree (id)"
-      },
-      {
-        "tablename": "order_items",
-        "indexname": "order_items_pkey",
-        "indexdef": "CREATE UNIQUE INDEX order_items_pkey ON public.order_items USING btree (id)"
-      },
-      {
-        "tablename": "order_photos",
-        "indexname": "order_photos_pkey",
-        "indexdef": "CREATE UNIQUE INDEX order_photos_pkey ON public.order_photos USING btree (id)"
-      },
-      {
-        "tablename": "orders",
-        "indexname": "orders_pkey",
-        "indexdef": "CREATE UNIQUE INDEX orders_pkey ON public.orders USING btree (id)"
-      },
-      {
-        "tablename": "orders",
-        "indexname": "orders_public_token_idx",
-        "indexdef": "CREATE UNIQUE INDEX orders_public_token_idx ON public.orders USING btree (public_token)"
-      },
-      {
-        "tablename": "service_norms",
-        "indexname": "service_norms_pkey",
-        "indexdef": "CREATE UNIQUE INDEX service_norms_pkey ON public.service_norms USING btree (id)"
-      },
-      {
-        "tablename": "service_norms",
-        "indexname": "service_norms_service_id_material_id_key",
-        "indexdef": "CREATE UNIQUE INDEX service_norms_service_id_material_id_key ON public.service_norms USING btree (service_id, material_id)"
-      },
-      {
-        "tablename": "services",
-        "indexname": "services_pkey",
-        "indexdef": "CREATE UNIQUE INDEX services_pkey ON public.services USING btree (id)"
-      },
-      {
-        "tablename": "settings",
-        "indexname": "settings_pkey",
-        "indexdef": "CREATE UNIQUE INDEX settings_pkey ON public.settings USING btree (id)"
-      },
-      {
-        "tablename": "staff",
-        "indexname": "staff_pkey",
-        "indexdef": "CREATE UNIQUE INDEX staff_pkey ON public.staff USING btree (user_id)"
-      },
-      {
-        "tablename": "stock_moves",
-        "indexname": "stock_moves_pkey",
-        "indexdef": "CREATE UNIQUE INDEX stock_moves_pkey ON public.stock_moves USING btree (id)"
-      },
-      {
-        "tablename": "tg_connections",
-        "indexname": "tg_connections_pkey",
-        "indexdef": "CREATE UNIQUE INDEX tg_connections_pkey ON public.tg_connections USING btree (id)"
-      },
-      {
-        "tablename": "timeline",
-        "indexname": "timeline_pkey",
-        "indexdef": "CREATE UNIQUE INDEX timeline_pkey ON public.timeline USING btree (id)"
-      }
-    ],
-    "rls_tables": [
-      {
-        "tablename": "ad_spend",
-        "rowsecurity": true
-      },
-      {
-        "tablename": "appointments",
-        "rowsecurity": true
-      },
-      {
-        "tablename": "bonus_moves",
-        "rowsecurity": true
-      },
-      {
-        "tablename": "cars",
-        "rowsecurity": true
-      },
-      {
-        "tablename": "clients",
-        "rowsecurity": true
-      },
-      {
-        "tablename": "conversations",
-        "rowsecurity": true
-      },
-      {
-        "tablename": "integration_tokens",
-        "rowsecurity": true
-      },
-      {
-        "tablename": "leads",
-        "rowsecurity": true
-      },
-      {
-        "tablename": "loyalty_settings",
-        "rowsecurity": true
-      },
-      {
-        "tablename": "materials",
-        "rowsecurity": true
-      },
-      {
-        "tablename": "messages",
-        "rowsecurity": true
-      },
-      {
-        "tablename": "order_items",
-        "rowsecurity": true
-      },
-      {
-        "tablename": "order_photos",
-        "rowsecurity": true
-      },
-      {
-        "tablename": "orders",
-        "rowsecurity": true
-      },
-      {
-        "tablename": "service_norms",
-        "rowsecurity": true
-      },
-      {
-        "tablename": "services",
-        "rowsecurity": true
-      },
-      {
-        "tablename": "settings",
-        "rowsecurity": true
-      },
-      {
-        "tablename": "staff",
-        "rowsecurity": true
-      },
-      {
-        "tablename": "stock_moves",
-        "rowsecurity": true
-      },
-      {
-        "tablename": "tg_connections",
-        "rowsecurity": true
-      },
-      {
-        "tablename": "timeline",
-        "rowsecurity": true
-      }
-    ],
-    "policies": [
-      {
-        "schemaname": "public",
-        "tablename": "ad_spend",
-        "policyname": "лише команда",
-        "permissive": "PERMISSIVE",
-        "roles": [
-          "authenticated"
-        ],
-        "cmd": "ALL",
-        "qual": "is_staff()",
-        "with_check": "is_staff()"
-      },
-      {
-        "schemaname": "public",
-        "tablename": "appointments",
-        "policyname": "лише команда",
-        "permissive": "PERMISSIVE",
-        "roles": [
-          "authenticated"
-        ],
-        "cmd": "ALL",
-        "qual": "is_staff()",
-        "with_check": "is_staff()"
-      },
-      {
-        "schemaname": "public",
-        "tablename": "bonus_moves",
-        "policyname": "лише команда",
-        "permissive": "PERMISSIVE",
-        "roles": [
-          "authenticated"
-        ],
-        "cmd": "ALL",
-        "qual": "is_staff()",
-        "with_check": "is_staff()"
-      },
-      {
-        "schemaname": "public",
-        "tablename": "cars",
-        "policyname": "лише команда",
-        "permissive": "PERMISSIVE",
-        "roles": [
-          "authenticated"
-        ],
-        "cmd": "ALL",
-        "qual": "is_staff()",
-        "with_check": "is_staff()"
-      },
-      {
-        "schemaname": "public",
-        "tablename": "clients",
-        "policyname": "лише команда",
-        "permissive": "PERMISSIVE",
-        "roles": [
-          "authenticated"
-        ],
-        "cmd": "ALL",
-        "qual": "is_staff()",
-        "with_check": "is_staff()"
-      },
-      {
-        "schemaname": "public",
-        "tablename": "conversations",
-        "policyname": "лише команда",
-        "permissive": "PERMISSIVE",
-        "roles": [
-          "authenticated"
-        ],
-        "cmd": "ALL",
-        "qual": "is_staff()",
-        "with_check": "is_staff()"
-      },
-      {
-        "schemaname": "public",
-        "tablename": "leads",
-        "policyname": "лише команда",
-        "permissive": "PERMISSIVE",
-        "roles": [
-          "authenticated"
-        ],
-        "cmd": "ALL",
-        "qual": "is_staff()",
-        "with_check": "is_staff()"
-      },
-      {
-        "schemaname": "public",
-        "tablename": "loyalty_settings",
-        "policyname": "лише команда",
-        "permissive": "PERMISSIVE",
-        "roles": [
-          "authenticated"
-        ],
-        "cmd": "ALL",
-        "qual": "is_staff()",
-        "with_check": "is_staff()"
-      },
-      {
-        "schemaname": "public",
-        "tablename": "materials",
-        "policyname": "лише команда",
-        "permissive": "PERMISSIVE",
-        "roles": [
-          "authenticated"
-        ],
-        "cmd": "ALL",
-        "qual": "is_staff()",
-        "with_check": "is_staff()"
-      },
-      {
-        "schemaname": "public",
-        "tablename": "messages",
-        "policyname": "лише команда",
-        "permissive": "PERMISSIVE",
-        "roles": [
-          "authenticated"
-        ],
-        "cmd": "ALL",
-        "qual": "is_staff()",
-        "with_check": "is_staff()"
-      },
-      {
-        "schemaname": "public",
-        "tablename": "order_items",
-        "policyname": "лише команда",
-        "permissive": "PERMISSIVE",
-        "roles": [
-          "authenticated"
-        ],
-        "cmd": "ALL",
-        "qual": "is_staff()",
-        "with_check": "is_staff()"
-      },
-      {
-        "schemaname": "public",
-        "tablename": "order_photos",
-        "policyname": "лише команда",
-        "permissive": "PERMISSIVE",
-        "roles": [
-          "authenticated"
-        ],
-        "cmd": "ALL",
-        "qual": "is_staff()",
-        "with_check": "is_staff()"
-      },
-      {
-        "schemaname": "public",
-        "tablename": "orders",
-        "policyname": "лише команда",
-        "permissive": "PERMISSIVE",
-        "roles": [
-          "authenticated"
-        ],
-        "cmd": "ALL",
-        "qual": "is_staff()",
-        "with_check": "is_staff()"
-      },
-      {
-        "schemaname": "public",
-        "tablename": "service_norms",
-        "policyname": "лише команда",
-        "permissive": "PERMISSIVE",
-        "roles": [
-          "authenticated"
-        ],
-        "cmd": "ALL",
-        "qual": "is_staff()",
-        "with_check": "is_staff()"
-      },
-      {
-        "schemaname": "public",
-        "tablename": "services",
-        "policyname": "лише команда",
-        "permissive": "PERMISSIVE",
-        "roles": [
-          "authenticated"
-        ],
-        "cmd": "ALL",
-        "qual": "is_staff()",
-        "with_check": "is_staff()"
-      },
-      {
-        "schemaname": "public",
-        "tablename": "settings",
-        "policyname": "лише команда",
-        "permissive": "PERMISSIVE",
-        "roles": [
-          "authenticated"
-        ],
-        "cmd": "ALL",
-        "qual": "is_staff()",
-        "with_check": "is_staff()"
-      },
-      {
-        "schemaname": "public",
-        "tablename": "staff",
-        "policyname": "staff_select_team",
-        "permissive": "PERMISSIVE",
-        "roles": [
-          "authenticated"
-        ],
-        "cmd": "SELECT",
-        "qual": "is_staff()",
-        "with_check": null
-      },
-      {
-        "schemaname": "public",
-        "tablename": "stock_moves",
-        "policyname": "лише команда",
-        "permissive": "PERMISSIVE",
-        "roles": [
-          "authenticated"
-        ],
-        "cmd": "ALL",
-        "qual": "is_staff()",
-        "with_check": "is_staff()"
-      },
-      {
-        "schemaname": "public",
-        "tablename": "tg_connections",
-        "policyname": "лише команда",
-        "permissive": "PERMISSIVE",
-        "roles": [
-          "authenticated"
-        ],
-        "cmd": "ALL",
-        "qual": "is_staff()",
-        "with_check": "is_staff()"
-      },
-      {
-        "schemaname": "public",
-        "tablename": "timeline",
-        "policyname": "лише команда",
-        "permissive": "PERMISSIVE",
-        "roles": [
-          "authenticated"
-        ],
-        "cmd": "ALL",
-        "qual": "is_staff()",
-        "with_check": "is_staff()"
-      }
-    ],
-    "routines": [
-      {
-        "routine_name": "inbox_add_message",
-        "data_type": "uuid",
-        "routine_definition": "\ndeclare cid uuid; n int;\nbegin\n  insert into conversations (channel, external_id, display_name, username, business_connection_id, client_id)\n  values (p_channel, p_external_id, p_name, p_username, p_conn,\n    (select c.id from clients c where\n       (p_channel = 'telegram' and p_username is not null and lower(replace(coalesce(c.telegram, ''), '@', '')) = lower(p_username)) or\n       (p_channel = 'instagram' and p_username is not null and lower(regexp_replace(coalesce(c.instagram, ''), '^.*instagram\\.com/|[@/]', '', 'g')) = lower(p_username)) or\n       (p_channel = 'whatsapp' and regexp_replace(coalesce(c.phone, ''), '\\D', '', 'g') = p_external_id)\n     limit 1))\n  on conflict (channel, external_id) do update set display_name = coalesce(excluded.display_name, conversations.display_name),\n    username = coalesce(excluded.username, conversations.username), business_connection_id = coalesce(excluded.business_connection_id, conversations.business_connection_id)\n  returning id into cid;\n  insert into messages (conversation_id, direction, text, ext_msg_id, sent_by, created_at) values (cid, p_direction, p_text, p_ext_msg_id, p_sent_by, p_at)\n  on conflict (conversation_id, ext_msg_id) do nothing;\n  get diagnostics n = row_count;\n  if n = 1 then\n    update conversations set last_text = left(coalesce(p_text, ''), 200), last_message_at = p_at, unread = case when p_direction = 'out' then 0 else unread + 1 end where id = cid;\n  end if;\n  return cid;\nend "
-      },
-      {
-        "routine_name": "is_staff",
-        "data_type": "boolean",
-        "routine_definition": " select exists (select 1 from staff where user_id = auth.uid()) "
-      },
-      {
-        "routine_name": "on_lead_created",
-        "data_type": "trigger",
-        "routine_definition": " begin insert into timeline (lead_id, kind, text) values (new.id, 'lead', 'Заявку отримано з сайту'); return new; end "
-      }
-    ],
-    "triggers": [
-      {
-        "table_name": "leads",
-        "trigger_name": "lead_created",
-        "action_timing": "AFTER",
-        "event_manipulation": "INSERT",
-        "action_statement": "EXECUTE FUNCTION on_lead_created()"
-      }
-    ],
-    "views": [
-      {
-        "view_name": "v_stock",
-        "view_definition": " SELECT m.id,\n    m.name,\n    m.unit,\n    m.min_stock,\n    m.active,\n    COALESCE(sum(s.qty), (0)::numeric) AS balance,\n    COALESCE((sum((s.qty * s.unit_cost_uah)) FILTER (WHERE (s.kind = 'in'::text)) / NULLIF(sum(s.qty) FILTER (WHERE (s.kind = 'in'::text)), (0)::numeric)), (0)::numeric) AS avg_cost\n   FROM (materials m\n     LEFT JOIN stock_moves s ON ((s.material_id = m.id)))\n  GROUP BY m.id;"
-      }
-    ]
-  }
-]
+--
+-- PostgreSQL database dump
+--
+
+\restrict BjjdGL7KZ4Hhee2yUyOtbyZixozebSstSBnMxmgKmaAFIcMJhrP2b8k5Zttg4Ua
+
+-- Dumped from database version 17.12
+-- Dumped by pg_dump version 17.12
+
+SET statement_timeout = 0;
+SET lock_timeout = 0;
+SET idle_in_transaction_session_timeout = 0;
+SET transaction_timeout = 0;
+SET client_encoding = 'UTF8';
+SET standard_conforming_strings = on;
+SELECT pg_catalog.set_config('search_path', '', false);
+SET check_function_bodies = false;
+SET xmloption = content;
+SET client_min_messages = warning;
+SET row_security = off;
+
+--
+-- Name: public; Type: SCHEMA; Schema: -; Owner: -
+--
+
+CREATE SCHEMA public;
+
+
+--
+-- Name: SCHEMA public; Type: COMMENT; Schema: -; Owner: -
+--
+
+COMMENT ON SCHEMA public IS 'standard public schema';
+
+
+--
+-- Name: appt_fill_end(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.appt_fill_end() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+begin
+  if new.ends_at is null or new.ends_at <= new.starts_at then
+    new.ends_at := new.starts_at + make_interval(mins => coalesce(new.duration_min, 60));
+  end if;
+  new.duration_min := round(extract(epoch from (new.ends_at - new.starts_at)) / 60);
+  return new;
+end $$;
+
+
+--
+-- Name: inbox_add_message(text, text, text, text, text, text, text, text, timestamp with time zone, uuid); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.inbox_add_message(p_channel text, p_external_id text, p_name text, p_username text, p_direction text, p_text text, p_ext_msg_id text, p_conn text, p_at timestamp with time zone, p_sent_by uuid DEFAULT NULL::uuid) RETURNS uuid
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare cid uuid; n int;
+begin
+  insert into conversations (channel, external_id, display_name, username, business_connection_id, client_id)
+  values (p_channel, p_external_id, p_name, p_username, p_conn,
+    (select c.id from clients c where
+       (p_channel = 'telegram' and p_username is not null and lower(replace(coalesce(c.telegram, ''), '@', '')) = lower(p_username)) or
+       (p_channel = 'instagram' and p_username is not null and lower(regexp_replace(coalesce(c.instagram, ''), '^.*instagram\.com/|[@/]', '', 'g')) = lower(p_username)) or
+       (p_channel = 'whatsapp' and regexp_replace(coalesce(c.phone, ''), '\D', '', 'g') = p_external_id)
+     limit 1))
+  on conflict (channel, external_id) do update set display_name = coalesce(excluded.display_name, conversations.display_name),
+    username = coalesce(excluded.username, conversations.username), business_connection_id = coalesce(excluded.business_connection_id, conversations.business_connection_id)
+  returning id into cid;
+  insert into messages (conversation_id, direction, text, ext_msg_id, sent_by, created_at) values (cid, p_direction, p_text, p_ext_msg_id, p_sent_by, p_at)
+  on conflict (conversation_id, ext_msg_id) do nothing;
+  get diagnostics n = row_count;
+  if n = 1 then
+    update conversations set last_text = left(coalesce(p_text, ''), 200), last_message_at = p_at, unread = case when p_direction = 'out' then 0 else unread + 1 end where id = cid;
+  end if;
+  return cid;
+end $$;
+
+
+--
+-- Name: is_staff(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.is_staff() RETURNS boolean
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$ select exists (select 1 from staff where user_id = auth.uid()) $$;
+
+
+--
+-- Name: on_lead_created(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.on_lead_created() RETURNS trigger
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$ begin insert into timeline (lead_id, kind, text) values (new.id, 'lead', 'Заявку отримано з сайту'); return new; end $$;
+
+
+SET default_tablespace = '';
+
+SET default_table_access_method = heap;
+
+--
+-- Name: ad_spend; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.ad_spend (
+    id bigint NOT NULL,
+    month date NOT NULL,
+    channel text NOT NULL,
+    amount_uah numeric NOT NULL,
+    note text,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT ad_spend_amount_uah_check CHECK ((amount_uah >= (0)::numeric))
+);
+
+
+--
+-- Name: ad_spend_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+ALTER TABLE public.ad_spend ALTER COLUMN id ADD GENERATED ALWAYS AS IDENTITY (
+    SEQUENCE NAME public.ad_spend_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1
+);
+
+
+--
+-- Name: appointment_items; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.appointment_items (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    appointment_id uuid NOT NULL,
+    service_id bigint,
+    name text NOT NULL,
+    price numeric DEFAULT 0 NOT NULL,
+    currency text DEFAULT 'UAH'::text NOT NULL,
+    qty numeric DEFAULT 1 NOT NULL
+);
+
+
+--
+-- Name: appointments; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.appointments (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    client_id uuid,
+    car_id uuid,
+    lead_id uuid,
+    kind text DEFAULT 'inspection'::text NOT NULL,
+    starts_at timestamp with time zone NOT NULL,
+    duration_min integer,
+    assignee uuid,
+    status text DEFAULT 'new'::text NOT NULL,
+    notes text,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    master_id bigint,
+    box_id bigint,
+    ends_at timestamp with time zone,
+    CONSTRAINT appointments_kind_check CHECK ((kind = ANY (ARRAY['inspection'::text, 'work'::text]))),
+    CONSTRAINT appointments_status_check CHECK ((status = ANY (ARRAY['planned'::text, 'done'::text, 'cancelled'::text, 'no_show'::text]))),
+    CONSTRAINT appointments_status_chk CHECK ((status = ANY (ARRAY['new'::text, 'confirmed'::text, 'waiting'::text, 'in_progress'::text, 'done'::text, 'cancelled'::text, 'no_show'::text])))
+);
+
+
+--
+-- Name: bonus_moves; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.bonus_moves (
+    id bigint NOT NULL,
+    client_id uuid NOT NULL,
+    kind text NOT NULL,
+    amount_uah numeric NOT NULL,
+    order_id uuid,
+    expires_at date,
+    note text,
+    created_by uuid,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT bonus_moves_kind_check CHECK ((kind = ANY (ARRAY['cashback'::text, 'referral'::text, 'redeem'::text, 'adjust'::text])))
+);
+
+
+--
+-- Name: bonus_moves_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+ALTER TABLE public.bonus_moves ALTER COLUMN id ADD GENERATED ALWAYS AS IDENTITY (
+    SEQUENCE NAME public.bonus_moves_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1
+);
+
+
+--
+-- Name: boxes; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.boxes (
+    id bigint NOT NULL,
+    name text NOT NULL,
+    kind text NOT NULL,
+    active boolean DEFAULT true NOT NULL,
+    sort integer DEFAULT 0 NOT NULL,
+    CONSTRAINT boxes_kind_check CHECK ((kind = ANY (ARRAY['wet'::text, 'dry'::text])))
+);
+
+
+--
+-- Name: boxes_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+ALTER TABLE public.boxes ALTER COLUMN id ADD GENERATED ALWAYS AS IDENTITY (
+    SEQUENCE NAME public.boxes_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1
+);
+
+
+--
+-- Name: cars; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.cars (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    client_id uuid NOT NULL,
+    brand text,
+    model text,
+    car_class text,
+    color text,
+    plate text,
+    year integer,
+    notes text,
+    CONSTRAINT cars_car_class_check CHECK ((car_class = ANY (ARRAY['Седан'::text, 'Кросовер'::text, 'Позашляховик'::text])))
+);
+
+
+--
+-- Name: clients; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.clients (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    name text NOT NULL,
+    phone text,
+    telegram text,
+    viber text,
+    whatsapp text,
+    instagram text,
+    email text,
+    source text,
+    utm_source text,
+    utm_medium text,
+    utm_campaign text,
+    consent_processing boolean DEFAULT false NOT NULL,
+    consent_processing_at timestamp with time zone,
+    consent_marketing boolean DEFAULT false NOT NULL,
+    consent_marketing_at timestamp with time zone,
+    consent_version text,
+    notes text,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    referred_by uuid
+);
+
+
+--
+-- Name: conversations; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.conversations (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    channel text NOT NULL,
+    external_id text NOT NULL,
+    display_name text,
+    username text,
+    business_connection_id text,
+    client_id uuid,
+    last_text text,
+    last_message_at timestamp with time zone DEFAULT now() NOT NULL,
+    unread integer DEFAULT 0 NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT conversations_channel_check CHECK ((channel = ANY (ARRAY['telegram'::text, 'viber'::text, 'whatsapp'::text, 'instagram'::text])))
+);
+
+
+--
+-- Name: integration_tokens; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.integration_tokens (
+    channel text NOT NULL,
+    account_id text,
+    token text NOT NULL,
+    expires_at timestamp with time zone,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL
+);
+
+
+--
+-- Name: leads; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.leads (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    lead_id_site text,
+    name text NOT NULL,
+    contact_method text,
+    contact text,
+    service_interest text,
+    status text DEFAULT 'new'::text NOT NULL,
+    lost_reason text,
+    assignee uuid,
+    first_response_at timestamp with time zone,
+    next_contact_at date,
+    utm_source text,
+    utm_medium text,
+    utm_campaign text,
+    utm_content text,
+    utm_term text,
+    landing_page text,
+    referrer text,
+    consent_processing boolean DEFAULT false,
+    consent_marketing boolean DEFAULT false,
+    consent_version text,
+    car text,
+    car_class text,
+    preferred_time text,
+    comment text,
+    client_id uuid,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    alert_level integer DEFAULT 0 NOT NULL,
+    tg_message_id bigint,
+    CONSTRAINT leads_status_check CHECK ((status = ANY (ARRAY['new'::text, 'no_answer'::text, 'in_progress'::text, 'booked'::text, 'client'::text, 'lost'::text])))
+);
+
+
+--
+-- Name: loyalty_settings; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.loyalty_settings (
+    id integer DEFAULT 1 NOT NULL,
+    cashback_percent numeric DEFAULT 0 NOT NULL,
+    bonus_valid_days integer,
+    max_pay_share_percent numeric DEFAULT 100 NOT NULL,
+    referral_referrer_uah numeric DEFAULT 0 NOT NULL,
+    referral_referred_uah numeric DEFAULT 0 NOT NULL,
+    referral_min_order_uah numeric DEFAULT 0 NOT NULL,
+    referral_max_per_referrer integer,
+    CONSTRAINT loyalty_settings_id_check CHECK ((id = 1))
+);
+
+
+--
+-- Name: masters; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.masters (
+    id bigint NOT NULL,
+    name text NOT NULL,
+    staff_user_id uuid,
+    active boolean DEFAULT true NOT NULL,
+    sort integer DEFAULT 0 NOT NULL
+);
+
+
+--
+-- Name: masters_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+ALTER TABLE public.masters ALTER COLUMN id ADD GENERATED ALWAYS AS IDENTITY (
+    SEQUENCE NAME public.masters_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1
+);
+
+
+--
+-- Name: materials; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.materials (
+    id bigint NOT NULL,
+    name text NOT NULL,
+    unit text NOT NULL,
+    min_stock numeric DEFAULT 0 NOT NULL,
+    active boolean DEFAULT true NOT NULL,
+    note text,
+    CONSTRAINT materials_unit_check CHECK ((unit = ANY (ARRAY['мл'::text, 'л'::text, 'г'::text, 'кг'::text, 'шт'::text, 'м'::text, 'м²'::text])))
+);
+
+
+--
+-- Name: materials_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+ALTER TABLE public.materials ALTER COLUMN id ADD GENERATED ALWAYS AS IDENTITY (
+    SEQUENCE NAME public.materials_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1
+);
+
+
+--
+-- Name: messages; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.messages (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    conversation_id uuid NOT NULL,
+    direction text NOT NULL,
+    text text,
+    ext_msg_id text,
+    sent_by uuid,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT messages_direction_check CHECK ((direction = ANY (ARRAY['in'::text, 'out'::text])))
+);
+
+
+--
+-- Name: order_items; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.order_items (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    order_id uuid NOT NULL,
+    service_id bigint,
+    name text NOT NULL,
+    price numeric NOT NULL,
+    currency text DEFAULT 'UAH'::text NOT NULL,
+    qty numeric DEFAULT 1 NOT NULL,
+    remind_at date,
+    revenue_uah numeric,
+    materials_cost_uah numeric,
+    labor_cost_uah numeric,
+    CONSTRAINT order_items_currency_check CHECK ((currency = ANY (ARRAY['UAH'::text, 'USD'::text])))
+);
+
+
+--
+-- Name: order_photos; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.order_photos (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    order_id uuid NOT NULL,
+    kind text NOT NULL,
+    path text NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT order_photos_kind_check CHECK ((kind = ANY (ARRAY['before'::text, 'during'::text, 'after'::text])))
+);
+
+
+--
+-- Name: orders; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.orders (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    client_id uuid NOT NULL,
+    car_id uuid,
+    appointment_id uuid,
+    status text DEFAULT 'accepted'::text NOT NULL,
+    discount_uah numeric DEFAULT 0 NOT NULL,
+    usd_rate numeric,
+    payment_method text,
+    paid_uah numeric,
+    paid_at timestamp with time zone,
+    intake_notes text,
+    delivery_notes text,
+    delivered_at timestamp with time zone,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    share_status boolean DEFAULT false NOT NULL,
+    public_token text DEFAULT replace((gen_random_uuid())::text, '-'::text, ''::text) NOT NULL,
+    material_factor numeric DEFAULT 1 NOT NULL,
+    stock_deducted boolean DEFAULT false NOT NULL,
+    materials_cost_uah numeric,
+    total_uah numeric,
+    labor_cost_uah numeric,
+    bonus_used_uah numeric(12,2) DEFAULT 0 NOT NULL,
+    bonus_accrued_uah numeric,
+    CONSTRAINT orders_payment_method_check CHECK ((payment_method = ANY (ARRAY['cash'::text, 'card'::text, 'transfer'::text]))),
+    CONSTRAINT orders_status_check CHECK ((status = ANY (ARRAY['accepted'::text, 'in_progress'::text, 'ready'::text, 'delivered'::text])))
+);
+
+
+--
+-- Name: service_norms; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.service_norms (
+    id bigint NOT NULL,
+    service_id bigint NOT NULL,
+    material_id bigint NOT NULL,
+    qty numeric NOT NULL,
+    CONSTRAINT service_norms_qty_check CHECK ((qty >= (0)::numeric))
+);
+
+
+--
+-- Name: service_norms_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+ALTER TABLE public.service_norms ALTER COLUMN id ADD GENERATED ALWAYS AS IDENTITY (
+    SEQUENCE NAME public.service_norms_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1
+);
+
+
+--
+-- Name: services; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.services (
+    id bigint NOT NULL,
+    category text NOT NULL,
+    name text NOT NULL,
+    price_from numeric,
+    currency text DEFAULT 'UAH'::text NOT NULL,
+    price_text text,
+    duration_text text,
+    return_interval_days integer,
+    active boolean DEFAULT true NOT NULL,
+    sort integer DEFAULT 0 NOT NULL,
+    work_minutes integer,
+    CONSTRAINT services_currency_check CHECK ((currency = ANY (ARRAY['UAH'::text, 'USD'::text])))
+);
+
+
+--
+-- Name: services_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+ALTER TABLE public.services ALTER COLUMN id ADD GENERATED ALWAYS AS IDENTITY (
+    SEQUENCE NAME public.services_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1
+);
+
+
+--
+-- Name: settings; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.settings (
+    id integer DEFAULT 1 NOT NULL,
+    hourly_cost_uah numeric DEFAULT 0 NOT NULL,
+    usd_rate numeric,
+    CONSTRAINT settings_id_check CHECK ((id = 1))
+);
+
+
+--
+-- Name: staff; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.staff (
+    user_id uuid NOT NULL,
+    name text NOT NULL,
+    role text DEFAULT 'owner'::text NOT NULL
+);
+
+
+--
+-- Name: stock_moves; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.stock_moves (
+    id bigint NOT NULL,
+    material_id bigint NOT NULL,
+    kind text NOT NULL,
+    qty numeric NOT NULL,
+    unit_cost_uah numeric,
+    order_id uuid,
+    note text,
+    created_by uuid,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT stock_moves_kind_check CHECK ((kind = ANY (ARRAY['in'::text, 'out'::text, 'adjust'::text])))
+);
+
+
+--
+-- Name: stock_moves_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+ALTER TABLE public.stock_moves ALTER COLUMN id ADD GENERATED ALWAYS AS IDENTITY (
+    SEQUENCE NAME public.stock_moves_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1
+);
+
+
+--
+-- Name: tg_connections; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.tg_connections (
+    id text NOT NULL,
+    user_id bigint NOT NULL,
+    can_reply boolean DEFAULT true NOT NULL,
+    is_enabled boolean DEFAULT true NOT NULL
+);
+
+
+--
+-- Name: timeline; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.timeline (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    client_id uuid,
+    lead_id uuid,
+    kind text NOT NULL,
+    text text,
+    created_by uuid,
+    created_at timestamp with time zone DEFAULT now() NOT NULL
+);
+
+
+--
+-- Name: v_stock; Type: VIEW; Schema: public; Owner: -
+--
+
+CREATE VIEW public.v_stock AS
+SELECT
+    NULL::bigint AS id,
+    NULL::text AS name,
+    NULL::text AS unit,
+    NULL::numeric AS min_stock,
+    NULL::boolean AS active,
+    NULL::numeric AS balance,
+    NULL::numeric AS avg_cost;
+
+
+--
+-- Name: ad_spend ad_spend_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.ad_spend
+    ADD CONSTRAINT ad_spend_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: appointment_items appointment_items_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.appointment_items
+    ADD CONSTRAINT appointment_items_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: appointments appointments_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.appointments
+    ADD CONSTRAINT appointments_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: bonus_moves bonus_moves_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.bonus_moves
+    ADD CONSTRAINT bonus_moves_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: boxes boxes_name_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.boxes
+    ADD CONSTRAINT boxes_name_key UNIQUE (name);
+
+
+--
+-- Name: boxes boxes_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.boxes
+    ADD CONSTRAINT boxes_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: cars cars_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.cars
+    ADD CONSTRAINT cars_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: clients clients_phone_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.clients
+    ADD CONSTRAINT clients_phone_key UNIQUE (phone);
+
+
+--
+-- Name: clients clients_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.clients
+    ADD CONSTRAINT clients_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: conversations conversations_channel_external_id_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.conversations
+    ADD CONSTRAINT conversations_channel_external_id_key UNIQUE (channel, external_id);
+
+
+--
+-- Name: conversations conversations_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.conversations
+    ADD CONSTRAINT conversations_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: integration_tokens integration_tokens_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.integration_tokens
+    ADD CONSTRAINT integration_tokens_pkey PRIMARY KEY (channel);
+
+
+--
+-- Name: leads leads_lead_id_site_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.leads
+    ADD CONSTRAINT leads_lead_id_site_key UNIQUE (lead_id_site);
+
+
+--
+-- Name: leads leads_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.leads
+    ADD CONSTRAINT leads_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: loyalty_settings loyalty_settings_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.loyalty_settings
+    ADD CONSTRAINT loyalty_settings_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: masters masters_name_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.masters
+    ADD CONSTRAINT masters_name_key UNIQUE (name);
+
+
+--
+-- Name: masters masters_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.masters
+    ADD CONSTRAINT masters_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: materials materials_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.materials
+    ADD CONSTRAINT materials_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: messages messages_conversation_id_ext_msg_id_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.messages
+    ADD CONSTRAINT messages_conversation_id_ext_msg_id_key UNIQUE (conversation_id, ext_msg_id);
+
+
+--
+-- Name: messages messages_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.messages
+    ADD CONSTRAINT messages_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: order_items order_items_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.order_items
+    ADD CONSTRAINT order_items_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: order_photos order_photos_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.order_photos
+    ADD CONSTRAINT order_photos_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: orders orders_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.orders
+    ADD CONSTRAINT orders_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: service_norms service_norms_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.service_norms
+    ADD CONSTRAINT service_norms_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: service_norms service_norms_service_id_material_id_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.service_norms
+    ADD CONSTRAINT service_norms_service_id_material_id_key UNIQUE (service_id, material_id);
+
+
+--
+-- Name: services services_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.services
+    ADD CONSTRAINT services_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: settings settings_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.settings
+    ADD CONSTRAINT settings_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: staff staff_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.staff
+    ADD CONSTRAINT staff_pkey PRIMARY KEY (user_id);
+
+
+--
+-- Name: stock_moves stock_moves_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.stock_moves
+    ADD CONSTRAINT stock_moves_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: tg_connections tg_connections_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.tg_connections
+    ADD CONSTRAINT tg_connections_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: timeline timeline_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.timeline
+    ADD CONSTRAINT timeline_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: appointments_box_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX appointments_box_idx ON public.appointments USING btree (box_id);
+
+
+--
+-- Name: appointments_created_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX appointments_created_idx ON public.appointments USING btree (created_at);
+
+
+--
+-- Name: appointments_master_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX appointments_master_idx ON public.appointments USING btree (master_id);
+
+
+--
+-- Name: appointments_starts_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX appointments_starts_idx ON public.appointments USING btree (starts_at);
+
+
+--
+-- Name: appointments_status_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX appointments_status_idx ON public.appointments USING btree (status);
+
+
+--
+-- Name: appt_items_appt_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX appt_items_appt_idx ON public.appointment_items USING btree (appointment_id);
+
+
+--
+-- Name: messages_conv_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX messages_conv_idx ON public.messages USING btree (conversation_id, created_at);
+
+
+--
+-- Name: orders_public_token_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX orders_public_token_idx ON public.orders USING btree (public_token);
+
+
+--
+-- Name: v_stock _RETURN; Type: RULE; Schema: public; Owner: -
+--
+
+CREATE OR REPLACE VIEW public.v_stock WITH (security_invoker='true') AS
+ SELECT m.id,
+    m.name,
+    m.unit,
+    m.min_stock,
+    m.active,
+    COALESCE(sum(s.qty), (0)::numeric) AS balance,
+    COALESCE((sum((s.qty * s.unit_cost_uah)) FILTER (WHERE (s.kind = 'in'::text)) / NULLIF(sum(s.qty) FILTER (WHERE (s.kind = 'in'::text)), (0)::numeric)), (0)::numeric) AS avg_cost
+   FROM (public.materials m
+     LEFT JOIN public.stock_moves s ON ((s.material_id = m.id)))
+  GROUP BY m.id;
+
+
+--
+-- Name: appointments appt_fill_end; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER appt_fill_end BEFORE INSERT OR UPDATE ON public.appointments FOR EACH ROW EXECUTE FUNCTION public.appt_fill_end();
+
+
+--
+-- Name: leads lead_created; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER lead_created AFTER INSERT ON public.leads FOR EACH ROW EXECUTE FUNCTION public.on_lead_created();
+
+
+--
+-- Name: appointment_items appointment_items_appointment_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.appointment_items
+    ADD CONSTRAINT appointment_items_appointment_id_fkey FOREIGN KEY (appointment_id) REFERENCES public.appointments(id) ON DELETE CASCADE;
+
+
+--
+-- Name: appointment_items appointment_items_service_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.appointment_items
+    ADD CONSTRAINT appointment_items_service_id_fkey FOREIGN KEY (service_id) REFERENCES public.services(id);
+
+
+--
+-- Name: appointments appointments_assignee_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.appointments
+    ADD CONSTRAINT appointments_assignee_fkey FOREIGN KEY (assignee) REFERENCES public.staff(user_id);
+
+
+--
+-- Name: appointments appointments_box_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.appointments
+    ADD CONSTRAINT appointments_box_id_fkey FOREIGN KEY (box_id) REFERENCES public.boxes(id) ON DELETE SET NULL;
+
+
+--
+-- Name: appointments appointments_car_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.appointments
+    ADD CONSTRAINT appointments_car_id_fkey FOREIGN KEY (car_id) REFERENCES public.cars(id) ON DELETE SET NULL;
+
+
+--
+-- Name: appointments appointments_client_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.appointments
+    ADD CONSTRAINT appointments_client_id_fkey FOREIGN KEY (client_id) REFERENCES public.clients(id) ON DELETE CASCADE;
+
+
+--
+-- Name: appointments appointments_lead_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.appointments
+    ADD CONSTRAINT appointments_lead_id_fkey FOREIGN KEY (lead_id) REFERENCES public.leads(id) ON DELETE SET NULL;
+
+
+--
+-- Name: appointments appointments_master_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.appointments
+    ADD CONSTRAINT appointments_master_id_fkey FOREIGN KEY (master_id) REFERENCES public.masters(id) ON DELETE SET NULL;
+
+
+--
+-- Name: bonus_moves bonus_moves_client_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.bonus_moves
+    ADD CONSTRAINT bonus_moves_client_id_fkey FOREIGN KEY (client_id) REFERENCES public.clients(id) ON DELETE CASCADE;
+
+
+--
+-- Name: bonus_moves bonus_moves_order_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.bonus_moves
+    ADD CONSTRAINT bonus_moves_order_id_fkey FOREIGN KEY (order_id) REFERENCES public.orders(id) ON DELETE SET NULL;
+
+
+--
+-- Name: cars cars_client_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.cars
+    ADD CONSTRAINT cars_client_id_fkey FOREIGN KEY (client_id) REFERENCES public.clients(id) ON DELETE CASCADE;
+
+
+--
+-- Name: clients clients_referred_by_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.clients
+    ADD CONSTRAINT clients_referred_by_fkey FOREIGN KEY (referred_by) REFERENCES public.clients(id) ON DELETE SET NULL;
+
+
+--
+-- Name: conversations conversations_client_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.conversations
+    ADD CONSTRAINT conversations_client_id_fkey FOREIGN KEY (client_id) REFERENCES public.clients(id) ON DELETE SET NULL;
+
+
+--
+-- Name: leads leads_assignee_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.leads
+    ADD CONSTRAINT leads_assignee_fkey FOREIGN KEY (assignee) REFERENCES public.staff(user_id);
+
+
+--
+-- Name: leads leads_client_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.leads
+    ADD CONSTRAINT leads_client_id_fkey FOREIGN KEY (client_id) REFERENCES public.clients(id) ON DELETE SET NULL;
+
+
+--
+-- Name: masters masters_staff_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.masters
+    ADD CONSTRAINT masters_staff_user_id_fkey FOREIGN KEY (staff_user_id) REFERENCES public.staff(user_id) ON DELETE SET NULL;
+
+
+--
+-- Name: messages messages_conversation_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.messages
+    ADD CONSTRAINT messages_conversation_id_fkey FOREIGN KEY (conversation_id) REFERENCES public.conversations(id) ON DELETE CASCADE;
+
+
+--
+-- Name: order_items order_items_order_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.order_items
+    ADD CONSTRAINT order_items_order_id_fkey FOREIGN KEY (order_id) REFERENCES public.orders(id) ON DELETE CASCADE;
+
+
+--
+-- Name: order_items order_items_service_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.order_items
+    ADD CONSTRAINT order_items_service_id_fkey FOREIGN KEY (service_id) REFERENCES public.services(id);
+
+
+--
+-- Name: order_photos order_photos_order_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.order_photos
+    ADD CONSTRAINT order_photos_order_id_fkey FOREIGN KEY (order_id) REFERENCES public.orders(id) ON DELETE CASCADE;
+
+
+--
+-- Name: orders orders_appointment_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.orders
+    ADD CONSTRAINT orders_appointment_id_fkey FOREIGN KEY (appointment_id) REFERENCES public.appointments(id) ON DELETE SET NULL;
+
+
+--
+-- Name: orders orders_car_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.orders
+    ADD CONSTRAINT orders_car_id_fkey FOREIGN KEY (car_id) REFERENCES public.cars(id) ON DELETE SET NULL;
+
+
+--
+-- Name: orders orders_client_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.orders
+    ADD CONSTRAINT orders_client_id_fkey FOREIGN KEY (client_id) REFERENCES public.clients(id) ON DELETE CASCADE;
+
+
+--
+-- Name: service_norms service_norms_material_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.service_norms
+    ADD CONSTRAINT service_norms_material_id_fkey FOREIGN KEY (material_id) REFERENCES public.materials(id) ON DELETE CASCADE;
+
+
+--
+-- Name: service_norms service_norms_service_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.service_norms
+    ADD CONSTRAINT service_norms_service_id_fkey FOREIGN KEY (service_id) REFERENCES public.services(id) ON DELETE CASCADE;
+
+
+--
+-- Name: staff staff_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.staff
+    ADD CONSTRAINT staff_user_id_fkey FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE CASCADE;
+
+
+--
+-- Name: stock_moves stock_moves_material_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.stock_moves
+    ADD CONSTRAINT stock_moves_material_id_fkey FOREIGN KEY (material_id) REFERENCES public.materials(id) ON DELETE CASCADE;
+
+
+--
+-- Name: stock_moves stock_moves_order_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.stock_moves
+    ADD CONSTRAINT stock_moves_order_id_fkey FOREIGN KEY (order_id) REFERENCES public.orders(id) ON DELETE SET NULL;
+
+
+--
+-- Name: timeline timeline_client_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.timeline
+    ADD CONSTRAINT timeline_client_id_fkey FOREIGN KEY (client_id) REFERENCES public.clients(id) ON DELETE CASCADE;
+
+
+--
+-- Name: timeline timeline_lead_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.timeline
+    ADD CONSTRAINT timeline_lead_id_fkey FOREIGN KEY (lead_id) REFERENCES public.leads(id) ON DELETE CASCADE;
+
+
+--
+-- Name: ad_spend; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.ad_spend ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: appointment_items; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.appointment_items ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: appointments; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.appointments ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: bonus_moves; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.bonus_moves ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: boxes; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.boxes ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: cars; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.cars ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: clients; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.clients ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: conversations; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.conversations ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: integration_tokens; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.integration_tokens ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: leads; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.leads ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: loyalty_settings; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.loyalty_settings ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: masters; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.masters ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: materials; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.materials ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: messages; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.messages ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: order_items; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.order_items ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: order_photos; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.order_photos ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: orders; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.orders ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: service_norms; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.service_norms ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: services; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.services ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: settings; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.settings ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: staff; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.staff ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: staff staff_select_team; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY staff_select_team ON public.staff FOR SELECT TO authenticated USING (public.is_staff());
+
+
+--
+-- Name: stock_moves; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.stock_moves ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: tg_connections; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.tg_connections ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: timeline; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.timeline ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: ad_spend лише команда; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY "лише команда" ON public.ad_spend TO authenticated USING (public.is_staff()) WITH CHECK (public.is_staff());
+
+
+--
+-- Name: appointment_items лише команда; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY "лише команда" ON public.appointment_items TO authenticated USING (public.is_staff()) WITH CHECK (public.is_staff());
+
+
+--
+-- Name: appointments лише команда; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY "лише команда" ON public.appointments TO authenticated USING (public.is_staff()) WITH CHECK (public.is_staff());
+
+
+--
+-- Name: bonus_moves лише команда; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY "лише команда" ON public.bonus_moves TO authenticated USING (public.is_staff()) WITH CHECK (public.is_staff());
+
+
+--
+-- Name: boxes лише команда; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY "лише команда" ON public.boxes TO authenticated USING (public.is_staff()) WITH CHECK (public.is_staff());
+
+
+--
+-- Name: cars лише команда; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY "лише команда" ON public.cars TO authenticated USING (public.is_staff()) WITH CHECK (public.is_staff());
+
+
+--
+-- Name: clients лише команда; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY "лише команда" ON public.clients TO authenticated USING (public.is_staff()) WITH CHECK (public.is_staff());
+
+
+--
+-- Name: conversations лише команда; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY "лише команда" ON public.conversations TO authenticated USING (public.is_staff()) WITH CHECK (public.is_staff());
+
+
+--
+-- Name: leads лише команда; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY "лише команда" ON public.leads TO authenticated USING (public.is_staff()) WITH CHECK (public.is_staff());
+
+
+--
+-- Name: loyalty_settings лише команда; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY "лише команда" ON public.loyalty_settings TO authenticated USING (public.is_staff()) WITH CHECK (public.is_staff());
+
+
+--
+-- Name: masters лише команда; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY "лише команда" ON public.masters TO authenticated USING (public.is_staff()) WITH CHECK (public.is_staff());
+
+
+--
+-- Name: materials лише команда; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY "лише команда" ON public.materials TO authenticated USING (public.is_staff()) WITH CHECK (public.is_staff());
+
+
+--
+-- Name: messages лише команда; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY "лише команда" ON public.messages TO authenticated USING (public.is_staff()) WITH CHECK (public.is_staff());
+
+
+--
+-- Name: order_items лише команда; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY "лише команда" ON public.order_items TO authenticated USING (public.is_staff()) WITH CHECK (public.is_staff());
+
+
+--
+-- Name: order_photos лише команда; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY "лише команда" ON public.order_photos TO authenticated USING (public.is_staff()) WITH CHECK (public.is_staff());
+
+
+--
+-- Name: orders лише команда; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY "лише команда" ON public.orders TO authenticated USING (public.is_staff()) WITH CHECK (public.is_staff());
+
+
+--
+-- Name: service_norms лише команда; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY "лише команда" ON public.service_norms TO authenticated USING (public.is_staff()) WITH CHECK (public.is_staff());
+
+
+--
+-- Name: services лише команда; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY "лише команда" ON public.services TO authenticated USING (public.is_staff()) WITH CHECK (public.is_staff());
+
+
+--
+-- Name: settings лише команда; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY "лише команда" ON public.settings TO authenticated USING (public.is_staff()) WITH CHECK (public.is_staff());
+
+
+--
+-- Name: stock_moves лише команда; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY "лише команда" ON public.stock_moves TO authenticated USING (public.is_staff()) WITH CHECK (public.is_staff());
+
+
+--
+-- Name: tg_connections лише команда; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY "лише команда" ON public.tg_connections TO authenticated USING (public.is_staff()) WITH CHECK (public.is_staff());
+
+
+--
+-- Name: timeline лише команда; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY "лише команда" ON public.timeline TO authenticated USING (public.is_staff()) WITH CHECK (public.is_staff());
+
+
+--
+-- PostgreSQL database dump complete
+--
+
+\unrestrict BjjdGL7KZ4Hhee2yUyOtbyZixozebSstSBnMxmgKmaAFIcMJhrP2b8k5Zttg4Ua
+
