@@ -15,17 +15,15 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Setup Supabase CLI
-        uses: supabase/setup-cli@v1
-
       - name: Dump public schema to supabase/schema_state.sql
         env:
           SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
         run: |
-          supabase db dump \
-            --db-url "$SUPABASE_DB_URL" \
-            --schema public \
-            --file supabase/schema_state.sql
+          docker run --rm postgres:17-alpine pg_dump "$SUPABASE_DB_URL" \
+            --schema=public \
+            --schema-only \
+            --no-owner \
+            --no-privileges > supabase/schema_state.sql
 
       - name: Commit and push changes if schema changed
         run: |
