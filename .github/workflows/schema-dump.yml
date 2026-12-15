@@ -1,0 +1,40 @@
+name: Auto-update schema_state.sql
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '0 4 * * *'
+
+permissions:
+  contents: write
+
+jobs:
+  dump-schema:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Supabase CLI
+        uses: supabase/setup-cli@v1
+
+      - name: Dump public schema to supabase/schema_state.sql
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+        run: |
+          supabase db dump \
+            --db-url "$SUPABASE_DB_URL" \
+            --schema public \
+            --file supabase/schema_state.sql
+
+      - name: Commit and push changes if schema changed
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add supabase/schema_state.sql
+          if git diff --staged --quiet; then
+            echo "No schema changes detected."
+          else
+            git commit -m "chore: sync supabase/schema_state.sql from Supabase"
+            git push
+          fi
