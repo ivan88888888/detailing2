@@ -368,7 +368,7 @@
 
     const WDAYS = ['Неділя', 'Понеділок', 'Вівторок', 'Середа', 'Четвер', 'П’ятниця', 'Субота'];
     const MONTHS = ['січ.', 'лют.', 'бер.', 'квіт.', 'трав.', 'черв.', 'лип.', 'серп.', 'вер.', 'жовт.', 'лист.', 'груд.'];
-    const headDate = (d = new Date()) => `Сьогодні - ${WDAYS[d.getDay()]} ${d.getDate()} ${MONTHS[d.getMonth()]}`;
+    const headDate = (d = new Date()) => ` ${WDAYS[d.getDay()]} ${d.getDate()} ${MONTHS[d.getMonth()]}`;
 
     const NAV_KEY = 'dfif_nav_collapsed';
     let navCollapsed = false;
@@ -391,7 +391,7 @@
         ['leads', 'Ліди', ICO.leads],
         ['chat', 'Мультичат', ICO.chat],
         ['clients', 'Клієнти', ICO.clients],
-        ['cal', 'Календар', ICO.cal],
+        ['cal', 'Записи', ICO.cal],
         ['orders', 'Замовлення', ICO.orders]
       ];
       const extraTabs = [
@@ -410,7 +410,7 @@
   <main class="mx-auto min-h-dvh max-w-3xl bg-canvas px-4 pb-28 pt-4"><div id="view"></div></main>
   <div id="more-backdrop" class="fixed inset-0 z-20 hidden bg-black/25"></div>
   <div id="more-menu" class="fixed right-3 z-30 hidden min-w-[12rem] rounded-2xl border border-ink/15 bg-card/95 p-1.5 shadow-2xl backdrop-blur-xl" style="bottom:calc(4rem + env(safe-area-inset-bottom))">
-    ${extraTabs.map(([k, l, i]) => `<button data-tab="${k}" class="flex w-full items-center justify-between rounded-xl px-4 py-3 text-left text-sm font-semibold ${tab === k ? 'bg-accent/15 text-accent-ink' : 'text-ink hover:bg-ink/5'}">${i}<span class="nav-label">${l}</span></button>`).join('')}
+    ${extraTabs.map(([k, l, i]) => `<button data-tab="${k}" class="flex w-full items-center justify-start rounded-xl px-4 py-3 text-left text-sm font-semibold ${tab === k ? 'bg-accent/15 text-accent-ink' : 'text-ink hover:bg-ink/5'}">${i}<span class="nav-label">${l}</span></button>`).join('')}
     <div class="my-1 border-t border-ink/10"></div>
     <button id="out" class="flex w-full items-center rounded-xl px-4 py-3 text-left text-sm font-semibold text-mist hover:bg-ink/5">${ICO.out}<span class="nav-label">Вийти</span></button>
   </div>
