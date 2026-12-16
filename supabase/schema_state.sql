@@ -2,7 +2,7 @@
 -- PostgreSQL database dump
 --
 
-\restrict BjjdGL7KZ4Hhee2yUyOtbyZixozebSstSBnMxmgKmaAFIcMJhrP2b8k5Zttg4Ua
+\restrict ajcirTbbXnRHO56irAfm10o43uJcz4s4aE44uZg4c7dPuG454x4p9V0mzBpEc4m
 
 -- Dumped from database version 17.12
 -- Dumped by pg_dump version 17.12
@@ -167,7 +167,6 @@ CREATE TABLE public.appointments (
     box_id bigint,
     ends_at timestamp with time zone,
     CONSTRAINT appointments_kind_check CHECK ((kind = ANY (ARRAY['inspection'::text, 'work'::text]))),
-    CONSTRAINT appointments_status_check CHECK ((status = ANY (ARRAY['planned'::text, 'done'::text, 'cancelled'::text, 'no_show'::text]))),
     CONSTRAINT appointments_status_chk CHECK ((status = ANY (ARRAY['new'::text, 'confirmed'::text, 'waiting'::text, 'in_progress'::text, 'done'::text, 'cancelled'::text, 'no_show'::text])))
 );
 
@@ -1547,5 +1546,5 @@ CREATE POLICY "лише команда" ON public.timeline TO authenticated USIN
 -- PostgreSQL database dump complete
 --
 
-\unrestrict BjjdGL7KZ4Hhee2yUyOtbyZixozebSstSBnMxmgKmaAFIcMJhrP2b8k5Zttg4Ua
+\unrestrict ajcirTbbXnRHO56irAfm10o43uJcz4s4aE44uZg4c7dPuG454x4p9V0mzBpEc4m
 
