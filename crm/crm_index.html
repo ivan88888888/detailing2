@@ -1097,17 +1097,18 @@
       /* ===== Записи: каркас ===== */
              /* ===== Записи: каркас ===== */
               /* Кнопки режимів і «+»: одна розмітка і для шапки (ПК), і для розділу (телефон) */
-              const apModeCls = on => 'flex h-9 w-9 items-center justify-center rounded-[.6rem] ' + (on ? 'bg-accent text-ink' : 'text-mist hover:bg-ink/5');
+              const apModeCls = on => 'flex h-7 w-7 items-center justify-center rounded-[.5rem] ' + (on ? 'bg-accent text-ink' : 'text-mist hover:bg-ink/5');
               function apTools() {
-                const ic = (d, s = 18) => `<svg width="${s}" height="${s}" ${svgAttr}>${d}</svg>`;
-                const modes = [
-                  ['table', 'Таблиця', '<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M3 15h18M9 3v18M15 3v18"/>'],
-                  ['kanban', 'Канбан', '<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/>']];
-                return {
-                  sw: `<div role="group" aria-label="Режим перегляду" class="inline-flex rounded-xl border border-ink/25 p-0.5">${modes.map(([k, l, d]) => `<button type="button" data-mode="${k}" aria-pressed="${AP.mode === k}" aria-label="${l}" title="${l}" class="${apModeCls(AP.mode === k)}">${ic(d)}</button>`).join('')}</div>`,
-                  add: `<button type="button" data-new-appt aria-label="Новий запис" title="Новий запис" class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-accent text-ink transition hover:brightness-110">${ic('<path d="M12 5v14M5 12h14"/>', 20)}</button>`
-                };
-              }
+                  const ic = (d, s = 14) => `<svg width="${s}" height="${s}" ${svgAttr}>${d}</svg>`;
+                  const modes = [
+                    ['table', 'Таблиця', '<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M3 15h18M9 3v18M15 3v18"/>'],
+                    ['kanban', 'Канбан', '<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/>']
+                  ];
+                  return {
+                    sw: `<div role="group" aria-label="Режим перегляду" class="inline-flex rounded-[.65rem] border border-ink/25 p-0.5">${modes.map(([k, l, d]) => `<button type="button" data-mode="${k}" aria-pressed="${AP.mode === k}" aria-label="${l}" title="${l}" class="${apModeCls(AP.mode === k)}">${ic(d)}</button>`).join('')}</div>`,
+                    add: `<button type="button" data-new-appt aria-label="Новий запис" title="Новий запис" class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-accent text-ink transition hover:brightness-110">${ic('<path d="M12 5v14M5 12h14"/>', 20)}</button>`
+                  };
+                }
 
               async function viewCal() {
                 const T = apTools();
