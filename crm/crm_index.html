@@ -966,7 +966,8 @@
     const dayRange = d => { const a = new Date(d); a.setHours(0, 0, 0, 0); const b = new Date(a); b.setDate(b.getDate() + 1); return [a.toISOString(), b.toISOString()]; };
     const hm = d => new Date(d).toLocaleTimeString('uk-UA', { hour: '2-digit', minute: '2-digit' });
     const iso = d => { const x = new Date(d); return x.getFullYear() + '-' + String(x.getMonth() + 1).padStart(2, '0') + '-' + String(x.getDate()).padStart(2, '0'); };
-    const KIND = { inspection: 'Огляд', work: 'Робота' }, AS = { planned: 'Запланований', done: 'Був', cancelled: 'Скасований', no_show: 'Не прийшов' };
+    const KIND = { inspection: 'Огляд', work: 'Робота' }, AS = { new: 'Новий', confirmed: 'Підтверджено', waiting: 'В очікуванні', in_progress: 'В роботі', done: 'Завершено', cancelled: 'Скасовано', no_show: 'Неявка', planned: 'Новий' };
+    const AS_ACTIVE = ['new', 'confirmed', 'waiting', 'in_progress'];
     const wait = l => { const m = Math.round((Date.now() - new Date(l.created_at)) / 60000); return m < 60 ? m + ' хв' : m < 1440 ? Math.floor(m / 60) + ' год' : Math.floor(m / 1440) + ' дн'; };
     async function viewToday() {
       $('view').innerHTML = `<h1 class="text-2xl font-extrabold lg:hidden">Сьогодні</h1><div id="tb" class="mt-4 space-y-6 lg:mt-0"><p class="text-mist">Завантаження…</p></div>`;
@@ -974,7 +975,7 @@
       const [nl, fu, ap, rm, st] = await Promise.all([
         sb.from('leads').select('*').eq('status', 'new').order('created_at'),
         sb.from('leads').select('*').in('status', ['no_answer', 'in_progress', 'booked']).lte('next_contact_at', today).order('next_contact_at'),
-        sb.from('appointments').select('*, clients(name,phone,telegram,viber), cars(model)').eq('status', 'planned').gte('starts_at', a).lt('starts_at', b).order('starts_at'),
+        sb.from('appointments').select('*, clients(name,phone,telegram,viber), cars(model)').in('status', AS_ACTIVE).gte('starts_at', a).lt('starts_at', b).order('starts_at'),
         sb.from('order_items').select('id,name,remind_at,orders(client_id,clients(id,name,phone,telegram,viber,consent_marketing))').not('remind_at', 'is', null).lte('remind_at', soon).order('remind_at'), sb.from('v_stock').select('*').eq('active', true)]);
       if (nl.error || ap.error || rm.error) return $('tb').textContent = 'Помилка завантаження.';
 
@@ -1023,7 +1024,7 @@
       $('dt').onchange = e => e.target.value && go(new Date(e.target.value + 'T12:00')); $('na').onclick = () => newAppt();
       const [a, b] = dayRange(cdate); const { data, error } = await sb.from('appointments').select('*, clients(name,phone,telegram,viber), cars(model)').gte('starts_at', a).lt('starts_at', b).order('starts_at');
       if (error) return $('list').textContent = 'Помилка: ' + error.message;
-      $('list').innerHTML = data.length ? data.map(x => `<button data-a="${x.id}" class="block w-full rounded-2xl bg-card p-4 text-left ${x.status === 'planned' ? '' : 'opacity-60'}"><b>${hm(x.starts_at)}${x.duration_min ? ' · ' + x.duration_min + ' хв' : ''}</b> · ${esc(x.clients && x.clients.name)}<div class="text-sm text-mist">${KIND[x.kind]}${x.cars ? ' · ' + esc(x.cars.model) : ''} · ${AS[x.status]}</div></button>`).join('') : '<p class="text-mist">На цей день записів немає.</p>';
+      $('list').innerHTML = data.length ? data.map(x => `<button data-a="${x.id}" class="block w-full rounded-2xl bg-card p-4 text-left ${AS_ACTIVE.includes(x.status) ? '' : 'opacity-60'}"><b>${hm(x.starts_at)}${x.duration_min ? ' · ' + x.duration_min + ' хв' : ''}</b> · ${esc(x.clients && x.clients.name)}<div class="text-sm text-mist">${KIND[x.kind]}${x.cars ? ' · ' + esc(x.cars.model) : ''} · ${AS[x.status]}</div></button>`).join('') : '<p class="text-mist">На цей день записів немає.</p>';
       document.querySelectorAll('[data-a]').forEach(btn => btn.onclick = () => openAppt(data.find(x => x.id === btn.dataset.a)));
     }
     function openAppt(x) {
