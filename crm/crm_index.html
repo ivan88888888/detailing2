@@ -1112,7 +1112,7 @@
         try { await apLoad(); } catch (e) { if ($('ap')) $('ap').textContent = 'Помилка завантаження: ' + (e.message || e) + ' (чи виконано SQL кроку 1?)'; return; }
         if (seq !== AP.seq || !$('ap')) return;           // користувач уже змінив режим або вкладку
         AP.mode === 'table' ? apTable() : apKanban();
-      }
+      } 
 
       /* Тимчасово: простий список. Повна таблиця з фільтрами буде на кроці 3 */
       function apTable() {
