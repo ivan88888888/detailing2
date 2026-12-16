@@ -350,7 +350,7 @@
     const INP = 'w-full rounded-xl border border-ink/30 bg-white px-4 py-3 text-base placeholder:text-mist/80 focus:border-accent focus:outline-none';
     const BTN = 'rounded-xl bg-accent px-5 py-3 font-bold text-ink';
     const BTN2 = 'rounded-xl border border-ink/25 px-5 py-3 font-semibold';
-    let tab = 'today', filter = 'new', me = null, staff = [], q = '';
+    const TAB_KEY = 'dfif_tab'; let tab = 'today'; try { const t = localStorage.getItem(TAB_KEY); if (t) tab = t; } catch (e) { } let filter = 'new', me = null, staff = [], q = '';
 
     const links = (c, m) => [c.phone || (m === 'phone' && c.contact) ? `<a class="${BTN2} text-sm" href="tel:${esc(c.phone || c.contact)}">Подзвонити</a>` : '',
     (c.telegram || (m === 'telegram' && c.contact)) ? `<a class="${BTN2} text-sm" target="_blank" rel="noopener" href="https://t.me/${esc((c.telegram || c.contact).replace(/^@/, ''))}">Telegram</a>` : '',
@@ -476,7 +476,7 @@
       };
       moreBackdrop.onclick = closeMore;
 
-      document.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { closeMore(); tab = b.dataset.tab; render(); });
+      document.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { closeMore(); tab = b.dataset.tab; try { localStorage.setItem(TAB_KEY, tab); } catch (e) { } render(); });
       unreadBadge();
       $('out').onclick = async () => { closeMore(); await sb.auth.signOut(); login(); };
       ({ today: viewToday, leads: viewLeads, chat: viewChat, clients: viewClients, cal: viewCal, orders: viewOrders, price: viewPrice, stock: viewStock, stats: viewStats, loyalty: viewLoyalty })[tab]();
