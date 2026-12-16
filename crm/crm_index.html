@@ -1011,17 +1011,122 @@
 
     /* ===== Календар ===== */
     let cdate = new Date();
-    async function viewCal() {
-      $('view').innerHTML = `<div class="flex items-center justify-between"><h1 class="text-2xl font-extrabold">Календар</h1><button id="na" class="${BTN} px-4 py-2 text-sm">+ Запис</button></div>
-  <div class="my-4 flex gap-2"><button id="pv" class="${BTN2} px-4" aria-label="Попередній день">&lsaquo;</button><input id="dt" type="date" value="${iso(cdate)}" class="${INP}"><button id="nx" class="${BTN2} px-4" aria-label="Наступний день">&rsaquo;</button></div><div id="list" class="space-y-2"></div>`;
-      const go = d => { cdate = d; viewCal(); };
-      $('pv').onclick = () => go(new Date(cdate.getTime() - 864e5)); $('nx').onclick = () => go(new Date(cdate.getTime() + 864e5));
-      $('dt').onchange = e => e.target.value && go(new Date(e.target.value + 'T12:00')); $('na').onclick = () => newAppt();
-      const [a, b] = dayRange(cdate); const { data, error } = await sb.from('appointments').select('*, clients(name,phone,telegram,viber), cars(model)').gte('starts_at', a).lt('starts_at', b).order('starts_at');
-      if (error) return $('list').textContent = 'Помилка: ' + error.message;
-      $('list').innerHTML = data.length ? data.map(x => `<button data-a="${x.id}" class="block w-full rounded-2xl bg-card p-4 text-left ${AS_ACTIVE.includes(x.status) ? '' : 'opacity-60'}"><b>${hm(x.starts_at)}${x.duration_min ? ' · ' + x.duration_min + ' хв' : ''}</b> · ${esc(x.clients && x.clients.name)}<div class="text-sm text-mist">${KIND[x.kind]}${x.cars ? ' · ' + esc(x.cars.model) : ''} · ${AS[x.status]}</div></button>`).join('') : '<p class="text-mist">На цей день записів немає.</p>';
-      document.querySelectorAll('[data-a]').forEach(btn => btn.onclick = () => openAppt(data.find(x => x.id === btn.dataset.a)));
-    }
+    /* ===== Записи: стан, фільтри, завантаження ===== */
+      const AP_KEY = 'dfif_ap_v1';
+      const AP_PRESETS = [['all', 'За весь час'], ['today', 'Сьогодні'], ['week', 'Цей тиждень'], ['month', 'Поточний місяць'], ['tomorrow', 'Завтра'], ['nextweek', 'Наступний тиждень'], ['nextmonth', 'Наступний місяць'], ['yesterday', 'Вчора'], ['lastweek', 'Минулий тиждень'], ['lastmonth', 'Минулий місяць'], ['custom', 'Обрати дати']];
+      const AP = {
+        mode: 'table',                                   // 'table' | 'kanban'
+        f: { created: { p: 'all', from: '', to: '' }, planned: { p: 'all', from: '', to: '' }, status: [], master: [], box: [], q: '' },
+        sort: { key: 'starts_at', dir: 'desc' },
+        kb: { horizon: 'day', lane: 'box', anchor: iso(new Date()) },   // 'day'|'week'|'month', 'box'|'master'
+        rows: [], masters: [], boxes: [], usd: null, loaded: false, seq: 0
+      };
+      (function apPrefs() {
+        try {
+          const s = JSON.parse(localStorage.getItem(AP_KEY) || 'null'); if (!s) return;
+          if (s.mode === 'kanban') AP.mode = 'kanban';
+          if (s.f) Object.keys(AP.f).forEach(k => { if (s.f[k] !== undefined) AP.f[k] = s.f[k]; });
+          if (s.sort && s.sort.key) AP.sort = s.sort;
+          if (s.kb) { if (['day', 'week', 'month'].includes(s.kb.horizon)) AP.kb.horizon = s.kb.horizon; if (['box', 'master'].includes(s.kb.lane)) AP.kb.lane = s.kb.lane; }
+        } catch (e) { }
+      })();
+      function apSave() {
+        try { localStorage.setItem(AP_KEY, JSON.stringify({ mode: AP.mode, f: AP.f, sort: AP.sort, kb: { horizon: AP.kb.horizon, lane: AP.kb.lane } })); } catch (e) { }
+      }
+
+      /* Діапазон дат за пресетом: [from, to) в ISO або null (без обмеження). Тиждень з понеділка */
+      const apAdd = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
+      const apMon = d => apAdd(d, -((d.getDay() + 6) % 7));
+      const apMonth = (d, n) => new Date(d.getFullYear(), d.getMonth() + n, 1);
+      function apRange(f) {
+        const p = f.p; if (p === 'all') return null;
+        if (p === 'custom') {
+          if (!f.from && !f.to) return null;
+          const a = new Date((f.from || '2000-01-01') + 'T00:00'), b = new Date((f.to || '2099-12-31') + 'T00:00');
+          return [a.toISOString(), apAdd(b, 1).toISOString()];
+        }
+        const t = new Date(); t.setHours(0, 0, 0, 0);
+        const R = {
+          today: [t, apAdd(t, 1)], tomorrow: [apAdd(t, 1), apAdd(t, 2)], yesterday: [apAdd(t, -1), t],
+          week: [apMon(t), apAdd(apMon(t), 7)], nextweek: [apAdd(apMon(t), 7), apAdd(apMon(t), 14)], lastweek: [apAdd(apMon(t), -7), apMon(t)],
+          month: [apMonth(t, 0), apMonth(t, 1)], nextmonth: [apMonth(t, 1), apMonth(t, 2)], lastmonth: [apMonth(t, -1), apMonth(t, 0)]
+        }[p];
+        return R ? [R[0].toISOString(), R[1].toISOString()] : null;
+      }
+
+      /* Завантаження: довідники один раз, записи щоразу. Дати, статус, виконавець і бокс фільтруємо на сервері, пошук на клієнті */
+      async function apLoad() {
+        if (!AP.loaded) {
+          const [m, b, s] = await Promise.all([
+            sb.from('masters').select('*').eq('active', true).order('sort'),
+            sb.from('boxes').select('*').eq('active', true).order('sort'),
+            sb.from('settings').select('usd_rate').eq('id', 1).maybeSingle()]);
+          if (m.error) throw m.error; if (b.error) throw b.error;
+          AP.masters = m.data || []; AP.boxes = b.data || []; AP.usd = +(s.data && s.data.usd_rate) || null; AP.loaded = true;
+        }
+        let r = sb.from('appointments').select('*, clients(name,phone,telegram,viber), cars(brand,model,plate), appointment_items(name,price,currency,qty), masters(name), boxes(name,kind)')
+          .order('starts_at', { ascending: false }).limit(1000);
+        const c = apRange(AP.f.created), p = apRange(AP.f.planned);
+        if (c) r = r.gte('created_at', c[0]).lt('created_at', c[1]);
+        if (p) r = r.gte('starts_at', p[0]).lt('starts_at', p[1]);
+        if (AP.f.status.length) r = r.in('status', AP.f.status);
+        if (AP.f.master.length) r = r.in('master_id', AP.f.master);
+        if (AP.f.box.length) r = r.in('box_id', AP.f.box);
+        const { data, error } = await r; if (error) throw error;
+        AP.rows = data || []; return AP.rows;
+      }
+
+      /* Пошук: клієнт, авто (марка, модель, номер), телефон, послуги */
+      function apSearch(rows, q) {
+        q = (q || '').trim().toLowerCase(); if (!q) return rows;
+        const d = q.replace(/\D/g, '');
+        return rows.filter(x => {
+          const c = x.clients || {}, a = x.cars || {};
+          const hay = [c.name, c.telegram, a.brand, a.model, a.plate, ...(x.appointment_items || []).map(i => i.name)].filter(Boolean).join(' ').toLowerCase();
+          return hay.includes(q) || (d.length >= 3 && String(c.phone || '').replace(/\D/g, '').includes(d));
+        });
+      }
+      /* Сума запису в грн (USD за курсом із settings.usd_rate; need = немає курсу) */
+      function apSum(x) {
+        let total = 0, need = false;
+        (x.appointment_items || []).forEach(i => { const v = (+i.price || 0) * (+i.qty || 1); if (i.currency === 'USD') { AP.usd ? total += v * AP.usd : need = true; } else total += v; });
+        return { total, need };
+      }
+      const apCar = x => x.cars ? [x.cars.brand, x.cars.model, x.cars.plate].filter(Boolean).join(' · ') : '';
+
+      /* ===== Записи: каркас ===== */
+      async function viewCal() {
+        $('view').innerHTML = `<div class="flex flex-wrap items-center justify-between gap-3"><h1 class="text-2xl font-extrabold">Записи</h1>
+  <div class="flex items-center gap-2"><div role="group" aria-label="Режим перегляду" class="inline-flex rounded-xl border border-ink/25 p-0.5">${[['table', 'Таблиця'], ['kanban', 'Канбан']].map(([k, l]) => `<button type="button" data-mode="${k}" aria-pressed="${AP.mode === k}" class="rounded-[.6rem] px-4 py-2 text-sm font-semibold ${AP.mode === k ? 'bg-accent text-ink' : 'text-mist'}">${l}</button>`).join('')}</div>
+  <button id="na" type="button" class="${BTN} px-4 py-2 text-sm">+ Запис</button></div></div><div id="ap" class="mt-4"><p class="text-mist">Завантаження…</p></div>`;
+        $('na').onclick = () => { cdate = new Date(); newAppt(); };
+        document.querySelectorAll('[data-mode]').forEach(b => b.onclick = () => {
+          if (AP.mode === b.dataset.mode) return; AP.mode = b.dataset.mode; apSave();
+          document.querySelectorAll('[data-mode]').forEach(x => { const on = x.dataset.mode === AP.mode; x.setAttribute('aria-pressed', on); x.className = 'rounded-[.6rem] px-4 py-2 text-sm font-semibold ' + (on ? 'bg-accent text-ink' : 'text-mist'); });
+          apRender();
+        });
+        apRender();
+      }
+      async function apRender() {
+        const seq = ++AP.seq; if (!$('ap')) return;
+        try { await apLoad(); } catch (e) { if ($('ap')) $('ap').textContent = 'Помилка завантаження: ' + (e.message || e) + ' (чи виконано SQL кроку 1?)'; return; }
+        if (seq !== AP.seq || !$('ap')) return;           // користувач уже змінив режим або вкладку
+        AP.mode === 'table' ? apTable() : apKanban();
+      }
+
+      /* Тимчасово: простий список. Повна таблиця з фільтрами буде на кроці 3 */
+      function apTable() {
+        const rows = apSearch(AP.rows, AP.f.q);
+        $('ap').innerHTML = `<p class="text-sm text-mist">Знайдено: ${rows.length}</p><div id="aplist" class="mt-2 space-y-2">${rows.map(x => `<button type="button" data-a="${x.id}" class="block w-full rounded-2xl bg-card p-4 text-left ${AS_ACTIVE.includes(x.status) ? '' : 'opacity-60'}">
+    <div class="flex justify-between gap-3"><b>${fmt(x.starts_at)} · ${esc(x.clients && x.clients.name)}</b><span class="shrink-0 text-sm font-semibold">${apSum(x).total ? money(apSum(x).total) : ''}</span></div>
+    <div class="mt-1 text-sm text-mist">${esc(apCar(x) || 'авто не вказано')}</div>
+    <div class="mt-1 text-xs text-mist">${AS[x.status] || x.status} · ${esc(x.masters ? x.masters.name : 'без виконавця')} · ${esc(x.boxes ? x.boxes.name : 'без боксу')}</div></button>`).join('') || '<p class="text-mist">Записів немає.</p>'}</div>`;
+        document.querySelectorAll('[data-a]').forEach(b => b.onclick = () => openAppt(AP.rows.find(x => x.id === b.dataset.a)));
+      }
+      /* Заглушка: канбан буде на кроці 4 */
+      function apKanban() {
+        $('ap').innerHTML = `<div class="rounded-2xl border border-dashed border-ink/20 p-5 text-sm text-mist">Канбан-вигляд (День / Тиждень / Місяць) з'явиться на кроці 4. Поки що працює режим «Таблиця».</div>`;
+      }
     function openAppt(x) {
       modal(`<div class="flex justify-between"><div><h2 class="text-xl font-bold">${esc(x.clients && x.clients.name)}</h2><p class="text-sm text-mist">${KIND[x.kind]} · ${fmt(x.starts_at)}${x.cars ? ' · ' + esc(x.cars.model) : ''} · ${AS[x.status]}</p></div><button id="x" class="text-2xl leading-none text-mist" aria-label="Закрити">&times;</button></div>
   <div class="mt-3 flex flex-wrap gap-2">${links(x.clients || {}, '')}</div>${x.notes ? `<p class="mt-3 text-sm">${esc(x.notes)}</p>` : ''}
