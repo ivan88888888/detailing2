@@ -1095,18 +1095,43 @@
       const apCar = x => x.cars ? [x.cars.brand, x.cars.model, x.cars.plate].filter(Boolean).join(' · ') : '';
 
       /* ===== Записи: каркас ===== */
-      async function viewCal() {
-        $('view').innerHTML = `<div class="flex flex-wrap items-center justify-between gap-3"><h1 class="text-2xl font-extrabold">Записи</h1>
-  <div class="flex items-center gap-2"><div role="group" aria-label="Режим перегляду" class="inline-flex rounded-xl border border-ink/25 p-0.5">${[['table', 'Таблиця'], ['kanban', 'Канбан']].map(([k, l]) => `<button type="button" data-mode="${k}" aria-pressed="${AP.mode === k}" class="rounded-[.6rem] px-4 py-2 text-sm font-semibold ${AP.mode === k ? 'bg-accent text-ink' : 'text-mist'}">${l}</button>`).join('')}</div>
-  <button id="na" type="button" class="${BTN} px-4 py-2 text-sm">+ Запис</button></div></div><div id="ap" class="mt-4"><p class="text-mist">Завантаження…</p></div>`;
-        $('na').onclick = () => { cdate = new Date(); newAppt(); };
-        document.querySelectorAll('[data-mode]').forEach(b => b.onclick = () => {
-          if (AP.mode === b.dataset.mode) return; AP.mode = b.dataset.mode; apSave();
-          document.querySelectorAll('[data-mode]').forEach(x => { const on = x.dataset.mode === AP.mode; x.setAttribute('aria-pressed', on); x.className = 'rounded-[.6rem] px-4 py-2 text-sm font-semibold ' + (on ? 'bg-accent text-ink' : 'text-mist'); });
-          apRender();
-        });
-        apRender();
-      }
+             /* ===== Записи: каркас ===== */
+              /* Кнопки режимів і «+»: одна розмітка і для шапки (ПК), і для розділу (телефон) */
+              const apModeCls = on => 'flex h-9 w-9 items-center justify-center rounded-[.6rem] ' + (on ? 'bg-accent text-ink' : 'text-mist hover:bg-ink/5');
+              function apTools() {
+                const ic = (d, s = 18) => `<svg width="${s}" height="${s}" ${svgAttr}>${d}</svg>`;
+                const modes = [
+                  ['table', 'Таблиця', '<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M3 15h18M9 3v18M15 3v18"/>'],
+                  ['kanban', 'Канбан', '<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/>']];
+                return {
+                  sw: `<div role="group" aria-label="Режим перегляду" class="inline-flex rounded-xl border border-ink/25 p-0.5">${modes.map(([k, l, d]) => `<button type="button" data-mode="${k}" aria-pressed="${AP.mode === k}" aria-label="${l}" title="${l}" class="${apModeCls(AP.mode === k)}">${ic(d)}</button>`).join('')}</div>`,
+                  add: `<button type="button" data-new-appt aria-label="Новий запис" title="Новий запис" class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-accent text-ink transition hover:brightness-110">${ic('<path d="M12 5v14M5 12h14"/>', 20)}</button>`
+                };
+              }
+
+              async function viewCal() {
+                const T = apTools();
+                /* Телефон: заголовок і кнопки в самому розділі. На ПК цей блок прихований (lg:hidden) */
+                $('view').innerHTML = `<div class="flex items-center justify-between gap-3 lg:hidden"><h1 class="text-2xl font-extrabold">Записи</h1><div class="flex items-center gap-2">${T.sw}${T.add}</div></div>
+<div id="ap" class="mt-4 lg:mt-0"><p class="text-mist">Завантаження…</p></div>`;
+
+                /* ПК: перемикач одразу праворуч від заголовка «Записи», «+» біля правого краю шапки */
+                const inner = document.querySelector('.app-top-inner'), title = inner && inner.querySelector('.app-title');
+                if (title) {
+                  const left = document.createElement('div'); left.className = 'flex items-center gap-4';
+                  inner.insertBefore(left, title); left.append(title);
+                  left.insertAdjacentHTML('beforeend', T.sw);
+                  inner.insertAdjacentHTML('beforeend', T.add);
+                }
+
+                document.querySelectorAll('[data-new-appt]').forEach(b => b.onclick = () => { cdate = new Date(); newAppt(); });
+                document.querySelectorAll('[data-mode]').forEach(b => b.onclick = () => {
+                  if (AP.mode === b.dataset.mode) return; AP.mode = b.dataset.mode; apSave();
+                  document.querySelectorAll('[data-mode]').forEach(x => { const on = x.dataset.mode === AP.mode; x.setAttribute('aria-pressed', on); x.className = apModeCls(on); });
+                  apRender();
+                });
+                apRender();
+              }
       async function apRender() {
         const seq = ++AP.seq; if (!$('ap')) return;
         try { await apLoad(); } catch (e) { if ($('ap')) $('ap').textContent = 'Помилка завантаження: ' + (e.message || e) + ' (чи виконано SQL кроку 1?)'; return; }
