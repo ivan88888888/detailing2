@@ -1701,16 +1701,139 @@ ${apSvc(x) ? `<div class="mt-2 line-clamp-2 break-words text-sm text-mist">${esc
     }
     function newAppt() {
       const d0 = new Date(cdate); d0.setHours(10, 0, 0, 0); const loc = new Date(d0 - d0.getTimezoneOffset() * 6e4).toISOString().slice(0, 16);
-      modal(`<h2 class="mb-3 text-xl font-bold">Новий запис</h2><div class="grid gap-3"><input id="cs" type="search" placeholder="Пошук клієнта: ім'я або телефон" class="${INP}"><select id="cl" size="4" class="${INP}"></select><select id="ca" class="${INP}"><option value="">Авто</option></select>
+      const box = modal(`<div id="ap-main" class="flex min-h-0 flex-1 flex-col">
+  <div class="flex shrink-0 items-center justify-between border-b border-ink/10 px-5 py-3"><h2 class="text-2xl font-bold">Новий запис</h2><button type="button" id="x" aria-label="Закрити" class="h-11 w-11 text-3xl leading-none text-mist">×</button></div>
+  <div class="min-h-0 flex-1 overflow-y-auto p-5"><div class="grid content-start gap-3">
+  <div id="cb" class="relative"><input id="cs" type="text" role="combobox" aria-expanded="false" aria-controls="cll" aria-label="Клієнт, авто, телефон, послуга" autocomplete="off" placeholder="Клієнт, авто, телефон, послуга" class="${INP} !pr-14"><input id="cl" type="hidden">
+    <button type="button" id="cadd" aria-label="Новий клієнт" title="Новий клієнт" class="absolute right-2 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full bg-accent text-2xl leading-none text-ink">+</button>
+    <div id="cll" role="listbox" class="absolute inset-x-0 top-full z-10 mt-1 hidden max-h-[min(22rem,45dvh)] overflow-y-auto overscroll-contain rounded-xl border border-ink/15 bg-white py-1 shadow-xl"></div></div>
+  <div id="svb" class="relative"><input id="svq" type="text" autocomplete="off" aria-label="Послуги" aria-expanded="false" aria-controls="svl" placeholder="Послуги" class="${INP}">
+    <div id="svl" role="group" aria-label="Список послуг" class="absolute inset-x-0 top-full z-10 mt-1 hidden max-h-[min(24rem,50dvh)] overflow-y-auto overscroll-contain rounded-xl border border-ink/15 bg-white pb-1 shadow-xl"></div>
+    <div id="svc" class="flex flex-wrap gap-2 empty:hidden mt-2"></div></div>
+  <select id="ca" class="${INP}"><option value="">Авто</option></select>
   <select id="kd" class="${INP}"><option value="inspection">Огляд</option><option value="work">Робота</option></select><input id="st" type="datetime-local" value="${loc}" class="${INP}"><input id="du" type="number" min="5" step="5" placeholder="Тривалість, хв" class="${INP}">
-  <select id="as" class="${INP}"><option value="">Хто веде</option>${staff.map(s => `<option value="${s.user_id}">${esc(s.name)}</option>`).join('')}</select><textarea id="nt" rows="2" placeholder="Нотатки" class="${INP}"></textarea><button id="go" class="${BTN}">Створити</button><p id="msg" class="text-sm"></p></div>`);
+  <select id="as" class="${INP}"><option value="">Хто веде</option>${staff.map(s => `<option value="${s.user_id}">${esc(s.name)}</option>`).join('')}</select><textarea id="nt" rows="2" placeholder="Нотатки" class="${INP}"></textarea><button id="go" class="${BTN}">Створити</button><p id="msg" class="text-sm"></p></div></div></div>
+<div id="ap-client" class="hidden min-h-0 flex-1 overflow-y-auto p-5"></div>`, { wrapClass: 'fixed inset-0 z-30 flex justify-center bg-black/40', boxClass: 'flex h-[100dvh] w-full flex-col bg-card pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] lg:w-1/2' });
       const pick = async () => { const { data } = await sb.from('cars').select('*').eq('client_id', $('cl').value); $('ca').innerHTML = '<option value="">Авто</option>' + (data || []).map(a => `<option value="${a.id}">${esc([a.model, a.plate].filter(Boolean).join(' · '))}</option>`).join(''); };
-      const fill = async () => { const s = $('cs').value.trim().replace(/[,()%]/g, ' '); let r = sb.from('clients').select('id,name,phone').order('created_at', { ascending: false }).limit(20); if (s) r = r.or(`name.ilike.%${s}%,phone.ilike.%${s}%`); const { data } = await r; $('cl').innerHTML = (data || []).map(c => `<option value="${c.id}">${esc(c.name)} ${esc(c.phone || '')}</option>`).join(''); };
-      let t; $('cs').oninput = () => { clearTimeout(t); t = setTimeout(fill, 250); }; $('cl').onchange = pick; fill();
+      $('x').onclick = closeModal;
+      const inp = $('cs'), list = $('cll');
+      let all = [], shown = [], act = -1, loading = true, failed = false;
+      const norm = v => String(v || '').toLowerCase();
+      const phoneFmt = p => { const m = String(p || '').replace(/\D/g, '').match(/^380(\d{2})(\d{3})(\d{2})(\d{2})$/); return m ? `+380 (${m[1]}) ${m[2]} ${m[3]} ${m[4]}` : (p || ''); };
+      const draw = () => {
+        const s = $('cl').value ? '' : norm(inp.value).trim(), digits = /^[\d\s()+-]+$/.test(s) ? s.replace(/\D/g, '') : '';
+        shown = all.filter(c => !s || c.hay.includes(s) || (digits && String(c.phone || '').replace(/\D/g, '').includes(digits)));
+        act = Math.min(act, shown.length - 1);
+        list.innerHTML = shown.map((c, i) => `<button type="button" role="option" tabindex="-1" data-i="${i}" aria-selected="${i === act}" class="flex min-h-[2.75rem] w-full items-center justify-between gap-3 px-4 py-2 text-left hover:bg-canvas ${i === act ? 'bg-canvas' : ''}"><span class="min-w-0 truncate">${esc(c.name)}</span><span class="shrink-0 text-sm tabular-nums">${esc(phoneFmt(c.phone))}</span></button>`).join('')
+          || `<p class="px-4 py-3 text-sm text-mist">${loading ? 'Завантаження…' : failed ? 'Не вдалося завантажити клієнтів. Відкрийте вікно ще раз.' : 'Нікого не знайдено. Натисніть +, щоб додати клієнта.'}</p>`;
+      };
+      const open = on => { list.classList.toggle('hidden', !on); inp.setAttribute('aria-expanded', String(on)); if (on) draw(); };
+      const choose = c => { inp.value = c.name; $('cl').value = c.id; open(false); pick(); };
+      inp.onfocus = inp.onclick = () => open(true);
+      inp.oninput = () => { if ($('cl').value) { $('cl').value = ''; $('ca').innerHTML = '<option value="">Авто</option>'; } act = -1; list.scrollTop = 0; open(true); };
+      inp.onkeydown = e => {
+        const isOpen = !list.classList.contains('hidden');
+        if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); if (!isOpen) return open(true); act = Math.max(0, Math.min(shown.length - 1, act + (e.key === 'ArrowDown' ? 1 : -1))); draw(); const el = list.children[act]; if (el) el.scrollIntoView({ block: 'nearest' }); }
+        else if (e.key === 'Enter' && isOpen) { e.preventDefault(); const c = shown[act] || (shown.length === 1 && shown[0]); if (c) choose(c); }
+        else if (e.key === 'Escape' && isOpen) { e.stopPropagation(); open(false); }
+        else if (e.key === 'Tab') open(false);
+      };
+      list.onmousedown = e => e.preventDefault();
+      list.onclick = e => { const b = e.target.closest('[data-i]'); if (b) choose(shown[b.dataset.i]); };
+      box.addEventListener('pointerdown', e => { if (!$('cb').contains(e.target)) open(false); });
+
+      /* Supabase віддає щонайбільше 1000 рядків за запит, тому читаємо частинами */
+      const every = async (table, cols) => { let out = []; for (let i = 0; ; i += 1000) { const { data, error } = await sb.from(table).select(cols).order('id').range(i, i + 999); if (error) throw error; out = out.concat(data); if (data.length < 1000) return out; } };
+      (async () => {
+        try {
+          const extra = {}, add = (id, ...v) => { extra[id] = (extra[id] || '') + ' ' + v.filter(Boolean).join(' '); };
+          const [cl, cars, ap, or] = await Promise.all([every('clients', 'id,name,phone'), every('cars', 'client_id,brand,model,plate'),
+            every('appointments', 'client_id,appointment_items(name)').catch(() => []), every('orders', 'client_id,order_items(name)').catch(() => [])]);
+          cars.forEach(a => add(a.client_id, a.brand, a.model, a.plate));
+          ap.forEach(x => add(x.client_id, ...(x.appointment_items || []).map(i => i.name)));
+          or.forEach(x => add(x.client_id, ...(x.order_items || []).map(i => i.name)));
+          const added = all;
+          all = cl.filter(c => !added.some(n => n.id === c.id)).concat(added).map(c => ({ ...c, hay: c.hay || norm([c.name, c.phone, extra[c.id]].join(' ')) })).sort((x, y) => String(x.name).localeCompare(String(y.name), 'uk'));
+        } catch (e) { failed = true; }
+        loading = false; if (box.isConnected && !list.classList.contains('hidden')) draw();
+      })();
+
+      /* Новий клієнт відкривається в тому ж вікні: заповнені поля запису зберігаються */
+      $('cadd').onclick = () => {
+        const typed = $('cl').value ? '' : inp.value.trim(), isPhone = /^[\d\s()+-]+$/.test(typed), pane = $('ap-client');
+        open(false);
+        pane.innerHTML = `<button type="button" id="nb" class="mb-3 py-2 font-semibold text-accent-ink">← Назад до запису</button><h2 class="mb-3 text-2xl font-bold">Новий клієнт</h2><form id="nf" class="grid gap-3"><input name="name" required placeholder="Ім'я" value="${isPhone ? '' : esc(typed)}" class="${INP}"><input name="phone" type="tel" placeholder="Телефон +380…" value="${isPhone ? esc(typed) : ''}" class="${INP}">
+<label class="flex gap-3 text-sm text-mist"><input name="cp" type="checkbox" class="mt-0.5 h-5 w-5 accent-accent">Клієнт дав згоду на обробку даних</label><button class="${BTN}">Зберегти</button><p id="nmsg" role="alert" class="text-sm"></p></form>`;
+        const show = on => { pane.classList.toggle('hidden', !on); $('ap-main').classList.toggle('hidden', on); };
+        show(true); pane.querySelector('[name=name]').focus();
+        $('nb').onclick = () => show(false);
+        pane.onkeydown = e => { if (e.key === 'Escape') { e.stopPropagation(); show(false); } };
+        $('nf').onsubmit = async e => {
+          e.preventDefault(); const f = e.target, d = f.phone.value.replace(/\D/g, ''); const ph = d.length === 10 && d[0] === '0' ? '+38' + d : d.length === 12 && d.startsWith('380') ? '+' + d : null;
+          if (f.phone.value && !ph) return $('nmsg').textContent = 'Телефон: формат +380XXXXXXXXX або 0XXXXXXXXX.';
+          const btn = f.querySelector('button'); btn.disabled = true;
+          const { data, error } = await sb.from('clients').insert({ name: f.elements.name.value.trim(), phone: ph, source: 'вручну', consent_processing: f.cp.checked, consent_processing_at: f.cp.checked ? new Date().toISOString() : null }).select().single();
+          if (!box.isConnected) return;
+          btn.disabled = false;
+          if (error) return $('nmsg').textContent = error.code === '23505' ? 'Клієнт із таким телефоном уже є.' : 'Помилка: ' + error.message;
+          const c = { ...data, hay: norm(data.name + ' ' + (data.phone || '')) };
+          all.unshift(c); show(false); choose(c);
+        };
+      };
+      /* Послуги: групи за категоріями, можна вибрати кілька */
+      const CATS = [['Мийка', /мийк/i], ['Хімчистка', /хімчист/i], ['Полірування', /полір/i], ['Обклеювання', /обкле|плівк/i], ['Додаткові послуги', /додатк/i]];
+      const chosen = new Map(), folded = new Set(), svq = $('svq'), svl = $('svl');
+      let svcs = [], svState = 'Завантаження…', audio;
+      const beep = () => {
+        try {
+          audio = audio || new (window.AudioContext || window.webkitAudioContext)();
+          audio.resume().catch(() => { });
+          const o = audio.createOscillator(), g = audio.createGain(), t = audio.currentTime;
+          o.frequency.setValueAtTime(660, t); o.frequency.exponentialRampToValueAtTime(990, t + .06);
+          g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(.12, t + .01); g.gain.exponentialRampToValueAtTime(.0001, t + .12);
+          o.connect(g).connect(audio.destination); o.start(t); o.stop(t + .13);
+        } catch (e) { }
+      };
+      const price = v => v.price_text || (v.price_from != null ? (+v.price_from).toLocaleString('uk-UA') + (v.currency === 'USD' ? ' $' : ' грн') : '');
+      const drawSv = () => {
+        const q = svq.value.trim().toLowerCase(), groups = new Map(CATS.map(([n]) => [n, []])), top = svl.scrollTop;
+        svcs.filter(v => String(v.name).toLowerCase().includes(q)).forEach(v => { const m = CATS.find(([, re]) => re.test(v.category)), n = m ? m[0] : (v.category || 'Інше'); if (!groups.has(n)) groups.set(n, []); groups.get(n).push(v); });
+        svl.innerHTML = [...groups].filter(([, a]) => a.length).map(([n, a]) => { const shut = !q && folded.has(n); return `<button type="button" data-cat="${esc(n)}" aria-expanded="${!shut}" class="flex w-full items-center gap-2 px-3 pt-3 pb-1 text-left text-lg font-bold"><span aria-hidden="true" class="w-4 text-mist">${shut ? '▸' : '▾'}</span>${esc(n)}</button>` + (shut ? '' : a.map(v => { const on = chosen.has(String(v.id)); return `<button type="button" data-sv="${esc(v.id)}" aria-pressed="${on}" class="flex min-h-[2.75rem] w-full items-center gap-3 py-2 pl-3 pr-4 text-left text-sm hover:bg-canvas ${on ? 'bg-accent/10' : ''}"><span aria-hidden="true" class="w-4 shrink-0 font-bold text-accent-ink">${on ? '✓' : ''}</span><span class="min-w-0 flex-1 break-words">${esc(v.name)}</span><span class="max-w-[45%] shrink-0 text-right">${esc(price(v))}<span class="block text-xs text-mist">${esc(v.duration_text || '')}</span></span></button>`; }).join('')); }).join('')
+          || `<p class="px-4 py-3 text-sm text-mist">${svState || 'Такої послуги немає в прайсі.'}</p>`;
+        svl.scrollTop = top;
+      };
+      const drawChips = () => { $('svc').innerHTML = [...chosen].map(([id, v]) => `<button type="button" data-rm="${esc(id)}" aria-label="Прибрати: ${esc(v.name)}" class="rounded-full border border-ink/25 px-3 py-1.5 text-left text-sm">${esc(v.name)} <span aria-hidden="true">×</span></button>`).join(''); };
+      const openSv = on => { const was = !svl.classList.contains('hidden'); svl.classList.toggle('hidden', !on); svq.setAttribute('aria-expanded', String(on)); if (on) { drawSv(); if (!was) svl.scrollIntoView({ block: 'nearest' }); } };
+      const toggle = id => { if (chosen.has(id)) chosen.delete(id); else { const v = svcs.find(x => String(x.id) === id); if (!v) return; chosen.set(id, v); beep(); } drawSv(); drawChips(); };
+      svq.onfocus = svq.onclick = () => openSv(true);
+      svq.oninput = () => { svl.scrollTop = 0; openSv(true); };
+      svl.onmousedown = e => e.preventDefault();
+      svl.onclick = e => {
+        const t = e.target.closest('button'); if (!t) return;
+        const { cat, sv } = t.dataset, focused = document.activeElement === t;
+        if (sv !== undefined) toggle(sv); else { folded.has(cat) ? folded.delete(cat) : folded.add(cat); drawSv(); }
+        if (focused) { const el = [...svl.querySelectorAll('button')].find(x => sv !== undefined ? x.dataset.sv === sv : x.dataset.cat === cat); if (el) el.focus(); }
+      };
+      $('svc').onclick = e => { const t = e.target.closest('[data-rm]'); if (t) toggle(t.dataset.rm); };
+      $('svb').onkeydown = e => {
+        if (e.key === 'Escape' && !svl.classList.contains('hidden')) { e.stopPropagation(); openSv(false); }
+        else if (e.key === 'Enter' && e.target === svq) { e.preventDefault(); const first = svl.querySelector('[data-sv]'); if (svq.value.trim() && first) toggle(first.dataset.sv); else openSv(true); }
+      };
+      $('svb').addEventListener('focusout', () => setTimeout(() => { if (!$('svb')?.contains(document.activeElement)) { if (box.isConnected) openSv(false); } }, 0));
+      box.addEventListener('pointerdown', e => { if (!$('svb').contains(e.target)) openSv(false); });
+      sb.from('services').select('*').order('sort').then(({ data, error }) => {
+        svcs = (data || []).filter(v => v.active); svState = error ? 'Не вдалося завантажити прайс. Відкрийте вікно ще раз.' : svcs.length ? '' : 'У прайсі ще немає активних послуг.';
+        if (box.isConnected && !svl.classList.contains('hidden')) drawSv();
+      });
+
       $('go').onclick = async () => {
         if (!$('cl').value || !$('st').value) return $('msg').textContent = 'Оберіть клієнта й час.';
-        const { error } = await sb.from('appointments').insert({ client_id: $('cl').value, car_id: $('ca').value || null, kind: $('kd').value, starts_at: new Date($('st').value).toISOString(), duration_min: +$('du').value || null, assignee: $('as').value || null, notes: $('nt').value || null });
+        const { data: ap, error } = await sb.from('appointments').insert({ client_id: $('cl').value, car_id: $('ca').value || null, kind: $('kd').value, starts_at: new Date($('st').value).toISOString(), duration_min: +$('du').value || null, assignee: $('as').value || null, notes: $('nt').value || null }).select('id').single();
         if (error) return $('msg').textContent = 'Помилка: ' + error.message;
+        if (chosen.size) {
+          const { error: ie } = await sb.from('appointment_items').insert([...chosen.values()].map(v => ({ appointment_id: ap.id, name: v.name, price: +v.price_from || 0, currency: v.currency || 'UAH', qty: 1 })));
+          if (ie) { $('go').disabled = true; render(); return $('msg').textContent = 'Запис створено, але послуги не збереглися: ' + ie.message; }
+        }
         await sb.from('timeline').insert({ client_id: $('cl').value, kind: 'visit', text: `Запис: ${KIND[$('kd').value]} ${fmt(new Date($('st').value))}`, created_by: me.id }); closeModal(); render();
       };
     }
