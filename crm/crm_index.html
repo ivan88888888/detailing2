@@ -1146,26 +1146,134 @@
                 apBindSearch();
                 apRender();
               }
-      async function apRender() {
-        const seq = ++AP.seq; if (!$('ap')) return;
-        try { await apLoad(); } catch (e) { if ($('ap')) $('ap').textContent = 'Помилка завантаження: ' + (e.message || e) + ' (чи виконано SQL кроку 1?)'; return; }
-        if (seq !== AP.seq || !$('ap')) return;           // користувач уже змінив режим або вкладку
-        AP.mode === 'table' ? apTable() : apKanban();
-      } 
- 
-      /* Тимчасово: простий список. Повна таблиця з фільтрами буде на кроці 3 */
-      function apTable() {
-        const rows = apSearch(AP.rows, AP.f.q);
-        $('ap').innerHTML = `<p class="text-sm text-mist">Знайдено: ${rows.length}</p><div id="aplist" class="mt-2 space-y-2">${rows.map(x => `<button type="button" data-a="${x.id}" class="block w-full rounded-2xl bg-card p-4 text-left ${AS_ACTIVE.includes(x.status) ? '' : 'opacity-60'}">
-    <div class="flex justify-between gap-3"><b>${fmt(x.starts_at)} · ${esc(x.clients && x.clients.name)}</b><span class="shrink-0 text-sm font-semibold">${apSum(x).total ? money(apSum(x).total) : ''}</span></div>
-    <div class="mt-1 text-sm text-mist">${esc(apCar(x) || 'авто не вказано')}</div>
-    <div class="mt-1 text-xs text-mist">${AS[x.status] || x.status} · ${esc(x.masters ? x.masters.name : 'без виконавця')} · ${esc(x.boxes ? x.boxes.name : 'без боксу')}</div></button>`).join('') || '<p class="text-mist">Записів немає.</p>'}</div>`;
-        document.querySelectorAll('[data-a]').forEach(b => b.onclick = () => openAppt(AP.rows.find(x => x.id === b.dataset.a)));
-      }
-      /* Заглушка: канбан буде на кроці 4 */
-      function apKanban() {
-        $('ap').innerHTML = `<div class="rounded-2xl border border-dashed border-ink/20 p-5 text-sm text-mist">Канбан-вигляд (День / Тиждень / Місяць) з'явиться на кроці 4. Поки що працює режим «Таблиця».</div>`;
-      }
+
+            /* ===== Записи: рядок пігулок-фільтрів + випадаюча панель ===== */
+              const AP_PILLS = [
+                ['created', 'Створено', '<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/>'],
+                ['planned', 'Заплановано на', '<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18M8 15l2.5 2.5L16 13"/>'],
+                ['status', 'Статус', '<path d="M13 2 3 14h9l-1 8 10-12h-9z"/>'],
+                ['master', 'Виконавець', '<circle cx="12" cy="8" r="4"/><path d="M4 21v-1a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v1"/>'],
+                ['box', 'Бокс', '<path d="M21 8l-9-5-9 5v8l9 5 9-5zM3 8l9 5 9-5M12 13v8"/>']
+              ];
+              const apIc = d => `<svg width="16" height="16" ${svgAttr} class="shrink-0 text-mist">${d}</svg>`;
+              const apFresh = () => ({ created: { p: 'all', from: '', to: '' }, planned: { p: 'all', from: '', to: '' }, status: [], master: [], box: [], q: '' });
+              const apItems = k => k === 'status' ? AP_ST.map(s => [s, AS[s]]) : k === 'master' ? AP.masters.map(m => [m.id, m.name]) : AP.boxes.map(b => [b.id, b.name]);
+              const apSelN = k => apItems(k).filter(([v]) => apHas(k, v)).length;
+              const apIsOn = k => (k === 'created' || k === 'planned') ? AP.f[k].p !== 'all' : (n => n > 0 && n < apItems(k).length)(apSelN(k));
+              const apActive = () => AP_PILLS.filter(([k]) => apIsOn(k)).length + (AP.f.q.trim() ? 1 : 0);
+              const apDM = s => s ? s.slice(8, 10) + '.' + s.slice(5, 7) : '';
+              function apValue(k) {                                          // короткий стан у кнопці
+                if (k === 'created' || k === 'planned') {
+                  const f = AP.f[k]; if (f.p !== 'custom') return (AP_PRESETS.find(([v]) => v === f.p) || ['all', 'За весь час'])[1];
+                  return f.from && f.to ? apDM(f.from) + '–' + apDM(f.to) : f.from ? 'від ' + apDM(f.from) : f.to ? 'до ' + apDM(f.to) : 'Обрані дати';
+                }
+                const n = apSelN(k), t = apItems(k).length; return n === 0 || n === t ? 'Всі' : n + ' з ' + t;
+              }
+              /* Статус, виконавець і бокс фільтруємо на клієнті (миттєво); вибрано 0 або всі = без фільтра */
+              function apFilter(rows) {
+                const sel = (k, get) => { const n = apSelN(k); if (n === 0 || n === apItems(k).length) return null; const s = new Set(AP.f[k].map(String)); return x => s.has(String(get(x))); };
+                const fs = [sel('status', x => x.status), sel('master', x => x.master_id), sel('box', x => x.box_id)].filter(Boolean);
+                return fs.length ? rows.filter(x => fs.every(f => f(x))) : rows;
+              }
+
+              let apPop = null;                                              // { k, custom, from, to } — відкрита панель
+              function apBar() {
+                const bar = $('apbar'); if (!bar) return;
+                const n = apActive(), sk = AP.sort.key + ':' + AP.sort.dir, known = AP_SORTS.some(([v]) => v === sk);
+                bar.innerHTML = AP_PILLS.map(([k, name, d]) => `<button type="button" data-pill="${k}" aria-haspopup="dialog" aria-expanded="${!!(apPop && apPop.k === k)}" class="inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-xl border px-3 py-2 text-sm text-ink ${apIsOn(k) ? 'border-accent bg-accent/10 font-semibold' : 'border-ink/25 bg-white'}">${apIc(d)}<span>${name}: ${esc(apValue(k))}</span>${apIc('<path d="m6 9 6 6 6-6"/>')}</button>`).join('')
+                  + (n ? `<button type="button" data-reset class="shrink-0 whitespace-nowrap px-2 py-2 text-sm font-semibold text-accent-ink">Скинути (${n})</button>` : '')
+                  + `<select data-sort-sel aria-label="Сортування" class="${INP} !py-2 !w-auto shrink-0 lg:hidden">${known ? '' : `<option value="${sk}" selected>Інше сортування</option>`}${AP_SORTS.map(([v, l]) => `<option value="${v}" ${v === sk ? 'selected' : ''}>${l}</option>`).join('')}</select>`;
+              }
+              function apPopClose() {
+                apPop = null; const p = $('appop'), b = $('apbd'); if (p) p.classList.add('hidden'); if (b) b.classList.add('hidden');
+                document.querySelectorAll('[data-pill]').forEach(x => x.setAttribute('aria-expanded', 'false'));
+              }
+              function apPopHtml() {
+                const p = $('appop'); if (!p || !apPop) return; const k = apPop.k, name = AP_PILLS.find(x => x[0] === k)[1];
+                if (k === 'created' || k === 'planned') {
+                  const cur = AP.f[k].p;
+                  p.innerHTML = `<div class="px-3 pb-1 pt-2 text-xs font-semibold text-mist">${name}</div>`
+                    + AP_PRESETS.map(([v, l]) => { const sel = v === 'custom' ? apPop.custom : (!apPop.custom && cur === v); return `<button type="button" data-pv="${v}" aria-pressed="${sel}" class="flex w-full items-center justify-between gap-3 rounded-lg px-3 py-2 text-left text-sm hover:bg-canvas ${sel ? 'font-bold' : ''}"><span>${l}</span>${sel ? '<span class="text-accent-ink" aria-hidden="true">✓</span>' : ''}</button>`; }).join('')
+                    + (apPop.custom ? `<div class="mt-1 grid gap-2 border-t border-ink/10 p-3"><label class="text-xs text-mist">Від<input type="date" data-dd="from" value="${esc(apPop.from)}" class="${INP} mt-1 !py-2"></label><label class="text-xs text-mist">До<input type="date" data-dd="to" value="${esc(apPop.to)}" class="${INP} mt-1 !py-2"></label><button type="button" data-apply class="${BTN} !py-2 text-sm">Застосувати</button></div>` : '');
+                  return;
+                }
+                p.innerHTML = `<div class="flex items-center justify-between gap-3 px-3 pb-1 pt-2 text-xs"><span class="font-semibold text-mist">${name}</span><span class="flex gap-3"><button type="button" data-all class="font-semibold text-accent-ink">Вибрати все</button><button type="button" data-none class="font-semibold text-mist">Скинути</button></span></div>`
+                  + apItems(k).map(([v, l]) => `<label class="flex cursor-pointer items-center gap-3 rounded-lg px-3 py-2 text-sm hover:bg-canvas"><input type="checkbox" data-cv="${esc(v)}" ${apHas(k, v) ? 'checked' : ''} class="h-4 w-4 shrink-0 accent-accent"><span>${esc(l)}</span></label>`).join('');
+              }
+              function apPopOpen(k, btn) {
+                if (apPop && apPop.k === k) { apPopClose(); return; }
+                const f = AP.f[k], r = btn.getBoundingClientRect(), narrow = innerWidth < 640, w = (k === 'created' || k === 'planned') ? 288 : 272, p = $('appop');
+                apPop = { k, custom: !!f && f.p === 'custom', from: (f && f.from) || '', to: (f && f.to) || '' };
+                document.querySelectorAll('[data-pill]').forEach(x => x.setAttribute('aria-expanded', String(x.dataset.pill === k)));
+                apPopHtml();
+                p.style.cssText = 'box-shadow:0 12px 32px rgba(23,24,27,.18);' + (narrow
+                  ? 'left:0;right:0;bottom:0;top:auto;max-height:75dvh;border-radius:1rem 1rem 0 0;'
+                  : `left:${Math.max(8, Math.min(r.left, innerWidth - w - 8))}px;top:${r.bottom + 6}px;width:${w}px;right:auto;bottom:auto;max-height:${Math.max(240, innerHeight - r.bottom - 16)}px;`);
+                $('apbd').style.background = narrow ? 'rgba(0,0,0,.25)' : 'transparent';
+                p.classList.remove('hidden'); $('apbd').classList.remove('hidden');
+              }
+              function apChanged(server) { AP.shown = 100; apSave(); if (server) return apRender(); apBar(); apRows(); }   // server: змінились дати → перезавантажити
+              function apReset() {
+                const server = AP.f.created.p !== 'all' || AP.f.planned.p !== 'all';
+                AP.f = apFresh(); document.querySelectorAll('[data-apq]').forEach(i => i.value = ''); apChanged(server);
+              }
+              document.addEventListener('keydown', e => { if (e.key === 'Escape' && apPop) apPopClose(); });
+              document.addEventListener('scroll', e => { if (apPop && e.target === document) apPopClose(); }, { passive: true, capture: true });
+              let apW = innerWidth; addEventListener('resize', () => { if (innerWidth !== apW) { apW = innerWidth; if (apPop) apPopClose(); } });
+
+              function apTable() {
+                apPop = null;
+                $('ap').innerHTML = `<div class="flex"><div id="apbar" class="flex min-w-0 flex-1 items-center gap-2 overflow-x-auto py-1 pr-1" style="scrollbar-width:none"></div></div>
+<div id="apbd" class="fixed inset-0 z-30 hidden"></div>
+<div id="appop" class="fixed z-40 hidden overflow-y-auto rounded-2xl border border-ink/15 bg-card p-1.5" role="dialog" aria-label="Фільтр"></div>
+<p id="apmsg" class="mt-2 text-sm text-mist" role="status"></p>
+<div id="apres" class="mt-2"></div>`;
+                apBar();
+
+                const bar = $('apbar');
+                bar.onclick = e => {
+                  const pb = e.target.closest('[data-pill]'); if (pb) return apPopOpen(pb.dataset.pill, pb);
+                  if (e.target.closest('[data-reset]')) apReset();
+                };
+                bar.onchange = e => { const s = e.target.closest('[data-sort-sel]'); if (s) { const [k, d] = s.value.split(':'); AP.sort = { key: k, dir: d }; AP.shown = 100; apSave(); apRows(); } };
+                $('apbd').onclick = apPopClose;
+
+                const pop = $('appop');
+                pop.onclick = e => {
+                  if (!apPop) return;
+                  const pv = e.target.closest('[data-pv]');
+                  if (pv) {
+                    const v = pv.dataset.pv;
+                    if (v === 'custom') { apPop.custom = true; apPopHtml(); return; }
+                    AP.f[apPop.k] = { p: v, from: '', to: '' }; apPopClose(); apChanged(true); return;
+                  }
+                  if (e.target.closest('[data-apply]')) {
+                    let { from, to } = apPop; if (from && to && from > to) [from, to] = [to, from];
+                    AP.f[apPop.k] = (from || to) ? { p: 'custom', from, to } : { p: 'all', from: '', to: '' }; apPopClose(); apChanged(true); return;
+                  }
+                  if (e.target.closest('[data-all]')) { AP.f[apPop.k] = apItems(apPop.k).map(x => x[0]); apPopHtml(); apChanged(false); return; }
+                  if (e.target.closest('[data-none]')) { AP.f[apPop.k] = []; apPopHtml(); apChanged(false); }
+                };
+                pop.onchange = e => {
+                  if (!apPop) return;
+                  const dd = e.target.closest('[data-dd]'); if (dd) { apPop[dd.dataset.dd] = dd.value; return; }
+                  const cv = e.target.closest('[data-cv]'); if (!cv) return;
+                  const k = apPop.k, v = k === 'status' ? cv.dataset.cv : +cv.dataset.cv, a = AP.f[k], i = a.findIndex(x => String(x) === String(v));
+                  i < 0 ? a.push(v) : a.splice(i, 1); apChanged(false);
+                };
+
+                const res = $('apres');                                      // події рядків: один раз на контейнер
+                res.onclick = e => {
+                  const s = e.target.closest('[data-sort]');
+                  if (s) { const k = s.dataset.sort; AP.sort = AP.sort.key === k ? { key: k, dir: AP.sort.dir === 'asc' ? 'desc' : 'asc' } : { key: k, dir: (k === 'starts_at' || k === 'sum') ? 'desc' : 'asc' }; AP.shown = 100; apSave(); apBar(); apRows(); return; }
+                  if (e.target.closest('[data-more]')) { AP.shown += 100; apRows(); return; }
+                  if (e.target.closest('[data-clear]')) { apReset(); return; }
+                  if (e.target.closest('select')) return;
+                  const r = e.target.closest('[data-a]'); if (r) openAppt(AP.rows.find(x => x.id === r.dataset.a));
+                };
+                res.onchange = e => { const s = e.target.closest('[data-st]'); if (s) apSetStatus(s.dataset.st, s.value, s); };
+                apRows();
+              }
     function openAppt(x) {
       modal(`<div class="flex justify-between"><div><h2 class="text-xl font-bold">${esc(x.clients && x.clients.name)}</h2><p class="text-sm text-mist">${KIND[x.kind]} · ${fmt(x.starts_at)}${x.cars ? ' · ' + esc(x.cars.model) : ''} · ${AS[x.status]}</p></div><button id="x" class="text-2xl leading-none text-mist" aria-label="Закрити">&times;</button></div>
   <div class="mt-3 flex flex-wrap gap-2">${links(x.clients || {}, '')}</div>${x.notes ? `<p class="mt-3 text-sm">${esc(x.notes)}</p>` : ''}
