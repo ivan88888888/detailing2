@@ -2,7 +2,7 @@
 -- PostgreSQL database dump
 --
 
-\restrict ajcirTbbXnRHO56irAfm10o43uJcz4s4aE44uZg4c7dPuG454x4p9V0mzBpEc4m
+\restrict irq6sgHUOp90zDB2GGLblScmHUGSGzQlAbRwacWl05Eap2e4GBCdHTLqskhqYZi
 
 -- Dumped from database version 17.12
 -- Dumped by pg_dump version 17.12
@@ -213,7 +213,7 @@ CREATE TABLE public.boxes (
     kind text NOT NULL,
     active boolean DEFAULT true NOT NULL,
     sort integer DEFAULT 0 NOT NULL,
-    CONSTRAINT boxes_kind_check CHECK ((kind = ANY (ARRAY['wet'::text, 'dry'::text])))
+    CONSTRAINT boxes_kind_check CHECK ((kind = ANY (ARRAY['wet'::text, 'dry'::text, 'outdoor'::text])))
 );
 
 
@@ -1546,5 +1546,5 @@ CREATE POLICY "лише команда" ON public.timeline TO authenticated USIN
 -- PostgreSQL database dump complete
 --
 
-\unrestrict ajcirTbbXnRHO56irAfm10o43uJcz4s4aE44uZg4c7dPuG454x4p9V0mzBpEc4m
+\unrestrict irq6sgHUOp90zDB2GGLblScmHUGSGzQlAbRwacWl05Eap2e4GBCdHTLqskhqYZi
 
