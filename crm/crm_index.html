@@ -836,14 +836,47 @@
     });
 
     /* ===== Ліди ===== */
+    /* Шапка розділу: на ПК пошук і кругла «+» біля правого краю верхньої панелі, на телефоні — у самому розділі */
+    const SQ = { leads: '', orders: '', stock: '', price: '' };
+    function pageTools(o, rest) {
+      const search = cls => `<label class="relative block ${cls}"><span class="sr-only">Пошук</span><svg class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-mist" width="16" height="16" ${svgAttr}><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg><input data-pq type="search" value="${esc(o.value)}" placeholder="${esc(o.ph)}" autocomplete="off" class="h-10 w-full rounded-xl border border-ink/25 bg-white pl-9 pr-3 text-sm placeholder:text-mist/80 focus:border-accent focus:outline-none"></label>`;
+      const add = o.add ? `<button type="button" data-padd aria-label="${esc(o.label)}" title="${esc(o.label)}" class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-accent text-ink transition hover:brightness-110"><svg width="20" height="20" ${svgAttr}><path d="M12 5v14M5 12h14"/></svg></button>` : '';
+      $('view').innerHTML = `<div class="flex items-center justify-between gap-3 lg:hidden"><h1 class="text-2xl font-extrabold">${o.title}</h1>${add}</div><div class="mt-3 lg:hidden">${search('w-full')}</div>${rest}`;
+      const inner = document.querySelector('.app-top-inner');
+      if (inner) { inner.querySelectorAll('[data-ptools]').forEach(x => x.remove()); inner.insertAdjacentHTML('beforeend', `<div data-ptools class="flex items-center gap-3">${search('w-64 xl:w-80')}${add}</div>`); }
+      document.querySelectorAll('[data-padd]').forEach(b => b.onclick = o.add || null);
+      let t; document.querySelectorAll('[data-pq]').forEach(inp => inp.oninput = e => {
+        const v = e.target.value; document.querySelectorAll('[data-pq]').forEach(x => { if (x !== inp) x.value = v; });
+        clearTimeout(t); t = setTimeout(() => o.onSearch(v.trim()), 200);
+      });
+    }
     async function viewLeads() {
-      $('view').innerHTML = `<h1 class="text-2xl font-extrabold">Ліди</h1><div class="my-4 flex flex-wrap gap-2">${['new', 'no_answer', 'in_progress', 'booked', 'client', 'lost', 'all'].map(k => `<button data-f="${k}" class="rounded-full border px-4 py-2 text-sm ${filter === k ? 'border-accent bg-accent font-bold text-ink' : 'border-ink/25 text-mist'}">${ST[k] || 'Усі'}</button>`).join('')}</div><div id="list" class="space-y-2"></div>`;
+      let redraw = () => { };
+      pageTools({ title: 'Ліди', ph: 'Ім\'я, контакт, послуга або авто', value: SQ.leads, add: newLead, label: 'Нова заявка', onSearch: v => { SQ.leads = v; redraw(); } }, `<div class="mb-4 mt-4 flex flex-wrap gap-2 lg:mt-0">${['new', 'no_answer', 'in_progress', 'booked', 'client', 'lost', 'all'].map(k => `<button data-f="${k}" class="rounded-full border px-4 py-2 text-sm ${filter === k ? 'border-accent bg-accent font-bold text-ink' : 'border-ink/25 text-mist'}">${ST[k] || 'Усі'}</button>`).join('')}</div><div id="list" class="space-y-2"></div>`);
       document.querySelectorAll('[data-f]').forEach(b => b.onclick = () => { filter = b.dataset.f; viewLeads(); });
       let r = sb.from('leads').select('*').order('created_at', { ascending: false }).limit(200); if (filter !== 'all') r = r.eq('status', filter);
       const { data, error } = await r; if (error) return $('list').textContent = 'Помилка завантаження: ' + error.message;
-      $('list').innerHTML = data.length ? data.map(l => `<button data-lead="${l.id}" class="block w-full rounded-2xl bg-card p-4 text-left"><div class="flex justify-between gap-3"><b>${esc(l.name)}</b><span class="text-xs text-mist">${fmt(l.created_at)}</span></div>
-    <div class="mt-1 text-sm text-mist">${esc(l.contact)} · ${esc(l.service_interest || '')}</div><div class="mt-2 text-xs ${l.status === 'new' ? 'font-bold text-accent-ink' : 'text-mist'}">${ST[l.status]}${l.next_contact_at ? ' · наступний контакт ' + esc(l.next_contact_at) : ''}</div></button>`).join('') : '<p class="text-mist">Заявок немає.</p>';
-      document.querySelectorAll('[data-lead]').forEach(b => b.onclick = () => openLead(data.find(x => x.id === b.dataset.lead)));
+      const draw = () => { const sq = SQ.leads.toLowerCase(), rows = data.filter(l => !sq || [l.name, l.contact, l.service_interest, l.car].join(' ').toLowerCase().includes(sq));
+      $('list').innerHTML = rows.length ? rows.map(l => `<button data-lead="${l.id}" class="block w-full rounded-2xl bg-card p-4 text-left"><div class="flex justify-between gap-3"><b>${esc(l.name)}</b><span class="text-xs text-mist">${fmt(l.created_at)}</span></div>
+    <div class="mt-1 text-sm text-mist">${esc(l.contact)} · ${esc(l.service_interest || '')}</div><div class="mt-2 text-xs ${l.status === 'new' ? 'font-bold text-accent-ink' : 'text-mist'}">${ST[l.status]}${l.next_contact_at ? ' · наступний контакт ' + esc(l.next_contact_at) : ''}</div></button>`).join('') : `<p class="text-mist">${data.length ? 'Нічого не знайдено.' : 'Заявок немає.'}</p>`;
+      document.querySelectorAll('[data-lead]').forEach(b => b.onclick = () => openLead(data.find(x => x.id === b.dataset.lead))); };
+      redraw = draw; draw();
+    }
+    function newLead() {
+      modal(`<div class="flex justify-between"><h2 class="text-xl font-bold">Нова заявка</h2><button type="button" id="x" class="text-2xl leading-none text-mist" aria-label="Закрити">&times;</button></div>
+  <form id="lf" class="mt-3 grid gap-3"><input name="name" required placeholder="Ім'я" class="${INP}">
+  <div class="grid grid-cols-[8rem_1fr] gap-2"><select name="method" aria-label="Спосіб зв'язку" class="${INP}"><option value="phone">Телефон</option><option value="telegram">Telegram</option><option value="viber">Viber</option></select><input name="contact" required placeholder="+380… або @нік" class="${INP}"></div>
+  <input name="service" placeholder="Яка послуга цікавить" class="${INP}"><input name="car" placeholder="Авто" class="${INP}"><textarea name="comment" rows="2" placeholder="Коментар" class="${INP}"></textarea>
+  <button class="${BTN}">Створити</button><p id="msg" role="alert" class="text-sm"></p></form>`);
+      $('x').onclick = closeModal;
+      $('lf').onsubmit = async e => {
+        e.preventDefault(); const f = e.target; let contact = f.contact.value.trim();
+        if (f.method.value === 'phone') { const d = contact.replace(/\D/g, ''); contact = d.length === 10 && d[0] === '0' ? '+38' + d : d.length === 12 && d.startsWith('380') ? '+' + d : null; if (!contact) return $('msg').textContent = 'Телефон: формат +380XXXXXXXXX або 0XXXXXXXXX.'; }
+        const btn = f.querySelector('button:not([type])'); btn.disabled = true;
+        const { error } = await sb.from('leads').insert({ name: f.name.value.trim(), contact, contact_method: f.method.value, service_interest: f.service.value.trim() || null, car: f.car.value.trim() || null, comment: f.comment.value.trim() || null, status: 'new' });
+        if (error) { btn.disabled = false; return $('msg').textContent = 'Помилка: ' + error.message; }
+        closeModal(); if (filter !== 'new' && filter !== 'all') filter = 'new'; viewLeads();
+      };
     }
     function openLead(l) {
       const m = modal(`<div class="flex justify-between"><h2 class="text-xl font-bold">${esc(l.name)}</h2><button id="x" class="text-2xl leading-none text-mist" aria-label="Закрити">&times;</button></div>
@@ -882,9 +915,8 @@
 
     /* ===== Клієнти ===== */
     async function viewClients() {
-      $('view').innerHTML = `<div class="flex items-center justify-between"><h1 class="text-2xl font-extrabold">Клієнти</h1><button id="nc" class="${BTN} px-4 py-2 text-sm">+ Клієнт</button></div>
-  <input id="q" type="search" placeholder="Ім'я, телефон або номер авто" value="${esc(q)}" class="${INP} my-4"><div id="list" class="space-y-2"></div>`;
-      $('nc').onclick = newClient; let t; $('q').oninput = e => { q = e.target.value.trim(); clearTimeout(t); t = setTimeout(load, 250); }; load();
+      pageTools({ title: 'Клієнти', ph: "Ім'я, телефон або номер авто", value: q, add: newClient, label: 'Новий клієнт', onSearch: v => { q = v; load(); } }, '<div id="list" class="mt-4 space-y-2 lg:mt-0"></div>');
+      load();
       async function load() {
         let ids = []; if (q) { const c = await sb.from('cars').select('client_id').ilike('plate', `%${q}%`).limit(20); ids = (c.data || []).map(x => x.client_id); }
         let r = sb.from('clients').select('*').order('created_at', { ascending: false }).limit(100);
@@ -925,11 +957,12 @@
     let services = [];
     async function loadServices() { const { data } = await sb.from('services').select('*').order('sort'); services = data || []; return services; }
     async function viewPrice() {
-      $('view').innerHTML = `<div class="flex items-center justify-between"><h1 class="text-2xl font-extrabold">Прайс</h1><button id="ns" class="${BTN} px-4 py-2 text-sm">+ Послуга</button></div><div id="list" class="mt-4 space-y-5"></div>`;
-      $('ns').onclick = () => editService(null); await loadServices();
-      const by = {}; services.forEach(s => (by[s.category] = by[s.category] || []).push(s));
-      $('list').innerHTML = Object.entries(by).map(([c, a]) => `<section><h2 class="mb-2 font-bold text-mist">${esc(c)}</h2><div class="space-y-1">${a.map(s => `<button data-s="${s.id}" class="flex w-full items-start justify-between gap-3 rounded-xl bg-card px-4 py-3 text-left text-sm ${s.active ? '' : 'opacity-60'}"><span class="min-w-0 flex-1 break-words">${esc(s.name)}</span><span class="max-w-[52%] shrink-0 text-right break-words text-mist">${esc(s.price_text || '')}${s.return_interval_days ? '<br>повернення ' + s.return_interval_days + ' дн.' : ''}</span></button>`).join('')}</div></section>`).join('');
-      document.querySelectorAll('[data-s]').forEach(b => b.onclick = () => editService(services.find(x => x.id == b.dataset.s)));
+      let redraw = () => { };
+      pageTools({ title: 'Прайс', ph: 'Пошук послуги', value: SQ.price, add: () => editService(null), label: 'Нова послуга', onSearch: v => { SQ.price = v; redraw(); } }, '<div id="list" class="mt-4 space-y-5 lg:mt-0"></div>'); await loadServices();
+      const draw = () => { const sq = SQ.price.toLowerCase(), by = {}; services.filter(s => !sq || [s.name, s.category, s.price_text].join(' ').toLowerCase().includes(sq)).forEach(s => (by[s.category] = by[s.category] || []).push(s));
+      $('list').innerHTML = Object.entries(by).map(([c, a]) => `<section><h2 class="mb-2 font-bold text-mist">${esc(c)}</h2><div class="space-y-1">${a.map(s => `<button data-s="${s.id}" class="flex w-full items-start justify-between gap-3 rounded-xl bg-card px-4 py-3 text-left text-sm ${s.active ? '' : 'opacity-60'}"><span class="min-w-0 flex-1 break-words">${esc(s.name)}</span><span class="max-w-[52%] shrink-0 text-right break-words text-mist">${esc(s.price_text || '')}${s.return_interval_days ? '<br>повернення ' + s.return_interval_days + ' дн.' : ''}</span></button>`).join('')}</div></section>`).join('') || '<p class="text-mist">Нічого не знайдено.</p>';
+      document.querySelectorAll('[data-s]').forEach(b => b.onclick = () => editService(services.find(x => x.id == b.dataset.s))); };
+      redraw = draw; draw();
     }
     function editService(s) {
       s = s || { active: true, currency: 'UAH' };
@@ -954,16 +987,18 @@
     let ofilter = 'accepted';
     const calc = (items, rate, disc) => { let u = 0, need = false; (items || []).forEach(i => { const v = i.price * i.qty; if (i.currency === 'USD') { rate ? u += v * rate : need = true; } else u += v; }); return { total: Math.max(0, u - (disc || 0)), need }; };
     async function viewOrders() {
-      $('view').innerHTML = `<div class="flex items-center justify-between"><h1 class="text-2xl font-extrabold">Замовлення</h1><button id="no" class="${BTN} px-4 py-2 text-sm">+ Замовлення</button></div>
-  <div class="my-4 flex flex-wrap gap-2">${[...OSN, 'all'].map(k => `<button data-of="${k}" class="rounded-full border px-4 py-2 text-sm ${ofilter === k ? 'border-accent bg-accent font-bold text-ink' : 'border-ink/25 text-mist'}">${OS[k] || 'Усі'}</button>`).join('')}</div><div id="list" class="space-y-2"></div>`;
-      $('no').onclick = () => newOrder(); document.querySelectorAll('[data-of]').forEach(b => b.onclick = () => { ofilter = b.dataset.of; viewOrders(); });
-      let r = sb.from('orders').select('*, clients(name), cars(model,plate), order_items(price,currency,qty)').order('created_at', { ascending: false }).limit(100); if (ofilter !== 'all') r = r.eq('status', ofilter);
+      let redraw = () => { };
+      pageTools({ title: 'Замовлення', ph: 'Клієнт, авто або телефон', value: SQ.orders, add: () => newOrder(), label: 'Нове замовлення', onSearch: v => { SQ.orders = v; redraw(); } }, `<div class="mb-4 mt-4 flex flex-wrap gap-2 lg:mt-0">${[...OSN, 'all'].map(k => `<button data-of="${k}" class="rounded-full border px-4 py-2 text-sm ${ofilter === k ? 'border-accent bg-accent font-bold text-ink' : 'border-ink/25 text-mist'}">${OS[k] || 'Усі'}</button>`).join('')}</div><div id="list" class="space-y-2"></div>`);
+      document.querySelectorAll('[data-of]').forEach(b => b.onclick = () => { ofilter = b.dataset.of; viewOrders(); });
+      let r = sb.from('orders').select('*, clients(name,phone), cars(model,plate), order_items(price,currency,qty)').order('created_at', { ascending: false }).limit(100); if (ofilter !== 'all') r = r.eq('status', ofilter);
       const { data, error } = await r; if (error) return $('list').textContent = 'Помилка: ' + error.message;
-      $('list').innerHTML = data.length ? data.map(o => {
+      const draw = () => { const sq = SQ.orders.toLowerCase(), dg = sq.replace(/\D/g, ''), rows = data.filter(o => !sq || [o.clients && o.clients.name, o.cars && o.cars.model, o.cars && o.cars.plate].join(' ').toLowerCase().includes(sq) || (dg && String((o.clients && o.clients.phone) || '').replace(/\D/g, '').includes(dg)));
+      $('list').innerHTML = rows.length ? rows.map(o => {
         const t = calc(o.order_items, o.usd_rate, o.discount_uah); return `<button data-o="${o.id}" class="block w-full rounded-2xl bg-card p-4 text-left"><div class="flex justify-between gap-3"><b>${esc(o.clients && o.clients.name)}</b><span class="text-xs text-mist">${fmt(o.created_at)}</span></div>
     <div class="text-sm text-mist">${esc(o.cars ? [o.cars.model, o.cars.plate].filter(Boolean).join(' · ') : 'авто не вказано')}</div><div class="mt-2 text-sm"><span class="text-accent-ink">${OS[o.status]}</span> · ${Math.round(t.total)} грн${t.need ? ' (потрібен курс $)' : ''}</div></button>`;
-      }).join('') : '<p class="text-mist">Замовлень немає.</p>';
-      document.querySelectorAll('[data-o]').forEach(b => b.onclick = () => openOrder(b.dataset.o));
+      }).join('') : `<p class="text-mist">${data.length ? 'Нічого не знайдено.' : 'Замовлень немає.'}</p>`;
+      document.querySelectorAll('[data-o]').forEach(b => b.onclick = () => openOrder(b.dataset.o)); };
+      redraw = draw; draw();
     }
     function newOrder(cid) {
       modal(`<h2 class="mb-3 text-xl font-bold">Нове замовлення</h2><div class="grid gap-3"><input id="cs" type="search" placeholder="Пошук клієнта: ім'я або телефон" class="${INP} ${cid ? 'hidden' : ''}"><select id="cl" size="${cid ? 1 : 4}" class="${INP}"></select>
@@ -1064,15 +1099,17 @@
     /* ===== Склад ===== */
     const KM = { in: 'Прихід', out: 'Списання', adjust: 'Корекція' }, UNITS = ['мл', 'л', 'г', 'кг', 'шт', 'м', 'м²'];
     async function viewStock() {
-      $('view').innerHTML = `<div class="flex items-center justify-between"><h1 class="text-2xl font-extrabold">Склад</h1><button id="nm" class="${BTN} px-4 py-2 text-sm">+ Матеріал</button></div><div id="list" class="mt-4 space-y-2"></div>`;
-      $('nm').onclick = () => openMaterial(null);
+      let redraw = () => { };
+      pageTools({ title: 'Склад', ph: 'Пошук матеріалу', value: SQ.stock, add: () => openMaterial(null), label: 'Новий матеріал', onSearch: v => { SQ.stock = v; redraw(); } }, '<div id="list" class="mt-4 space-y-2 lg:mt-0"></div>');
       const { data, error } = await sb.from('v_stock').select('*').order('name');
       if (error) return $('list').textContent = 'Помилка: ' + error.message + ' (чи виконано stock.sql?)';
-      $('list').innerHTML = data.length ? data.map(m => {
+      const draw = () => { const sq = SQ.stock.toLowerCase(), rows = data.filter(m => !sq || String(m.name).toLowerCase().includes(sq));
+      $('list').innerHTML = rows.length ? rows.map(m => {
         const low = m.balance < 0 ? 'мінус' : (+m.min_stock > 0 && m.balance <= +m.min_stock) ? 'закінчується' : '';
         return `<button data-m="${m.id}" class="flex w-full items-center justify-between gap-3 rounded-2xl bg-card p-4 text-left ${m.active ? '' : 'opacity-60'}"><span><b>${esc(m.name)}</b><br><span class="text-xs text-mist">середня ціна ${Math.round(m.avg_cost * 100) / 100} грн/${esc(m.unit)}</span></span><span class="text-right ${low ? 'text-accent-ink' : ''}"><b>${+(+m.balance).toFixed(2)} ${esc(m.unit)}</b>${low ? '<br><span class="text-xs">' + low + '</span>' : ''}</span></button>`;
-      }).join('') : '<p class="text-mist">Матеріалів ще немає. Додайте перший.</p>';
-      document.querySelectorAll('[data-m]').forEach(b => b.onclick = () => openMaterial(data.find(x => x.id == b.dataset.m)));
+      }).join('') : `<p class="text-mist">${data.length ? 'Нічого не знайдено.' : 'Матеріалів ще немає. Додайте перший.'}</p>`;
+      document.querySelectorAll('[data-m]').forEach(b => b.onclick = () => openMaterial(data.find(x => x.id == b.dataset.m))); };
+      redraw = draw; draw();
     }
     async function openMaterial(m) {
       const mv = m ? (await sb.from('stock_moves').select('*').eq('material_id', m.id).order('created_at', { ascending: false }).limit(15)).data || [] : [];
