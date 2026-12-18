@@ -1404,7 +1404,7 @@
       }
       let r = sb.from('appointments').select('*, clients(name,phone,telegram,viber), cars(brand,model,plate), appointment_items(name,price,currency,qty), masters(name), boxes(name,kind)')
         .order('starts_at', { ascending: false }).limit(1000);
-      const c = apRange(AP.f.created), p = apRange(AP.f.planned);
+      const c = apRange(AP.f.created), p = AP.mode === 'kanban' ? kbRange().map(d => d.toISOString()) : apRange(AP.f.planned);
       if (c) r = r.gte('created_at', c[0]).lt('created_at', c[1]);
       if (p) r = r.gte('starts_at', p[0]).lt('starts_at', p[1]);
       const { data, error } = await r; if (error) throw error;
@@ -1562,7 +1562,7 @@ ${apSvc(x) ? `<div class="mt-2 line-clamp-2 break-words text-sm text-mist">${esc
     const apItems = k => k === 'status' ? AP_ST.map(s => [s, AS[s]]) : k === 'master' ? AP.masters.map(m => [m.id, m.name]) : AP.boxes.map(b => [b.id, b.name]);
     const apSelN = k => apItems(k).filter(([v]) => apHas(k, v)).length;
     const apIsOn = k => (k === 'created' || k === 'planned') ? AP.f[k].p !== 'all' : (n => n > 0 && n < apItems(k).length)(apSelN(k));
-    const apActive = () => AP_PILLS.filter(([k]) => apIsOn(k)).length + (AP.f.q.trim() ? 1 : 0);
+    const apActive = () => AP_PILLS.filter(([k]) => apIsOn(k) && !(AP.mode === 'kanban' && k === 'planned')).length + (AP.f.q.trim() ? 1 : 0);
     const apDM = s => s ? s.slice(8, 10) + '.' + s.slice(5, 7) : '';
     function apValue(k) {                                          // короткий стан у кнопці
       if (k === 'created' || k === 'planned') {
@@ -1582,9 +1582,9 @@ ${apSvc(x) ? `<div class="mt-2 line-clamp-2 break-words text-sm text-mist">${esc
     function apBar() {
       const bar = $('apbar'); if (!bar) return;
       const n = apActive(), sk = AP.sort.key + ':' + AP.sort.dir, known = AP_SORTS.some(([v]) => v === sk);
-      bar.innerHTML = AP_PILLS.map(([k, name, d]) => `<button type="button" data-pill="${k}" aria-haspopup="dialog" aria-expanded="${!!(apPop && apPop.k === k)}" class="inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-xl border px-3 py-2 text-sm text-ink ${apIsOn(k) ? 'border-accent bg-accent/10 font-semibold' : 'border-ink/25 bg-white'}">${apIc(d)}<span>${name}: ${esc(apValue(k))}</span>${apIc('<path d="m6 9 6 6 6-6"/>')}</button>`).join('')
+      bar.innerHTML = AP_PILLS.filter(([k]) => AP.mode !== 'kanban' || k !== 'planned').map(([k, name, d]) => `<button type="button" data-pill="${k}" aria-haspopup="dialog" aria-expanded="${!!(apPop && apPop.k === k)}" class="inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-xl border px-3 py-2 text-sm text-ink ${apIsOn(k) ? 'border-accent bg-accent/10 font-semibold' : 'border-ink/25 bg-white'}">${apIc(d)}<span>${name}: ${esc(apValue(k))}</span>${apIc('<path d="m6 9 6 6 6-6"/>')}</button>`).join('')
         + (n ? `<button type="button" data-reset class="shrink-0 whitespace-nowrap px-2 py-2 text-sm font-semibold text-accent-ink">Скинути (${n})</button>` : '')
-        + `<select data-sort-sel aria-label="Сортування" class="${INP} !py-2 !w-auto shrink-0 lg:hidden">${known ? '' : `<option value="${sk}" selected>Інше сортування</option>`}${AP_SORTS.map(([v, l]) => `<option value="${v}" ${v === sk ? 'selected' : ''}>${l}</option>`).join('')}</select>`;
+        + (AP.mode === 'kanban' ? '' : `<select data-sort-sel aria-label="Сортування" class="${INP} !py-2 !w-auto shrink-0 lg:hidden">${known ? '' : `<option value="${sk}" selected>Інше сортування</option>`}${AP_SORTS.map(([v, l]) => `<option value="${v}" ${v === sk ? 'selected' : ''}>${l}</option>`).join('')}</select>`);
     }
     function apPopClose() {
       apPop = null; const p = $('appop'), b = $('apbd'); if (p) p.classList.add('hidden'); if (b) b.classList.add('hidden');
@@ -1664,6 +1664,7 @@ ${apSvc(x) ? `<div class="mt-2 line-clamp-2 break-words text-sm text-mist">${esc
 
       const res = $('apres');                                      // події рядків: один раз на контейнер
       res.onclick = e => {
+        const kb = e.target.closest('[data-kb]'); if (kb) return kbAct(kb.dataset.kb, kb.dataset.v);
         const s = e.target.closest('[data-sort]');
         if (s) { const k = s.dataset.sort; AP.sort = AP.sort.key === k ? { key: k, dir: AP.sort.dir === 'asc' ? 'desc' : 'asc' } : { key: k, dir: (k === 'starts_at' || k === 'sum') ? 'desc' : 'asc' }; AP.shown = 100; apSave(); apBar(); apRows(); return; }
         if (e.target.closest('[data-more]')) { AP.shown += 100; apRows(); return; }
@@ -1672,11 +1673,16 @@ ${apSvc(x) ? `<div class="mt-2 line-clamp-2 break-words text-sm text-mist">${esc
         const r = e.target.closest('[data-a]'); if (r) openAppt(AP.rows.find(x => x.id === r.dataset.a));
       };
       res.onchange = e => { const s = e.target.closest('[data-st]'); if (s) apSetStatus(s.dataset.st, s.value, s); };
+      res.ondragstart = e => { const c = e.target.closest('[data-drag]'); if (!c) return; e.dataTransfer.setData('text/plain', c.dataset.drag); e.dataTransfer.effectAllowed = 'move'; };
+      res.ondragover = e => { const d = e.target.closest('[data-drop]'); if (!d) return; e.preventDefault(); document.querySelectorAll('[data-drop].ring-2').forEach(x => { if (x !== d) x.classList.remove('ring-2', 'ring-accent'); }); d.classList.add('ring-2', 'ring-accent'); };
+      res.ondrop = e => { const d = e.target.closest('[data-drop]'); if (!d) return; e.preventDefault(); d.classList.remove('ring-2', 'ring-accent'); kbDrop(e.dataTransfer.getData('text/plain'), d.dataset.drop); };
+      res.ondragend = () => document.querySelectorAll('[data-drop].ring-2').forEach(x => x.classList.remove('ring-2', 'ring-accent'));
       apRows();
     }
 
     function apRows() {
       const res = $('apres'); if (!res) return;
+      if (AP.mode === 'kanban') return apKbRows(res);
       const all = apSorted(apSearch(apFilter(AP.rows), AP.f.q)), rows = all.slice(0, AP.shown), wide = matchMedia('(min-width:1024px)').matches;
       const head = `<p class="mb-2 text-sm text-mist">Знайдено: ${all.length}${AP.rows.length >= 1000 ? ' · показано перші 1000 записів, звузьте фільтри' : ''}</p>`;
       if (!all.length) { res.innerHTML = head + `<div class="rounded-2xl border border-dashed border-ink/20 p-5 text-sm text-mist">Записів за цими умовами немає.${apActive() ? `<div><button type="button" data-clear class="${BTN2} mt-3 !px-4 !py-2 text-sm text-ink">Скинути фільтри</button></div>` : ''}</div>`; return; }
@@ -1684,9 +1690,89 @@ ${apSvc(x) ? `<div class="mt-2 line-clamp-2 break-words text-sm text-mist">${esc
     }
     matchMedia('(min-width:1024px)').addEventListener('change', () => { if ($('apres')) apRows(); });
 
-    /* Заглушка: канбан буде на кроці 4 */
-    function apKanban() {
-      $('ap').innerHTML = `<div class="rounded-2xl border border-dashed border-ink/20 p-5 text-sm text-mist">Канбан-вигляд (День / Тиждень / Місяць) з'явиться на кроці 4. Поки що працює режим «Таблиця».</div>`;
+    /* ===== Записи: канбан (День / Тиждень / Місяць) ===== */
+    const AP_WD = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Нд'];
+    function apKanban() { apTable(); }                              // той самий каркас: рядок фільтрів + #apres, далі apRows → apKbRows
+
+    /* Видимий діапазон [від, до): день, тиждень з понеділка, місяць цілими тижнями */
+    function kbRange() {
+      const a = new Date(AP.kb.anchor + 'T00:00'), h = AP.kb.horizon;
+      if (h === 'day') return [a, apAdd(a, 1)];
+      if (h === 'week') return [apMon(a), apAdd(apMon(a), 7)];
+      const m0 = apMonth(a, 0), m1 = apMonth(a, 1);
+      return [apMon(m0), apAdd(apMon(apAdd(m1, -1)), 7)];
+    }
+    function kbLabel() {
+      const a = new Date(AP.kb.anchor + 'T00:00'), h = AP.kb.horizon;
+      if (h === 'day') return a.toLocaleDateString('uk-UA', { weekday: 'long', day: 'numeric', month: 'long' });
+      if (h === 'week') { const m = apMon(a); return apDM(iso(m)) + ' – ' + apDM(iso(apAdd(m, 6))); }
+      return a.toLocaleDateString('uk-UA', { month: 'long', year: 'numeric' });
+    }
+    const kbEnd = x => x.ends_at ? new Date(x.ends_at) : (x.duration_min ? new Date(+new Date(x.starts_at) + x.duration_min * 6e4) : null);
+    function kbAct(k, v) {
+      const a = new Date(AP.kb.anchor + 'T00:00'), h = AP.kb.horizon;
+      if (k === 'h' && AP.kb.horizon !== v) AP.kb.horizon = v;
+      else if (k === 'l') { AP.kb.lane = v; apSave(); return apRows(); }
+      else if (k === 'today') AP.kb.anchor = iso(new Date());
+      else if (k === 'prev' || k === 'next') { const n = k === 'next' ? 1 : -1; AP.kb.anchor = iso(h === 'month' ? apMonth(a, n) : apAdd(a, n * (h === 'week' ? 7 : 1))); }
+      else return;
+      apSave(); apRender();                                         // змінився період → перезавантажити записи
+    }
+
+    function kbCard(x, compact) {
+      const c = x.clients || {}, e = kbEnd(x);
+      const lane = [x.boxes && x.boxes.name, x.masters && x.masters.name].filter(Boolean).join(' · ');
+      return `<div draggable="true" data-drag="${x.id}" data-a="${x.id}" class="cursor-grab rounded-xl border bg-white p-2 text-xs shadow-sm ${x.status === 'in_progress' ? 'border-accent' : 'border-ink/10'} ${apDim(x)}">
+<div class="flex items-center justify-between gap-2"><b class="whitespace-nowrap">${hm(x.starts_at)}${e ? '–' + hm(e) : ''}</b><span class="truncate rounded-full border px-1.5 py-0.5 text-[10px] font-semibold ${apStCls(x.status)}">${AS[x.status] || ''}</span></div>
+<div class="mt-1 break-words text-sm font-bold">${esc(c.name || '—')}</div>
+${compact ? '' : `<div class="break-words text-mist">${esc(apCar(x))}</div>${apSvc(x) ? `<div class="line-clamp-2 break-words text-mist">${esc(apSvc(x))}</div>` : ''}`}
+<div class="mt-1 flex items-center justify-between gap-2 text-mist"><span class="truncate">${esc(compact ? '' : (AP.kb.horizon === 'day' ? '' : lane))}</span><span class="shrink-0 font-semibold text-ink">${x._sum.total ? money(x._sum.total) : ''}</span></div></div>`;
+    }
+    function kbCol(key, title, sub, items, compact, cls = '') {
+      return `<div data-drop="${esc(key)}" class="flex min-w-0 flex-col rounded-2xl bg-card p-2 ${cls}"><div class="mb-2 flex items-baseline justify-between gap-2 px-1"><b class="text-sm">${title}</b><span class="text-xs text-mist">${sub}</span></div><div class="grid content-start gap-2">${items.map(x => kbCard(x, compact)).join('') || '<p class="px-1 py-3 text-center text-xs text-mist/70">—</p>'}</div></div>`;
+    }
+    function apKbRows(res) {
+      const h = AP.kb.horizon, lane = AP.kb.lane, today = iso(new Date());
+      const rows = apSearch(apFilter(AP.rows), AP.f.q).slice().sort((a, b) => +new Date(a.starts_at) - +new Date(b.starts_at));
+      const seg = (k, items, cur) => `<div class="inline-flex rounded-xl border border-ink/25 bg-white p-0.5">${items.map(([v, l]) => `<button type="button" data-kb="${k}" data-v="${v}" aria-pressed="${cur === v}" class="rounded-lg px-3 py-1.5 text-sm font-semibold ${cur === v ? 'bg-accent text-ink' : 'text-mist'}">${l}</button>`).join('')}</div>`;
+      const nav = (k, t, l) => `<button type="button" data-kb="${k}" aria-label="${l}" class="rounded-xl border border-ink/25 bg-white px-3 py-1.5 text-sm font-semibold">${t}</button>`;
+      const bar = `<div class="mb-3 flex flex-wrap items-center gap-2">${seg('h', [['day', 'День'], ['week', 'Тиждень'], ['month', 'Місяць']], h)}<div class="flex items-center gap-1">${nav('prev', '‹', 'Назад')}${nav('today', 'Сьогодні', 'Сьогодні')}${nav('next', '›', 'Вперед')}</div><b class="px-1 first-letter:uppercase">${esc(kbLabel())}</b>${h === 'day' ? `<div class="ml-auto">${seg('l', [['box', 'Бокси'], ['master', 'Виконавці']], lane)}</div>` : ''}</div>`;
+      let board;
+      if (h === 'day') {
+        const by = {}; rows.forEach(x => { const k = String((lane === 'box' ? x.box_id : x.master_id) || ''); (by[k] = by[k] || []).push(x); });
+        const L = (lane === 'box' ? AP.boxes : AP.masters).map(l => [String(l.id), l.name]).concat([['', lane === 'box' ? 'Без боксу' : 'Без виконавця']]);
+        board = `<div class="grid gap-3" style="grid-template-columns:repeat(${L.length},minmax(14rem,1fr))">${L.map(([k, n]) => kbCol(k, esc(n), (by[k] || []).length, by[k] || [], false)).join('')}</div>`;
+      } else {
+        const [s, e] = kbRange(), days = []; for (let d = s; d < e; d = apAdd(d, 1)) days.push(d);
+        const by = {}; rows.forEach(x => { const k = iso(x.starts_at); (by[k] = by[k] || []).push(x); });
+        const mon = h === 'month', m = new Date(AP.kb.anchor + 'T00:00').getMonth();
+        const cell = d => { const k = iso(d), it = by[k] || []; return kbCol(k, mon ? d.getDate() : AP_WD[(d.getDay() + 6) % 7] + ' ' + apDM(k), it.length || '', it, mon, (k === today ? 'ring-1 ring-accent ' : '') + (mon && d.getMonth() !== m ? 'opacity-50' : '')); };
+        board = (mon ? `<div class="grid gap-2 text-center text-xs font-semibold text-mist" style="grid-template-columns:repeat(7,minmax(7.5rem,1fr))">${AP_WD.map(w => `<div>${w}</div>`).join('')}</div>` : '')
+          + `<div class="${mon ? 'mt-2 gap-2' : 'gap-3'} grid" style="grid-template-columns:repeat(7,minmax(${mon ? '7.5rem' : '12rem'},1fr))">${days.map(cell).join('')}</div>`;
+      }
+      res.innerHTML = bar + `<div class="overflow-x-auto pb-2">${board}</div>` + (rows.length ? '' : `<p class="mt-2 text-sm text-mist">Записів за цими умовами немає.</p>`) + `<p class="mt-2 text-xs text-mist">${h === 'day' ? 'Перетягніть картку в іншу колонку, щоб змінити ' + (lane === 'box' ? 'бокс' : 'виконавця') + '.' : 'Перетягніть картку на інший день, щоб перенести запис (час зберігається).'} На телефоні — тап по картці.</p>`;
+    }
+
+    /* Перетягування: День — змінює бокс/виконавця; Тиждень і Місяць — переносить на інший день із тим самим часом */
+    async function kbDrop(id, target) {
+      const x = AP.rows.find(r => r.id === id); if (!x) return;
+      let patch;
+      if (AP.kb.horizon === 'day') {
+        const f = AP.kb.lane === 'box' ? 'box_id' : 'master_id', v = target === '' ? null : +target;
+        if ((x[f] || null) === v) return; patch = { [f]: v };
+      } else {
+        if (iso(x.starts_at) === target) return;
+        const o = new Date(x.starts_at), n = new Date(target + 'T00:00'); n.setHours(o.getHours(), o.getMinutes(), 0, 0);
+        patch = { starts_at: n.toISOString() };
+      }
+      const { error } = await sb.from('appointments').update(patch).eq('id', id);
+      if (error) return apFlash('Не вдалося перенести: ' + error.message);
+      if (patch.starts_at) {
+        x.starts_at = patch.starts_at; if (x.ends_at && x.duration_min) x.ends_at = new Date(+new Date(x.starts_at) + x.duration_min * 6e4).toISOString();
+        if (x.client_id) await sb.from('timeline').insert({ client_id: x.client_id, kind: 'visit', text: `${KIND[x.kind]} перенесено на ${fmt(x.starts_at)}`, created_by: me.id });
+      } else if ('box_id' in patch) { x.box_id = patch.box_id; x.boxes = AP.boxes.find(b => b.id === patch.box_id) || null; }
+      else { x.master_id = patch.master_id; x.masters = AP.masters.find(m => m.id === patch.master_id) || null; }
+      apFlash('Запис оновлено'); apRows();
     }
 
     function openAppt(x) {
