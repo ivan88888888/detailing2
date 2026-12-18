@@ -664,6 +664,38 @@
 <body class="bg-canvas font-sans text-ink antialiased">
   <div id="app"></div>
   <script>
+    /* Без підказок браузера з раніше введених значень у всіх полях (форма входу не чіпається: у неї autocomplete задано явно) */
+    (() => {
+      const off = root => { if (root.nodeType !== 1) return; (root.matches('input,textarea') ? [root] : []).concat([...root.querySelectorAll('input,textarea')]).forEach(el => { if (!el.hasAttribute('autocomplete') && el.type !== 'password') el.setAttribute('autocomplete', 'off'); }); (root.matches('form') ? [root] : []).concat([...root.querySelectorAll('form')]).forEach(f => { if (!f.hasAttribute('autocomplete') && !f.querySelector('[type=password]')) f.setAttribute('autocomplete', 'off'); }); };
+      new MutationObserver(ms => ms.forEach(m => m.addedNodes.forEach(off))).observe(document.documentElement, { childList: true, subtree: true });
+      off(document.documentElement);
+      /* Маска телефону під час введення: +380(99) 321 55 30. У базі зберігається чисте +380993215530 (E.164), готове для CSV-експорту в Meta/TikTok */
+      document.addEventListener('input', e => {
+        const t = e.target;
+        if (!t.matches || !t.matches('input')) return;
+        const isPhone = t.type === 'tel' || (t.name === 'contact' && t.form && t.form.elements.method && t.form.elements.method.value === 'phone');
+        if (!isPhone) return;
+        const raw = t.value, caret = t.selectionStart, atEnd = caret === raw.length, before = raw.slice(0, caret).replace(/\D/g, '').length;
+        let d = raw.replace(/\D/g, ''), plus = raw.trim().startsWith('+'), jump = false;
+        if (!plus && d[0] === '0') { d = '380' + d.slice(1); plus = true; jump = true; } else if (!plus && d.startsWith('380')) { plus = true; jump = true; }
+        if (!plus) return;
+        if (e.inputType && e.inputType.startsWith('delete') && t.dataset.pd === d) d = d.slice(0, -1);
+        let out;
+        if (d.startsWith('380')) {
+          const n = d.slice(3, 12); out = '+380';
+          if (n.length) out += '(' + n.slice(0, 2);
+          if (n.length > 2) out += ') ' + n.slice(2, 5);
+          if (n.length > 5) out += ' ' + n.slice(5, 7);
+          if (n.length > 7) out += ' ' + n.slice(7, 9);
+        } else out = '+' + d.slice(0, 15);
+        t.value = out; t.dataset.pd = out.replace(/\D/g, '');
+        let pos = out.length;
+        if (!atEnd && !jump) { let c = 0; for (pos = 0; pos < out.length && c < before; pos++) if (/\d/.test(out[pos])) c++; }
+        try { t.setSelectionRange(pos, pos); } catch (x) { }
+      });
+      /* У полі телефону курсор одразу після попередньо вписаного +380 */
+      document.addEventListener('focusin', e => { const t = e.target; if (t.matches && t.matches('input[type=tel],input[name=contact]') && t.value === '+380') setTimeout(() => { try { t.setSelectionRange(4, 4); } catch (x) { } }, 0); });
+    })();
     /* ===== Налаштування: Supabase -> Project Settings -> API ===== */
     const SUPABASE_URL = 'https://blsbjolbrznefwxscavk.supabase.co';
     const SUPABASE_ANON_KEY = 'sb_publishable_NxMkhhDCZw-ZGZawJkQAWA_-j1t3WJj';
@@ -672,6 +704,14 @@
     const SITE_URL = 'https://detailing.family.ivano-frankivsk.ua';
     const sb = supabase.createClient(SUPABASE_URL || 'http://localhost', SUPABASE_ANON_KEY || 'x');
     const app = document.getElementById('app');
+    /* Телефон: +380… або 0… (Україна) чи міжнародний номер із «+». '' = порожньо, null = помилка формату */
+    const PHONE_ERR = 'Телефон: +380XXXXXXXXX, 0XXXXXXXXX або міжнародний номер, що починається з +.';
+    const normPhone = v => {
+      const t = String(v || '').trim(), d = t.replace(/\D/g, '');
+      if (!d || d === '380') return '';
+      if (t.startsWith('+')) return d.startsWith('380') ? (d.length === 12 ? '+' + d : null) : (d.length >= 8 && d.length <= 15 ? '+' + d : null);
+      return d.length === 10 && d[0] === '0' ? '+38' + d : d.length === 12 && d.startsWith('380') ? '+' + d : null;
+    };
     const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
     const fmt = d => d ? new Date(d).toLocaleString('uk-UA', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '';
     const ST = {
@@ -865,13 +905,14 @@
     function newLead() {
       modal(`<div class="flex justify-between"><h2 class="text-xl font-bold">Нова заявка</h2><button type="button" id="x" class="text-2xl leading-none text-mist" aria-label="Закрити">&times;</button></div>
   <form id="lf" class="mt-3 grid gap-3"><input name="name" required placeholder="Ім'я" class="${INP}">
-  <div class="grid grid-cols-[8rem_1fr] gap-2"><select name="method" aria-label="Спосіб зв'язку" class="${INP}"><option value="phone">Телефон</option><option value="telegram">Telegram</option><option value="viber">Viber</option></select><input name="contact" required placeholder="+380… або @нік" class="${INP}"></div>
+  <div class="grid grid-cols-[8rem_1fr] gap-2"><select name="method" aria-label="Спосіб зв'язку" class="${INP}"><option value="phone">Телефон</option><option value="telegram">Telegram</option><option value="viber">Viber</option></select><input name="contact" required value="+380" placeholder="+380… або @нік" class="${INP}"></div>
   <input name="service" placeholder="Яка послуга цікавить" class="${INP}"><input name="car" placeholder="Авто" class="${INP}"><textarea name="comment" rows="2" placeholder="Коментар" class="${INP}"></textarea>
   <button class="${BTN}">Створити</button><p id="msg" role="alert" class="text-sm"></p></form>`);
       $('x').onclick = closeModal;
+      $('lf').method.onchange = e => { const c = $('lf').contact; if (e.target.value === 'phone') { if (!c.value.trim()) c.value = '+380'; } else if (c.value.trim() === '+380') c.value = ''; };
       $('lf').onsubmit = async e => {
         e.preventDefault(); const f = e.target; let contact = f.contact.value.trim();
-        if (f.method.value === 'phone') { const d = contact.replace(/\D/g, ''); contact = d.length === 10 && d[0] === '0' ? '+38' + d : d.length === 12 && d.startsWith('380') ? '+' + d : null; if (!contact) return $('msg').textContent = 'Телефон: формат +380XXXXXXXXX або 0XXXXXXXXX.'; }
+        if (f.method.value === 'phone') { contact = normPhone(contact); if (!contact) return $('msg').textContent = PHONE_ERR; }
         const btn = f.querySelector('button:not([type])'); btn.disabled = true;
         const { error } = await sb.from('leads').insert({ name: f.name.value.trim(), contact, contact_method: f.method.value, service_interest: f.service.value.trim() || null, car: f.car.value.trim() || null, comment: f.comment.value.trim() || null, status: 'new' });
         if (error) { btn.disabled = false; return $('msg').textContent = 'Помилка: ' + error.message; }
@@ -927,11 +968,11 @@
       }
     }
     function newClient() {
-      modal(`<h2 class="mb-3 text-xl font-bold">Новий клієнт</h2><form id="nf" class="grid gap-3"><input name="name" required placeholder="Ім'я" class="${INP}"><input name="phone" type="tel" placeholder="Телефон +380…" class="${INP}">
+      modal(`<h2 class="mb-3 text-xl font-bold">Новий клієнт</h2><form id="nf" class="grid gap-3"><input name="name" required placeholder="Ім'я" class="${INP}"><input name="phone" type="tel" placeholder="Телефон +380…" value="+380" class="${INP}">
   <label class="flex gap-3 text-sm text-mist"><input name="cp" type="checkbox" class="mt-0.5 h-5 w-5 accent-accent">Клієнт дав згоду на обробку даних</label><button class="${BTN}">Зберегти</button><p id="msg" class="text-sm"></p></form>`);
       $('nf').onsubmit = async e => {
-        e.preventDefault(); const f = e.target, d = f.phone.value.replace(/\D/g, ''); const ph = d.length === 10 && d[0] === '0' ? '+38' + d : d.length === 12 && d.startsWith('380') ? '+' + d : null;
-        if (f.phone.value && !ph) return $('msg').textContent = 'Телефон: формат +380XXXXXXXXX або 0XXXXXXXXX.';
+        e.preventDefault(); const f = e.target, d = f.phone.value.replace(/\D/g, ''); const ph0 = normPhone(f.phone.value), ph = ph0 || null;
+        if (ph0 === null) return $('msg').textContent = PHONE_ERR;
         const { data, error } = await sb.from('clients').insert({ name: f.name.value.trim(), phone: ph, source: 'вручну', consent_processing: f.cp.checked, consent_processing_at: f.cp.checked ? new Date().toISOString() : null }).select().single();
         if (error) return $('msg').textContent = error.code === '23505' ? 'Клієнт із таким телефоном уже є.' : 'Помилка: ' + error.message; closeModal(); openClient(data.id);
       };
@@ -1849,7 +1890,7 @@ ${compact ? '' : `<div class="break-words text-mist">${esc(apCar(x))}</div>${apS
       const inp = $('cs'), list = $('cll');
       let all = [], shown = [], act = -1, loading = true, failed = false;
       const norm = v => String(v || '').toLowerCase();
-      const phoneFmt = p => { const m = String(p || '').replace(/\D/g, '').match(/^380(\d{2})(\d{3})(\d{2})(\d{2})$/); return m ? `+380 (${m[1]}) ${m[2]} ${m[3]} ${m[4]}` : (p || ''); };
+      const phoneFmt = p => { const m = String(p || '').replace(/\D/g, '').match(/^380(\d{2})(\d{3})(\d{2})(\d{2})$/); return m ? `+380(${m[1]}) ${m[2]} ${m[3]} ${m[4]}` : (p || ''); };
       const draw = () => {
         const s = $('cl').value ? '' : norm(inp.value).trim(), digits = /^[\d\s()+-]+$/.test(s) ? s.replace(/\D/g, '') : '';
         shown = all.filter(c => !s || c.hay.includes(s) || (digits && String(c.phone || '').replace(/\D/g, '').includes(digits)));
@@ -1921,15 +1962,15 @@ ${compact ? '' : `<div class="break-words text-mist">${esc(apCar(x))}</div>${apS
       $('cadd').onclick = () => {
         const typed = $('cl').value ? '' : inp.value.trim(), isPhone = /^[\d\s()+-]+$/.test(typed), pane = $('ap-client');
         open(false);
-        pane.innerHTML = `<button type="button" id="nb" class="mb-3 py-2 font-semibold text-accent-ink">← Назад до запису</button><h2 class="mb-3 text-2xl font-bold">Новий клієнт</h2><form id="nf" class="grid gap-3"><input name="name" required placeholder="Ім'я" value="${isPhone ? '' : esc(typed)}" class="${INP}"><input name="phone" type="tel" placeholder="Телефон +380…" value="${isPhone ? esc(typed) : ''}" class="${INP}">
+        pane.innerHTML = `<button type="button" id="nb" class="mb-3 py-2 font-semibold text-accent-ink">← Назад до запису</button><h2 class="mb-3 text-2xl font-bold">Новий клієнт</h2><form id="nf" class="grid gap-3"><input name="name" required placeholder="Ім'я" value="${isPhone ? '' : esc(typed)}" class="${INP}"><input name="phone" type="tel" placeholder="Телефон +380…" value="${isPhone ? esc(typed) : '+380'}" class="${INP}">
 <label class="flex gap-3 text-sm text-mist"><input name="cp" type="checkbox" class="mt-0.5 h-5 w-5 accent-accent">Клієнт дав згоду на обробку даних</label><button class="${BTN}">Зберегти</button><p id="nmsg" role="alert" class="text-sm"></p></form>`;
         const show = on => { pane.classList.toggle('hidden', !on); $('ap-main').classList.toggle('hidden', on); };
         show(true); pane.querySelector('[name=name]').focus();
         $('nb').onclick = () => show(false);
         pane.onkeydown = e => { if (e.key === 'Escape') { e.stopPropagation(); show(false); } };
         $('nf').onsubmit = async e => {
-          e.preventDefault(); const f = e.target, d = f.phone.value.replace(/\D/g, ''); const ph = d.length === 10 && d[0] === '0' ? '+38' + d : d.length === 12 && d.startsWith('380') ? '+' + d : null;
-          if (f.phone.value && !ph) return $('nmsg').textContent = 'Телефон: формат +380XXXXXXXXX або 0XXXXXXXXX.';
+          e.preventDefault(); const f = e.target, d = f.phone.value.replace(/\D/g, ''); const ph0 = normPhone(f.phone.value), ph = ph0 || null;
+          if (ph0 === null) return $('nmsg').textContent = PHONE_ERR;
           const btn = f.querySelector('button'); btn.disabled = true;
           const { data, error } = await sb.from('clients').insert({ name: f.elements.name.value.trim(), phone: ph, source: 'вручну', consent_processing: f.cp.checked, consent_processing_at: f.cp.checked ? new Date().toISOString() : null }).select().single();
           if (!box.isConnected) return;
