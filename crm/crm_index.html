@@ -1865,6 +1865,57 @@ ${compact ? '' : `<div class="break-words text-mist">${esc(apCar(x))}</div>${apS
         await sb.from('timeline').insert({ client_id: x.client_id, kind: 'visit', text: `${KIND[x.kind]} ${fmt(x.starts_at)}: ${AS[b.dataset.s]}`, created_by: me.id }); closeModal(); render();
       });
     }
+    /* Сучасний вибір дати й часу замість стандартного datetime-local. Значення лишається в прихованому полі у форматі YYYY-MM-DDTHH:mm */
+    function dtPicker(inp) {
+      const MON = ['Січень', 'Лютий', 'Березень', 'Квітень', 'Травень', 'Червень', 'Липень', 'Серпень', 'Вересень', 'Жовтень', 'Листопад', 'Грудень'], WD = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Нд'];
+      const pad = n => String(n).padStart(2, '0'), key = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+      const m0 = /^(\d{4})-(\d\d)-(\d\d)T(\d\d):(\d\d)/.exec(inp.value || '');
+      let sel = m0 ? new Date(+m0[1], m0[2] - 1, +m0[3], +m0[4], +m0[5]) : new Date(), view = new Date(sel.getFullYear(), sel.getMonth(), 1), isOpen = false;
+      inp.type = 'hidden';
+      const wrap = document.createElement('div'); wrap.className = 'relative'; inp.before(wrap); wrap.append(inp);
+      const label = () => `${pad(sel.getDate())}.${pad(sel.getMonth() + 1)}.${sel.getFullYear()}, ${pad(sel.getHours())}:${pad(sel.getMinutes())}`;
+      const trig = document.createElement('button'); trig.type = 'button'; trig.setAttribute('aria-haspopup', 'dialog'); trig.setAttribute('aria-expanded', 'false');
+      trig.className = 'flex w-full items-center gap-3 rounded-xl border border-ink/30 bg-white px-4 py-3 text-left text-base focus:border-accent focus:outline-none';
+      const pop = document.createElement('div'); pop.setAttribute('role', 'dialog'); pop.setAttribute('aria-label', 'Вибір дати й часу');
+      pop.className = 'absolute inset-x-0 top-full z-20 mt-1 hidden rounded-2xl border border-ink/15 bg-white p-3 shadow-2xl sm:max-w-[26rem]';
+      wrap.append(trig, pop);
+      const commit = () => { inp.value = `${key(sel)}T${pad(sel.getHours())}:${pad(sel.getMinutes())}`; trig.innerHTML = `<svg width="18" height="18" ${svgAttr} class="shrink-0 text-mist"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg><span>${label()}</span>`; inp.dispatchEvent(new Event('change', { bubbles: true })); };
+      const draw = () => {
+        const keep = [...pop.querySelectorAll('[data-col]')].map(c => c.scrollTop), today = key(new Date()), first = new Date(view.getFullYear(), view.getMonth(), 1), off = (first.getDay() + 6) % 7;
+        const days = Array.from({ length: 42 }, (_, i) => new Date(view.getFullYear(), view.getMonth(), 1 - off + i));
+        const mins = [...new Set([...Array(12).keys()].map(i => i * 5).concat(sel.getMinutes()))].sort((a, b) => a - b);
+        const nav = (d, t, a) => `<button type="button" data-nav="${d}" aria-label="${a}" class="h-10 w-10 rounded-full text-xl hover:bg-canvas">${t}</button>`;
+        const item = (a, v, on, t) => `<button type="button" ${a}="${v}" aria-pressed="${on}" class="h-9 w-full shrink-0 rounded-lg text-sm tabular-nums ${on ? 'bg-accent font-bold text-ink' : 'hover:bg-canvas'}">${t}</button>`;
+        pop.innerHTML = `<div class="flex items-center justify-between">${nav(-1, '‹', 'Попередній місяць')}<b class="text-base">${MON[view.getMonth()]} ${view.getFullYear()}</b>${nav(1, '›', 'Наступний місяць')}</div>
+<div class="mt-2 grid grid-cols-7 text-center text-xs text-mist">${WD.map(w => `<span class="py-1">${w}</span>`).join('')}</div>
+<div role="grid" class="grid grid-cols-7 gap-y-1">${days.map(d => { const k = key(d), on = k === key(sel), out = d.getMonth() !== view.getMonth(); return `<button type="button" data-d="${k}" tabindex="${on ? 0 : -1}" aria-pressed="${on}" aria-label="${d.getDate()} ${MON[d.getMonth()].toLowerCase()} ${d.getFullYear()}" class="mx-auto h-10 w-10 rounded-full text-sm ${on ? 'bg-accent font-bold text-ink' : out ? 'text-mist/50 hover:bg-canvas' : 'hover:bg-canvas'} ${k === today && !on ? 'ring-1 ring-accent' : ''}">${d.getDate()}</button>`; }).join('')}</div>
+<div class="mt-3 flex items-center gap-2 border-t border-ink/10 pt-3"><span class="text-sm text-mist">Час</span>
+<div data-col class="relative flex h-32 w-16 flex-col gap-1 overflow-y-auto rounded-xl border border-ink/10 p-1" aria-label="Години">${Array.from({ length: 24 }, (_, h) => item('data-h', h, h === sel.getHours(), pad(h))).join('')}</div><b>:</b>
+<div data-col class="relative flex h-32 w-16 flex-col gap-1 overflow-y-auto rounded-xl border border-ink/10 p-1" aria-label="Хвилини">${mins.map(m => item('data-mi', m, m === sel.getMinutes(), pad(m))).join('')}</div>
+<div class="ml-auto flex flex-col gap-2"><button type="button" data-today class="rounded-xl border border-ink/25 px-3 py-2 text-sm">Сьогодні</button><button type="button" data-done class="rounded-xl bg-accent px-3 py-2 text-sm font-bold text-ink">Готово</button></div></div>`;
+        pop.querySelectorAll('[data-col]').forEach((c, i) => { const on = c.querySelector('[aria-pressed="true"]'); c.scrollTop = keep[i] !== undefined && isOpen && keep[i] > 0 ? keep[i] : (on ? on.offsetTop - c.clientHeight / 2 + 18 : 0); });
+      };
+      const close = (back) => { if (!isOpen) return; isOpen = false; pop.classList.add('hidden'); trig.setAttribute('aria-expanded', 'false'); document.removeEventListener('pointerdown', outside, true); if (back) trig.focus(); };
+      const outside = e => { if (!wrap.isConnected) return close(); if (!wrap.contains(e.target)) close(); };
+      const show = () => { if (isOpen) return close(true); view = new Date(sel.getFullYear(), sel.getMonth(), 1); isOpen = false; pop.classList.remove('hidden'); draw(); isOpen = true; trig.setAttribute('aria-expanded', 'true'); document.addEventListener('pointerdown', outside, true); pop.scrollIntoView({ block: 'nearest' }); const b = pop.querySelector('[data-d][tabindex="0"]'); if (b) b.focus({ preventScroll: true }); };
+      const setDay = d => { sel = new Date(d.getFullYear(), d.getMonth(), d.getDate(), sel.getHours(), sel.getMinutes()); view = new Date(d.getFullYear(), d.getMonth(), 1); commit(); draw(); };
+      trig.onclick = show;
+      pop.onclick = e => {
+        const b = e.target.closest('button'); if (!b) return; const D = b.dataset;
+        if (D.d) { const [y, m, d] = D.d.split('-'); setDay(new Date(+y, m - 1, +d)); const n = pop.querySelector('[data-d][tabindex="0"]'); if (n) n.focus({ preventScroll: true }); }
+        else if (D.nav) { view = new Date(view.getFullYear(), view.getMonth() + +D.nav, 1); draw(); }
+        else if (D.h !== undefined) { sel.setHours(+D.h); commit(); draw(); }
+        else if (D.mi !== undefined) { sel.setMinutes(+D.mi); commit(); draw(); }
+        else if ('today' in D) { setDay(new Date()); }
+        else if ('done' in D) close(true);
+      };
+      pop.onkeydown = e => {
+        if (e.key === 'Escape') { e.stopPropagation(); return close(true); }
+        const t = e.target, step = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 }[e.key];
+        if (step && t.dataset.d) { e.preventDefault(); setDay(new Date(sel.getFullYear(), sel.getMonth(), sel.getDate() + step)); const n = pop.querySelector('[data-d][tabindex="0"]'); if (n) n.focus(); }
+      };
+      commit();
+    }
     function newAppt() {
       const d0 = new Date(cdate); d0.setHours(10, 0, 0, 0); const loc = new Date(d0 - d0.getTimezoneOffset() * 6e4).toISOString().slice(0, 16);
       const box = modal(`<div id="ap-main" class="flex min-h-0 flex-1 flex-col">
@@ -1885,6 +1936,7 @@ ${compact ? '' : `<div class="break-words text-mist">${esc(apCar(x))}</div>${apS
 <div id="ap-client" class="hidden min-h-0 flex-1 overflow-y-auto p-5"></div>`, { wrapClass: 'fixed inset-0 z-30 flex justify-center bg-black/40', boxClass: 'flex h-[100dvh] w-full flex-col bg-card pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] lg:w-1/2' });
       const pick = async () => { const { data } = await sb.from('cars').select('*').eq('client_id', $('cl').value); $('ca').innerHTML = '<option value="">Авто</option>' + (data || []).map(a => `<option value="${a.id}">${esc([a.model, a.plate].filter(Boolean).join(' · '))}</option>`).join(''); };
       $('x').onclick = closeModal;
+      dtPicker($('st'));
       const uah = n => Math.round(n || 0).toLocaleString('uk-UA') + ' ₴';
       let bal = 0, disc = 0, bonus = 0, usd = 0, costs = null, applied = { disc: 0, bonus: 0 };
       const inp = $('cs'), list = $('cll');
