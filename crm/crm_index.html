@@ -1702,12 +1702,14 @@ ${apSvc(x) ? `<div class="mt-2 line-clamp-2 break-words text-sm text-mist">${esc
       const m0 = apMonth(a, 0), m1 = apMonth(a, 1);
       return [apMon(m0), apAdd(apMon(apAdd(m1, -1)), 7)];
     }
-    function kbLabel() {
-      const a = new Date(AP.kb.anchor + 'T00:00'), h = AP.kb.horizon;
-      if (h === 'day') return a.toLocaleDateString('uk-UA', { weekday: 'long', day: 'numeric', month: 'long' });
-      if (h === 'week') { const m = apMon(a); return apDM(iso(m)) + ' – ' + apDM(iso(apAdd(m, 6))); }
-      return a.toLocaleDateString('uk-UA', { month: 'long', year: 'numeric' });
-    }
+        const AP_MG = ['січня', 'лютого', 'березня', 'квітня', 'травня', 'червня', 'липня', 'серпня', 'вересня', 'жовтня', 'листопада', 'грудня'];
+          const AP_MN = ['Січень', 'Лютий', 'Березень', 'Квітень', 'Травень', 'Червень', 'Липень', 'Серпень', 'Вересень', 'Жовтень', 'Листопад', 'Грудень'];
+          function kbLabel() {
+            const a = new Date(AP.kb.anchor + 'T00:00'), h = AP.kb.horizon;
+            if (h === 'day') return `${WDAYS[a.getDay()]}, ${a.getDate()} ${AP_MG[a.getMonth()]}`;
+            if (h === 'week') { const m = apMon(a); return apDM(iso(m)) + ' – ' + apDM(iso(apAdd(m, 6))); }
+            return `${AP_MN[a.getMonth()]} ${a.getFullYear()}`;
+          }
     const kbEnd = x => x.ends_at ? new Date(x.ends_at) : (x.duration_min ? new Date(+new Date(x.starts_at) + x.duration_min * 6e4) : null);
     function kbAct(k, v) {
       const a = new Date(AP.kb.anchor + 'T00:00'), h = AP.kb.horizon;
@@ -1733,7 +1735,7 @@ ${compact ? '' : `<div class="break-words text-mist">${esc(apCar(x))}</div>${apS
     }
     function apKbRows(res) {
       const h = AP.kb.horizon, lane = AP.kb.lane, today = iso(new Date());
-      const rows = apSearch(apFilter(AP.rows), AP.f.q).slice().sort((a, b) => +new Date(a.starts_at) - +new Date(b.starts_at));
+      const rows = apSearch(apFilter(AP.rows), AP.f.q).slice().sort((a, b) => +new Date(a.starts_at) - +new Date(b.starts_at)).filter(x => AP.f.status.length || (x.status !== 'cancelled' && x.status !== 'no_show'));
       const seg = (k, items, cur) => `<div class="inline-flex rounded-xl border border-ink/25 bg-white p-0.5">${items.map(([v, l]) => `<button type="button" data-kb="${k}" data-v="${v}" aria-pressed="${cur === v}" class="rounded-lg px-3 py-1.5 text-sm font-semibold ${cur === v ? 'bg-accent text-ink' : 'text-mist'}">${l}</button>`).join('')}</div>`;
       const nav = (k, t, l) => `<button type="button" data-kb="${k}" aria-label="${l}" class="rounded-xl border border-ink/25 bg-white px-3 py-1.5 text-sm font-semibold">${t}</button>`;
       const bar = `<div class="mb-3 flex flex-wrap items-center gap-2">${seg('h', [['day', 'День'], ['week', 'Тиждень'], ['month', 'Місяць']], h)}<div class="flex items-center gap-1">${nav('prev', '‹', 'Назад')}${nav('today', 'Сьогодні', 'Сьогодні')}${nav('next', '›', 'Вперед')}</div><b class="px-1 first-letter:uppercase">${esc(kbLabel())}</b>${h === 'day' ? `<div class="ml-auto">${seg('l', [['box', 'Бокси'], ['master', 'Виконавці']], lane)}</div>` : ''}</div>`;
@@ -1760,15 +1762,15 @@ ${compact ? '' : `<div class="break-words text-mist">${esc(apCar(x))}</div>${apS
       if (AP.kb.horizon === 'day') {
         const f = AP.kb.lane === 'box' ? 'box_id' : 'master_id', v = target === '' ? null : +target;
         if ((x[f] || null) === v) return; patch = { [f]: v };
-      } else {
+        } else {
         if (iso(x.starts_at) === target) return;
-        const o = new Date(x.starts_at), n = new Date(target + 'T00:00'); n.setHours(o.getHours(), o.getMinutes(), 0, 0);
-        patch = { starts_at: n.toISOString() };
+        const o = new Date(x.starts_at), len = (kbEnd(x) || o) - o, n = new Date(target + 'T00:00'); n.setHours(o.getHours(), o.getMinutes(), 0, 0);
+        patch = { starts_at: n.toISOString(), ends_at: new Date(+n + (len > 0 ? len : (x.duration_min || 60) * 6e4)).toISOString() };
       }
       const { error } = await sb.from('appointments').update(patch).eq('id', id);
       if (error) return apFlash('Не вдалося перенести: ' + error.message);
       if (patch.starts_at) {
-        x.starts_at = patch.starts_at; if (x.ends_at && x.duration_min) x.ends_at = new Date(+new Date(x.starts_at) + x.duration_min * 6e4).toISOString();
+        x.starts_at = patch.starts_at; x.ends_at = patch.ends_at; x.duration_min = Math.round((+new Date(x.ends_at) - +new Date(x.starts_at)) / 6e4);
         if (x.client_id) await sb.from('timeline').insert({ client_id: x.client_id, kind: 'visit', text: `${KIND[x.kind]} перенесено на ${fmt(x.starts_at)}`, created_by: me.id });
       } else if ('box_id' in patch) { x.box_id = patch.box_id; x.boxes = AP.boxes.find(b => b.id === patch.box_id) || null; }
       else { x.master_id = patch.master_id; x.masters = AP.masters.find(m => m.id === patch.master_id) || null; }
