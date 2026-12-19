@@ -1034,17 +1034,228 @@
     }
 
     /* ===== Клієнти ===== */
-    async function viewClients() {
-      pageTools({ title: 'Клієнти', ph: "Ім'я, телефон або номер авто", value: q, add: newClient, label: 'Новий клієнт', onSearch: v => { q = v; load(); } }, '<div id="list" class="mt-4 space-y-2 lg:mt-0"></div>');
-      load();
-      async function load() {
-        let ids = []; if (q) { const c = await sb.from('cars').select('client_id').ilike('plate', `%${q}%`).limit(20); ids = (c.data || []).map(x => x.client_id); }
-        let r = sb.from('clients').select('*').order('created_at', { ascending: false }).limit(100);
-        if (q) { const s = q.replace(/[,()%]/g, ' '); r = r.or(`name.ilike.%${s}%,phone.ilike.%${s}%,telegram.ilike.%${s}%${ids.length ? `,id.in.(${ids.join(',')})` : ''}`); }
-        const { data, error } = await r; if (error) return $('list').textContent = 'Помилка: ' + error.message;
-        $('list').innerHTML = data.length ? data.map(c => `<button data-c="${c.id}" class="block w-full rounded-2xl bg-card p-4 text-left"><b>${esc(c.name)}</b><div class="text-sm text-mist">${esc(c.phone || c.telegram || c.viber || '')}</div></button>`).join('') : '<p class="text-mist">Нікого не знайдено.</p>';
-        document.querySelectorAll('[data-c]').forEach(b => b.onclick = () => openClient(b.dataset.c));
+    /* ===== Клієнти: таблиця (ПК) / картки (телефон) ===== */
+    const CT = { rows: null, sort: { k: '', dir: 1 }, bd: 'all', mk: 'all', mode: '', reload: null, lastSort: '' };
+    const BD_RE = /^(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/;
+    const bdLabel = md => BD_RE.test(md || '') ? md.slice(3) + '.' + md.slice(0, 2) : '';
+    /* днів до найближчого дня народження (0 = сьогодні); null, якщо дати немає */
+    const bdDays = md => {
+      if (!BD_RE.test(md || '')) return null;
+      const n = new Date(), t0 = new Date(n.getFullYear(), n.getMonth(), n.getDate()), m = +md.slice(0, 2) - 1, d = +md.slice(3);
+      let b = new Date(n.getFullYear(), m, d); if (b < t0) b = new Date(n.getFullYear() + 1, m, d);
+      return Math.round((b - t0) / 864e5);
+    };
+    /* телефон для експорту: використовуємо наявний normPhone (+380…), null -> '' */
+    const ctPhone = v => normPhone(v) || '';
+    const cti = (d, s = 16) => `<svg width="${s}" height="${s}" ${svgAttr}>${d}</svg>`;
+    const CT_ICO = {
+      open: '<path d="M7 17 17 7M8 7h9v9"/>',
+      cash: '<circle cx="12" cy="12" r="9"/><path d="M14.5 9.5h-3.2a1.6 1.6 0 0 0 0 3.2h1.4a1.6 1.6 0 0 1 0 3.2H9.5M12 7.5v1.8M12 15.9v1.6"/>',
+      users: '<circle cx="9" cy="8" r="3"/><path d="M3 20a6 6 0 0 1 12 0"/><circle cx="17" cy="9" r="2.5"/><path d="M16.2 14.2A5 5 0 0 1 21 19"/>',
+      cake: '<path d="M4 21h16M5 21v-6a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v6M12 13V9M12 6v.01"/>',
+      gift: '<rect x="3" y="8" width="18" height="4" rx="1"/><path d="M12 8v13M5 12v9h14v-9M7.5 8a2.5 2.5 0 0 1 0-5C11 3 12 8 12 8s1-5 4.5-5a2.5 2.5 0 0 1 0 5"/>'
+    };
+    const carLabel = a => { const brand = a.brand || '', model = a.model || ''; const t = brand && model && model.toLowerCase().startsWith(brand.toLowerCase()) ? model : [brand, model].filter(Boolean).join(' '); return [t, a.plate].filter(Boolean).join(' · '); };
+
+    /* Пакетне завантаження без N+1: сторінками по 1000 рядків */
+    async function ctFetchAll(make) {
+      const out = [];
+      for (let from = 0; ; from += 1000) {
+        const { data, error } = await make().range(from, from + 999);
+        if (error) return { error };
+        out.push(...data); if (data.length < 1000) break;
       }
+      return { data: out };
+    }
+    function ctNorm(c, cars, cnt, sum, note) {
+      const cs = (cars || []).filter(a => a && (a.brand || a.model || a.plate));
+      const r = {
+        id: c.id, name: (c.name || '').trim(), phone: c.phone || '', telegram: c.telegram || '', viber: c.viber || '', email: c.email || '',
+        source: c.source || '', utm_source: c.utm_source || '', utm_medium: c.utm_medium || '', utm_campaign: c.utm_campaign || '',
+        consent_marketing: c.consent_marketing === true, birth_md: c.birth_md || '', created_at: c.created_at, cars: cs, cnt: +cnt || 0, sum: +sum || 0, note: (note || '').trim()
+      };
+      r.shown = r.phone || r.telegram || r.viber || '';
+      r.carText = cs.map(carLabel).join('; ');
+      r.utmMain = r.utm_source || r.source || ''; r.utmSub = [r.utm_medium, r.utm_campaign].filter(Boolean).join(' · ');
+      r.hay = [r.name, r.shown, r.phone, r.telegram, r.viber, r.email, r.carText, r.utmMain, r.utmSub, r.note].join(' ').toLowerCase();
+      r.hayC = r.hay.replace(/[\s\-]/g, ''); r.digits = (r.phone + r.viber).replace(/\D/g, '');
+      return r;
+    }
+    function ctBonus(mv) {
+      const s = { cashback: 0, referral: 0, birthday: 0, other: 0, used: 0, balance: Math.floor(bonusBalance(mv)) };
+      mv.forEach(m => { const a = +m.amount_uah || 0; if (a < 0) s.used += -a; else if (m.kind === 'cashback') s.cashback += a; else if (m.kind === 'referral') s.referral += a; else if (m.kind === 'birthday') s.birthday += a; else s.other += a; });
+      return s;
+    }
+    async function ctLoad() {
+      const bm = ctFetchAll(() => sb.from('bonus_moves').select('client_id,kind,amount_uah,created_at,expires_at').order('created_at').order('id'));
+      let rows, mode = 'view';
+      const v = await ctFetchAll(() => sb.from('v_clients_table').select('*').order('created_at', { ascending: false }).order('id'));
+      if (!v.error) rows = v.data.map(c => ctNorm(c, Array.isArray(c.cars) ? c.cars : [], c.orders_count, c.orders_sum, c.last_note));
+      else { /* view ще не створено: те саме, але 4 пакетними запитами */
+        mode = 'batch';
+        const [c, ca, o, n] = await Promise.all([
+          ctFetchAll(() => sb.from('clients').select('*').order('created_at', { ascending: false }).order('id')),
+          ctFetchAll(() => sb.from('cars').select('client_id,brand,model,plate').order('id')),
+          ctFetchAll(() => sb.from('orders').select('client_id,total_uah').eq('status', 'delivered').order('id')),
+          ctFetchAll(() => sb.from('timeline').select('client_id,text,created_at').eq('kind', 'note').order('created_at', { ascending: false }).order('id'))]);
+        const e = c.error || ca.error || o.error || n.error; if (e) throw e;
+        const cm = new Map(), om = new Map(), nm = new Map();
+        ca.data.forEach(a => { if (!cm.has(a.client_id)) cm.set(a.client_id, []); cm.get(a.client_id).push(a); });
+        o.data.forEach(x => { const a = om.get(x.client_id) || { n: 0, s: 0 }; a.n++; a.s += +x.total_uah || 0; om.set(x.client_id, a); });
+        n.data.forEach(x => { if (!nm.has(x.client_id)) nm.set(x.client_id, x.text); });
+        rows = c.data.map(k => { const a = om.get(k.id) || {}; return ctNorm(k, cm.get(k.id), a.n, a.s, nm.get(k.id)); });
+      }
+      const b = await bm, mv = new Map();
+      if (!b.error) b.data.forEach(m => { if (!mv.has(m.client_id)) mv.set(m.client_id, []); mv.get(m.client_id).push(m); });
+      rows.forEach(r => r.loy = b.error ? null : ctBonus(mv.get(r.id) || []));
+      CT.rows = rows; CT.mode = mode;
+    }
+
+    /* Пошук, фільтри, сортування */
+    const CT_VAL = {
+      name: r => r.name.toLowerCase() || null, phone: r => r.shown || null, car: r => r.carText.toLowerCase() || null,
+      utm: r => (r.utmMain + ' ' + r.utmSub).trim().toLowerCase() || null, bd: r => bdDays(r.birth_md), note: r => r.note.toLowerCase() || null,
+      cnt: r => r.cnt, sum: r => r.sum, loy: r => r.loy ? r.loy.balance : null
+    };
+    function ctMatch(r, s) {
+      if (!s) return true; const t = s.toLowerCase(), c = t.replace(/[\s\-]/g, ''), d = s.replace(/\D/g, '');
+      return r.hay.includes(t) || (!!c && r.hayC.includes(c)) || (d.length >= 3 && r.digits.includes(d));
+    }
+    function ctVisible() {
+      const s = q.trim(), lim = CT.bd === 'all' ? null : +CT.bd;
+      let a = CT.rows.filter(r => ctMatch(r, s) && (lim === null || (bdDays(r.birth_md) ?? 1e9) <= lim) && (CT.mk === 'all' || (CT.mk === 'yes') === r.consent_marketing));
+      const { k, dir } = CT.sort;
+      if (k) {
+        const f = CT_VAL[k];
+        a = a.map((r, i) => [r, f(r), i]).sort((x, y) => {
+          const u = x[1], w = y[1]; if (u === null && w === null) return x[2] - y[2]; if (u === null) return 1; if (w === null) return -1; /* порожні — завжди внизу */
+          const c = typeof u === 'string' ? u.localeCompare(w, 'uk') : u - w; return c * dir || x[2] - y[2];
+        }).map(x => x[0]);
+      }
+      return a;
+    }
+
+    /* Поповер (лояльність, експорт): Escape і клік поза ним закривають лише його, а не модальне вікно */
+    let ctPop = null;
+    function ctPopClose() { if (ctPop) { ctPop.anchor.setAttribute('aria-expanded', 'false'); ctPop.el.remove(); ctPop = null; } }
+    function ctPopOpen(anchor, html) {
+      ctPopClose(); const el = document.createElement('div');
+      el.setAttribute('role', 'dialog'); el.className = 'fixed z-50 w-72 max-w-[calc(100vw-1rem)] rounded-2xl border border-ink/15 bg-card p-3 text-sm shadow-2xl';
+      el.innerHTML = html; document.body.appendChild(el);
+      const r = anchor.getBoundingClientRect(), w = el.offsetWidth, h = el.offsetHeight;
+      let top = r.bottom + 6; if (top + h > innerHeight - 8) top = Math.max(8, r.top - h - 6);
+      el.style.left = Math.min(Math.max(8, r.right - w), innerWidth - w - 8) + 'px'; el.style.top = top + 'px';
+      anchor.setAttribute('aria-expanded', 'true'); ctPop = { el, anchor }; return el;
+    }
+    document.addEventListener('keydown', e => { if (e.key === 'Escape' && ctPop) { e.stopImmediatePropagation(); const a = ctPop.anchor; ctPopClose(); if (a.isConnected) a.focus(); } }, true);
+    document.addEventListener('mousedown', e => { if (ctPop && !ctPop.el.contains(e.target) && !ctPop.anchor.contains(e.target)) ctPopClose(); }, true);
+    document.addEventListener('scroll', e => { if (ctPop && !ctPop.el.contains(e.target)) ctPopClose(); }, true);
+    window.addEventListener('resize', ctPopClose);
+
+    function ctLoyPop(btn) {
+      if (ctPop && ctPop.anchor === btn) return ctPopClose();
+      const r = CT.rows.find(x => String(x.id) === btn.dataset.loy); if (!r || !r.loy) return;
+      const l = r.loy, line = (ic, t, v) => `<div class="flex items-center justify-between gap-3 py-2"><span class="flex items-center gap-2 text-mist">${cti(ic, 18)}${t}</span><b class="tabular-nums">${money(v)}</b></div>`;
+      const el = ctPopOpen(btn, `<div class="flex items-baseline justify-between gap-2"><b>Лояльність</b><span class="truncate text-xs text-mist">${esc(r.name)}</span></div>
+  <div class="mt-1 divide-y divide-ink/10">${line(CT_ICO.cash, 'Бонуси / кешбек', l.cashback)}${line(CT_ICO.users, 'Реферальна програма', l.referral)}${line(CT_ICO.cake, 'День народження', l.birthday)}</div>
+  <div class="mt-2 rounded-xl bg-canvas px-3 py-2 text-xs text-mist"><div class="flex justify-between"><span>Доступно зараз</span><b class="text-ink">${money(l.balance)}</b></div>${l.used ? `<div class="mt-0.5 flex justify-between"><span>Списано</span><span>${money(l.used)}</span></div>` : ''}</div>
+  <button type="button" data-lo class="${BTN2} mt-3 w-full !py-2 text-sm">Бонуси та рекомендації</button>`);
+      el.querySelector('[data-lo]').onclick = () => { ctPopClose(); openBonus(r.id); };
+    }
+
+    /* Експорт для таргетингу: лише з consent_marketing, нормалізовані телефони, UTF-8 з BOM */
+    const CT_CSV = v => { const s = String(v ?? ''); return /[",\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+    const CT_NAME_RE = /^\p{L}[\p{L}'’\-]*(\s+\p{L}[\p{L}'’\-.]*)*$/u;
+    function ctExportRows(kind) {
+      const seen = new Set(), out = []; let noConsent = 0, noId = 0;
+      for (const r of ctVisible()) {
+        if (!r.consent_marketing) { noConsent++; continue; }
+        const ph = ctPhone(r.phone) || ctPhone(r.viber), em = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(r.email.trim()) ? r.email.trim().toLowerCase() : '';
+        if (!ph && !em) { noId++; continue; }
+        if ((ph && seen.has(ph)) || (em && seen.has(em))) continue; if (ph) seen.add(ph); if (em) seen.add(em);
+        if (kind === 'tiktok') out.push([em, ph]);
+        else {
+          const nm = CT_NAME_RE.test(r.name) ? r.name.toLowerCase().split(/\s+/) : [];
+          out.push([em, ph.replace('+', ''), nm[0] || '', nm.slice(1).join(' '), 'ua', Math.round(r.sum * 100) / 100]);
+        }
+      }
+      return { out, noConsent, noId };
+    }
+    function ctExport(kind) {
+      const { out, noConsent, noId } = ctExportRows(kind);
+      const head = kind === 'tiktok' ? ['Email', 'Phone'] : ['email', 'phone', 'fn', 'ln', 'country', 'value'];
+      if (!out.length) return $('ct-msg').textContent = 'Немає кого експортувати: потрібні згода на маркетинг і телефон або email.';
+      const text = '\uFEFF' + [head, ...out].map(r => r.map(CT_CSV).join(',')).join('\r\n') + '\r\n';
+      const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type: 'text/csv;charset=utf-8' }));
+      a.download = `${kind}_audience_${iso(new Date())}.csv`; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+      $('ct-msg').textContent = `Експортовано ${out.length}. Пропущено: без згоди на маркетинг — ${noConsent}, без валідного телефону/email — ${noId}.${kind === 'tiktok' && out.length < 1000 ? ' Увага: TikTok приймає файл від 1000 записів.' : ''}`;
+    }
+
+    /* Малювання */
+    function ctDraw() {
+      const wrap = $('ct-wrap'); if (!wrap || !CT.rows) return; ctPopClose();
+      const a = CT.rows && ctVisible(), cnt = a.reduce((s, r) => s + r.cnt, 0), sum = a.reduce((s, r) => s + r.sum, 0);
+      $('ct-sum').textContent = `Показано ${a.length} з ${CT.rows.length} · замовлень ${cnt} · ${money(sum)}`;
+      $('ct-hint').textContent = CT.mode === 'batch' ? 'Працює без SQL-view (кілька пакетних запитів). Для швидкості виконайте clients_table.sql у Supabase.' : '';
+      if (!a.length) { wrap.innerHTML = '<p class="mt-3 text-mist">Нікого не знайдено.</p>'; return; }
+      const dash = '<span class="text-mist">—</span>';
+      const phoneCell = r => r.phone ? `<a href="tel:${esc(r.phone)}" class="whitespace-nowrap font-medium hover:text-accent-ink" title="Подзвонити">${esc(r.phone)}</a>`
+        : r.telegram ? `<a href="https://t.me/${encodeURIComponent(r.telegram.replace(/^@/, ''))}" target="_blank" rel="noopener" class="whitespace-nowrap hover:text-accent-ink">@${esc(r.telegram.replace(/^@/, ''))}</a>`
+          : r.viber ? `<span class="whitespace-nowrap">${esc(r.viber)} <span class="text-xs text-mist">Viber</span></span>` : dash;
+      const carCell = r => { if (!r.cars.length) return dash; const c = r.cars[0], t = [c.brand, c.model].filter(Boolean).join(' ') || c.plate || '', more = r.cars.length > 1 ? `<span class="ml-1 rounded-full bg-ink/10 px-1.5 text-[11px] font-bold" title="${esc(r.carText)}">+${r.cars.length - 1}</span>` : '';
+        return `<div class="flex items-center whitespace-nowrap font-medium" title="${esc(r.carText)}"><span class="max-w-[170px] truncate">${esc(t)}</span>${more}</div>${c.plate && (c.brand || c.model) ? `<div class="text-xs uppercase tracking-wide text-mist">${esc(c.plate)}</div>` : ''}`; };
+      const utmCell = r => r.utmMain ? `<div class="max-w-[190px] truncate font-medium" title="${esc(r.utmMain + (r.utmSub ? ' · ' + r.utmSub : ''))}">${esc(r.utmMain)}</div>${r.utmSub ? `<div class="max-w-[190px] truncate text-xs text-mist">${esc(r.utmSub)}</div>` : ''}` : dash;
+      const bdCell = r => { const d = bdDays(r.birth_md); if (d === null) return dash; return `<span class="whitespace-nowrap font-medium">${bdLabel(r.birth_md)}</span>${d <= 7 ? ` <span class="ml-1 whitespace-nowrap rounded-full bg-accent/15 px-2 py-0.5 text-[11px] font-bold text-accent-ink">${d === 0 ? 'сьогодні' : 'через ' + d + ' дн.'}</span>` : ''}`; };
+      const loyBtn = (r, cls) => r.loy ? `<button type="button" data-loy="${esc(r.id)}" aria-haspopup="dialog" aria-expanded="false" title="Деталі лояльності" class="${cls}">${cti(CT_ICO.gift, 14)}<span class="tabular-nums">${money(r.loy.balance)}</span></button>` : dash;
+      const arrow = k => CT.sort.k !== k ? '' : CT.sort.dir > 0 ? '↑' : '↓';
+      const th = (k, l, w, right) => `<th scope="col" aria-sort="${CT.sort.k === k ? (CT.sort.dir > 0 ? 'ascending' : 'descending') : 'none'}" class="sticky top-0 ${k === 'name' ? 'left-0 z-20 shadow-[1px_0_0_#D5D7DB]' : 'z-10'} border-b border-r border-ink/15 bg-[#F0F1F3] p-0 text-xs font-bold uppercase tracking-wide text-mist ${w}"><button type="button" data-sort="${k}" class="flex w-full items-center gap-1 px-3 py-2.5 ${right ? 'justify-end text-right' : 'text-left'} uppercase hover:text-ink">${l}<span class="text-accent-ink">${arrow(k)}</span></button></th>`;
+      const td = 'border-b border-r border-ink/10 px-3 py-2 align-middle';
+      const head = `<tr>${th('name', 'Ім’я', 'min-w-[230px]')}${th('phone', 'Номер телефону', 'min-w-[150px]')}${th('car', 'Авто', 'min-w-[190px]')}${th('utm', 'Джерело UTM', 'min-w-[170px]')}${th('bd', 'День народження', 'min-w-[150px]')}${th('note', 'Примітки', 'min-w-[240px]')}${th('cnt', 'К-сть замовлень', 'min-w-[110px]', 1)}${th('sum', 'Сума замовлень', 'min-w-[140px]', 1)}${th('loy', 'Лояльність', 'min-w-[140px]', 1)}</tr>`;
+      const rows = a.map(r => `<tr data-row="${esc(r.id)}" class="group cursor-pointer">
+        <td class="${td} sticky left-0 z-[5] bg-white shadow-[1px_0_0_#E3E4E6] group-hover:bg-[#F7F7F8]"><div class="flex items-center justify-between gap-2"><span class="min-w-0 flex-1 truncate font-semibold" title="${esc(r.name)}">${esc(r.name || 'Без імені')}</span><button type="button" data-open aria-label="Відкрити картку: ${esc(r.name)}" title="Відкрити картку" class="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-mist hover:bg-ink/10 hover:text-ink">${cti(CT_ICO.open, 15)}</button></div></td>
+        <td class="${td} bg-white group-hover:bg-[#F7F7F8]">${phoneCell(r)}</td>
+        <td class="${td} bg-white group-hover:bg-[#F7F7F8]">${carCell(r)}</td>
+        <td class="${td} bg-white group-hover:bg-[#F7F7F8]">${utmCell(r)}</td>
+        <td class="${td} bg-white group-hover:bg-[#F7F7F8]">${bdCell(r)}</td>
+        <td class="${td} bg-white group-hover:bg-[#F7F7F8]">${r.note ? `<div class="line-clamp-2 max-w-[260px] text-mist" title="${esc(r.note)}">${esc(r.note)}</div>` : dash}</td>
+        <td class="${td} bg-white text-right tabular-nums group-hover:bg-[#F7F7F8]">${r.cnt}</td>
+        <td class="${td} bg-white text-right font-semibold tabular-nums group-hover:bg-[#F7F7F8]">${r.sum ? money(r.sum) : dash}</td>
+        <td class="${td} bg-white p-1 group-hover:bg-[#F7F7F8]">${loyBtn(r, 'flex w-full items-center justify-end gap-1.5 rounded-lg px-2 py-1.5 font-semibold hover:bg-ink/10')}</td></tr>`).join('');
+      const cards = a.map(r => { const d = bdDays(r.birth_md);
+        return `<div data-row="${esc(r.id)}" class="cursor-pointer rounded-2xl bg-card p-4"><div class="flex items-start justify-between gap-2"><b class="min-w-0 break-words">${esc(r.name || 'Без імені')}</b>${loyBtn(r, 'flex shrink-0 items-center gap-1.5 rounded-full border border-ink/20 px-2.5 py-1 text-xs font-semibold')}</div>
+        <div class="mt-1 text-sm">${phoneCell(r)}</div>${r.cars.length ? `<div class="mt-1 text-sm text-mist">${esc(r.cars.length > 1 ? r.carText.split('; ')[0] + ' +' + (r.cars.length - 1) : r.carText)}</div>` : ''}
+        <div class="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-mist"><span>Замовлень: <b class="text-ink">${r.cnt}</b></span><span>Сума: <b class="text-ink">${money(r.sum)}</b></span>${d !== null && d <= 30 ? `<span class="rounded-full bg-accent/15 px-2 py-0.5 font-bold text-accent-ink">ДН ${bdLabel(r.birth_md)}</span>` : ''}${r.utmMain ? `<span>${esc(r.utmMain)}</span>` : ''}</div></div>`; }).join('');
+      wrap.innerHTML = `<div class="hidden max-h-[calc(100dvh-11rem)] overflow-auto rounded-xl border border-ink/15 bg-white lg:block"><table class="w-full min-w-[1180px] border-separate border-spacing-0 text-sm"><thead>${head}</thead><tbody>${rows}</tbody></table></div><div class="mt-3 space-y-2 lg:hidden">${cards}</div>`;
+      if (CT.lastSort) { const b = wrap.querySelector(`[data-sort="${CT.lastSort}"]`); if (b) b.focus({ preventScroll: true }); }
+    }
+
+    async function viewClients() {
+      ctPopClose();
+      pageTools({ title: 'Клієнти', ph: "Ім'я, телефон або номер авто", value: q, add: newClient, label: 'Новий клієнт', onSearch: v => { q = v; ctDraw(); } },
+        `<div class="mt-3 flex flex-wrap items-center gap-2 lg:mt-0"><select id="ct-bd" aria-label="Фільтр за днем народження" class="h-9 rounded-xl border border-ink/25 bg-white px-3 text-sm">${[['all', 'ДН: усі'], ['0', 'ДН: сьогодні'], ['7', 'ДН: 7 днів'], ['14', 'ДН: 14 днів'], ['30', 'ДН: 30 днів']].map(([v, l]) => `<option value="${v}"${CT.bd === v ? ' selected' : ''}>${l}</option>`).join('')}</select>
+  <select id="ct-mk" aria-label="Фільтр за згодою на маркетинг" class="h-9 rounded-xl border border-ink/25 bg-white px-3 text-sm">${[['all', 'Маркетинг: усі'], ['yes', 'Є згода'], ['no', 'Немає згоди']].map(([v, l]) => `<option value="${v}"${CT.mk === v ? ' selected' : ''}>${l}</option>`).join('')}</select>
+  <span id="ct-sum" class="text-sm text-mist"></span><button type="button" id="ct-exp" aria-haspopup="dialog" aria-expanded="false" class="ml-auto flex h-9 items-center gap-2 rounded-xl border border-ink/25 bg-white px-3 text-sm font-semibold">Експорт для таргету</button></div>
+  <p id="ct-msg" class="mt-2 text-sm text-mist" role="status"></p><p id="ct-hint" class="text-xs text-mist"></p><div id="ct-wrap" class="mt-3"><p class="text-mist">Завантаження…</p></div>`);
+      $('ct-bd').onchange = e => { CT.bd = e.target.value; ctDraw(); };
+      $('ct-mk').onchange = e => { CT.mk = e.target.value; ctDraw(); };
+      $('ct-exp').onclick = e => {
+        const btn = e.currentTarget; if (ctPop && ctPop.anchor === btn) return ctPopClose(); if (!CT.rows) return;
+        const m = ctExportRows('meta').out.length, t = ctExportRows('tiktok').out.length;
+        const el = ctPopOpen(btn, `<b>Експорт для таргету</b><p class="mt-1 text-xs text-mist">Беруться поточні пошук і фільтри. Лише клієнти з згодою на маркетинг та валідним телефоном або email. CSV, UTF-8 з BOM.</p>
+  <button type="button" data-exp="meta" class="${BTN2} mt-3 flex w-full items-center justify-between !py-2 text-sm"><span>Meta Ads</span><span class="text-mist">${m} записів</span></button>
+  <button type="button" data-exp="tiktok" class="${BTN2} mt-2 flex w-full items-center justify-between !py-2 text-sm"><span>TikTok Ads</span><span class="text-mist">${t} записів</span></button>`);
+        el.onclick = ev => { const b = ev.target.closest('[data-exp]'); if (b) { ctPopClose(); ctExport(b.dataset.exp); } };
+      };
+      $('ct-wrap').onclick = e => {
+        const s = e.target.closest('[data-sort]');
+        if (s) { const k = s.dataset.sort, first = ['cnt', 'sum', 'loy'].includes(k) ? -1 : 1; CT.sort = CT.sort.k !== k ? { k, dir: first } : CT.sort.dir === first ? { k, dir: -first } : { k: '', dir: 1 }; CT.lastSort = k; return ctDraw(); }
+        const l = e.target.closest('[data-loy]'); if (l) return ctLoyPop(l);
+        if (e.target.closest('a')) return; /* дзвінок/Telegram не відкривають картку */
+        const row = e.target.closest('[data-row]'); if (row) { CT.lastSort = ''; openClient(row.dataset.row); }
+      };
+      CT.lastSort = '';
+      CT.reload = async () => { try { await ctLoad(); } catch (err) { const w = $('ct-wrap'); if (w) w.textContent = 'Помилка: ' + (err.message || err); return; } ctDraw(); };
+      if (CT.rows) ctDraw(); CT.reload();
     }
     function newClient() {
       modal(`<h2 class="mb-3 text-xl font-bold">Новий клієнт</h2><form id="nf" class="grid gap-3"><input name="name" required placeholder="Ім'я" class="${INP}"><input name="phone" type="tel" placeholder="Телефон +380…" value="+380" class="${INP}">
@@ -1053,7 +1264,7 @@
         e.preventDefault(); const f = e.target, d = f.phone.value.replace(/\D/g, ''); const ph0 = normPhone(f.phone.value), ph = ph0 || null;
         if (ph0 === null) return $('msg').textContent = PHONE_ERR;
         const { data, error } = await sb.from('clients').insert({ name: f.name.value.trim(), phone: ph, source: 'вручну', consent_processing: f.cp.checked, consent_processing_at: f.cp.checked ? new Date().toISOString() : null }).select().single();
-        if (error) return $('msg').textContent = error.code === '23505' ? 'Клієнт із таким телефоном уже є.' : 'Помилка: ' + error.message; closeModal(); openClient(data.id);
+        if (error) return $('msg').textContent = error.code === '23505' ? 'Клієнт із таким телефоном уже є.' : 'Помилка: ' + error.message; closeModal(); if (tab === 'clients' && CT.reload) CT.reload(); openClient(data.id);
       };
     }
     async function openClient(id) {
@@ -1062,11 +1273,18 @@
       const m = modal(`<div class="flex justify-between"><h2 class="text-xl font-bold">${esc(k.name)}</h2><button id="x" class="text-2xl leading-none text-mist" aria-label="Закрити">&times;</button></div>
   <div class="dk-cols"><div><p class="mt-1 text-sm text-mist">${esc([k.phone, k.telegram, k.viber, k.email].filter(Boolean).join(' · '))}</p><div class="mt-3 flex flex-wrap gap-2">${links(k, '')}</div>
   <p class="mt-3 text-xs text-mist">Згода на обробку: ${k.consent_processing ? 'так' : 'ні'} · на пропозиції: ${k.consent_marketing ? 'так' : 'ні'}${k.source ? ' · джерело: ' + esc(k.source) : ''}</p>
+  <form id="bdf" class="mt-3 flex flex-wrap items-center gap-2"><label for="bdi" class="text-xs text-mist">День народження</label><input id="bdi" name="bd" inputmode="numeric" maxlength="5" placeholder="ДД.ММ" value="${esc(bdLabel(k.birth_md))}" class="${INP} !w-24 !py-1.5 !text-sm"><button class="${BTN2} !px-3 !py-1.5 text-sm">Зберегти</button><span id="bdm" class="text-xs text-mist"></span></form>
   <button id="no2" class="${BTN2} mt-4 w-full">Нове замовлення</button><button id="bn" class="${BTN2} mt-2 w-full">Бонуси та рекомендації</button><h3 class="mt-5 font-bold">Авто</h3><div class="mt-2 space-y-1 text-sm">${cars.data.length ? cars.data.map(a => `<div>${esc([a.brand, a.model, a.car_class, a.color, a.plate].filter(Boolean).join(' · '))}</div>`).join('') : '<span class="text-mist">Немає</span>'}</div>
   <form id="cf" class="mt-3 grid grid-cols-2 gap-2"><input name="model" required placeholder="Марка і модель" class="${INP} col-span-2"><select name="cls" class="${INP}"><option value="">Клас</option><option>Седан</option><option>Кросовер</option><option>Позашляховик</option></select><input name="plate" placeholder="Номер" class="${INP}"><button class="${BTN2} col-span-2">Додати авто</button></form>
   </div><div><h3 class="mt-5 font-bold">Історія</h3><form id="nf2" class="mt-2 flex gap-2"><input name="t" required placeholder="Нотатка" class="${INP}"><button class="${BTN} px-4">+</button></form>
   <div class="mt-3 space-y-2 text-sm">${tl.data.map(e => `<div class="border-l-2 border-accent pl-3"><span class="text-xs text-mist">${fmt(e.created_at)}</span><br>${esc(e.text)}</div>`).join('') || '<span class="text-mist">Поки порожньо</span>'}</div></div></div>`);
       $('x').onclick = closeModal;
+      $('bdf').onsubmit = async e => {
+        e.preventDefault(); const v = e.target.bd.value.trim(), mm = v.match(/^(\d{1,2})[.\-\/](\d{1,2})$/); let md = null;
+        if (v) { if (!mm) return $('bdm').textContent = 'Формат ДД.ММ'; const d = +mm[1], mo = +mm[2]; if (mo < 1 || mo > 12 || d < 1 || d > [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][mo - 1]) return $('bdm').textContent = 'Невірна дата'; md = String(mo).padStart(2, '0') + '-' + String(d).padStart(2, '0'); }
+        const { error } = await sb.from('clients').update({ birth_md: md }).eq('id', id);
+        $('bdm').textContent = error ? 'Не збережено: виконайте clients_table.sql' : 'Збережено'; if (!error && tab === 'clients' && CT.reload) CT.reload();
+      };
       $('no2').onclick = () => { closeModal(); newOrder(id); };
       $('bn').onclick = () => { closeModal(); openBonus(id); };
       $('cf').onsubmit = async e => { e.preventDefault(); const f = e.target; await sb.from('cars').insert({ client_id: id, model: f.model.value.trim(), car_class: f.cls.value || null, plate: f.plate.value.trim() || null }); openClient(id); };
