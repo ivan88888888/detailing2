@@ -112,6 +112,7 @@ create policy "лише команда" on public.inventory_sessions to authenti
 drop policy if exists "лише команда" on public.inventory_lines;
 create policy "лише команда" on public.inventory_lines    to authenticated using (public.is_staff()) with check (public.is_staff());
 
+-- Явні права на нові таблиці (безпечно повторювати; потрібні, якщо проєкт не видає їх автоматично).
 grant select, insert, update, delete on public.equipment, public.inventory_sessions, public.inventory_lines to authenticated;
 
 -- 5. Старт інвентаризації: атомарно робить знімок поточних залишків активних матеріалів.
