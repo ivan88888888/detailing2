@@ -52,6 +52,6 @@ left join (select x.client_id,
                   jsonb_agg(jsonb_build_object('brand', x.brand, 'model', x.model, 'plate', x.plate) order by x.id) as cars
            from public.cars x group by x.client_id) ca on ca.client_id = c.id
 left join lateral (select t.text, t.created_at from public.timeline t
-                   where t.client_id = c.id and t.kind = 'note' order by t.created_at desc limit 1) n on true;
+                    where t.client_id = c.id and t.kind = 'note' order by t.created_at desc limit 1) n on true;
 
 grant select on public.v_clients_table to authenticated;
