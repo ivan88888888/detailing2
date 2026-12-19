@@ -737,6 +737,33 @@
         font-size: 9pt;
       }
     }
+
+    /* Скролиться лише відкрите вікно: сторінка під ним нерухома */
+    html.scroll-lock,
+    html.scroll-lock body {
+      overflow: hidden;
+    }
+
+    #mod,
+    .fixed.inset-0 {
+      overscroll-behavior: contain;
+    }
+
+    /* Сучасна стрілка списків: тонкий шеврон, трохи лівіше від краю поля */
+    select:not([multiple]):not([size]),
+    input[list] {
+      -webkit-appearance: none;
+      appearance: none;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%236b7280' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+      background-repeat: no-repeat;
+      background-position: right 1.1rem center;
+      background-size: 1rem;
+      padding-right: 2.75rem;
+    }
+
+    input[list]::-webkit-calendar-picker-indicator {
+      display: none !important;
+    }
   </style>
 </head>
 
@@ -781,7 +808,65 @@
 
     const WORKER_URL = 'https://detailing-lead.detailing-family-if.workers.dev';
     const SITE_URL = 'https://detailing.family.ivano-frankivsk.ua';
-    const sb = supabase.createClient(SUPABASE_URL || 'http://localhost', SUPABASE_ANON_KEY || 'x');
+    /* Сучасний вибір замість системного списку <select>: кастомна кнопка й панель, а справжній select лишається прихованим для значень і подій */
+    (() => {
+      const D = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value'), I = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'selectedIndex');
+      const LAY = /^(\S+:)?!?-?(col-|row-|w-|min-w|max-w|flex-|shrink|grow|basis|order|self-|justify-self|m[trblxy]?-|hidden$|block$|invisible$)/, DROP = /^(\S+:)?!?-?(m[trblxy]?-|col-|row-)/, ex = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+      const enhance = sel => {
+        if (sel.dataset.enh || sel.multiple || sel.size > 1 || sel.hasAttribute('data-native') || !sel.parentNode) return; sel.dataset.enh = '1';
+        const cl = [...sel.classList], wrap = document.createElement('div'), btn = document.createElement('button'), list = document.createElement('div');
+        let act = -1, isOpen = false;
+        wrap.className = 'relative ' + cl.filter(c => LAY.test(c)).join(' ');
+        btn.type = 'button'; btn.className = cl.filter(c => !DROP.test(c)).join(' ') + ' flex items-center justify-between gap-2 text-left'; btn.setAttribute('aria-haspopup', 'listbox'); btn.setAttribute('aria-expanded', 'false');
+        if (sel.getAttribute('aria-label')) btn.setAttribute('aria-label', sel.getAttribute('aria-label'));
+        const BASE = 'absolute inset-x-0 z-20 hidden max-h-64 overflow-y-auto overscroll-contain rounded-xl border border-ink/15 bg-white py-1 shadow-xl'; list.className = BASE; list.setAttribute('role', 'listbox');
+        sel.before(wrap); wrap.append(btn, list, sel); sel.className = 'sr-only'; sel.tabIndex = -1; sel.setAttribute('aria-hidden', 'true');
+        const sync = () => { const o = sel.options[sel.selectedIndex]; btn.innerHTML = `<span class="min-w-0 flex-1 truncate ${sel.value ? '' : 'text-mist'}">${ex(o ? o.text : '')}</span><svg class="shrink-0 text-mist transition-transform ${isOpen ? 'rotate-180' : ''}" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>`; btn.disabled = sel.disabled; btn.classList.toggle('opacity-60', sel.disabled); };
+        const draw = () => { list.innerHTML = [...sel.options].map((o, i) => `<button type="button" role="option" tabindex="-1" data-i="${i}" aria-selected="${i === sel.selectedIndex}" ${o.disabled ? 'disabled' : ''} class="flex min-h-[2.5rem] w-full items-center justify-between gap-3 px-4 py-2 text-left text-sm hover:bg-canvas disabled:opacity-40 ${i === act ? 'bg-canvas' : ''} ${i === sel.selectedIndex ? 'font-bold' : ''} ${o.value ? '' : 'text-mist'}"><span class="min-w-0 break-words">${ex(o.text)}</span>${i === sel.selectedIndex ? '<span aria-hidden="true" class="text-accent-ink">✓</span>' : ''}</button>`).join(''); };
+        const outside = e => { if (!wrap.contains(e.target)) close(); };
+        const close = back => { if (!isOpen) return; isOpen = false; list.classList.add('hidden'); btn.setAttribute('aria-expanded', 'false'); document.removeEventListener('pointerdown', outside, true); sync(); if (back) btn.focus(); };
+        const open = () => { if (isOpen || sel.disabled) return; act = sel.selectedIndex; draw(); const r = btn.getBoundingClientRect(), up = innerHeight - r.bottom < 270 && r.top > innerHeight - r.bottom; list.className = BASE.replace(' hidden', '') + (up ? ' bottom-full mb-1' : ' top-full mt-1'); isOpen = true; btn.setAttribute('aria-expanded', 'true'); document.addEventListener('pointerdown', outside, true); sync(); const a = list.children[act]; if (a) a.scrollIntoView({ block: 'nearest' }); };
+        const choose = i => { const o = sel.options[i]; if (!o || o.disabled) return; const ch = i !== sel.selectedIndex; I.set.call(sel, i); close(true); if (ch) { sel.dispatchEvent(new Event('input', { bubbles: true })); sel.dispatchEvent(new Event('change', { bubbles: true })); } sync(); };
+        btn.onclick = () => isOpen ? close(true) : open();
+        list.onmousedown = e => e.preventDefault(); list.onclick = e => { const b = e.target.closest('[data-i]'); if (b) choose(+b.dataset.i); };
+        btn.onkeydown = e => {
+          if (e.key === 'Escape' && isOpen) { e.stopPropagation(); close(true); }
+          else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); if (!isOpen) return open(); act = Math.max(0, Math.min(sel.options.length - 1, act + (e.key === 'ArrowDown' ? 1 : -1))); draw(); const a = list.children[act]; if (a) a.scrollIntoView({ block: 'nearest' }); }
+          else if ((e.key === 'Enter' || e.key === ' ') && isOpen) { e.preventDefault(); choose(act); }
+          else if (e.key === 'Tab') close();
+        };
+        Object.defineProperty(sel, 'value', { get() { return D.get.call(this); }, set(v) { D.set.call(this, v); sync(); }, configurable: true });
+        Object.defineProperty(sel, 'selectedIndex', { get() { return I.get.call(this); }, set(v) { I.set.call(this, v); sync(); }, configurable: true });
+        new MutationObserver(() => { sync(); if (isOpen) draw(); }).observe(sel, { childList: true, subtree: true, attributes: true, attributeFilter: ['disabled'] });
+        sync();
+      };
+      const all = n => { if (n.nodeType !== 1) return; (n.matches('select') ? [n] : []).concat([...n.querySelectorAll('select')]).forEach(enhance); };
+      new MutationObserver(ms => ms.forEach(m => m.addedNodes.forEach(all))).observe(document.documentElement, { childList: true, subtree: true });
+      all(document.documentElement);
+    })();
+    /* Звук збереження: дві ноти, друга вища. Спрацьовує після кожного успішного запису в базу */
+    let _ac; const audioCtx = () => { try { _ac = _ac || new (window.AudioContext || window.webkitAudioContext)(); if (_ac.state === 'suspended') _ac.resume().catch(() => { }); } catch (e) { } return _ac; };
+    ['pointerdown', 'keydown'].forEach(ev => document.addEventListener(ev, () => audioCtx(), { capture: true, passive: true }));
+    let _lastChime = 0;
+    const saveChime = () => {
+      const now = Date.now(); if (now - _lastChime < 800) return; _lastChime = now;
+      try { const c = audioCtx(), t = c.currentTime; [[659.25, 0], [987.77, .12]].forEach(([f, o]) => { const os = c.createOscillator(), g = c.createGain(); os.type = 'sine'; os.frequency.value = f; g.gain.setValueAtTime(.0001, t + o); g.gain.exponentialRampToValueAtTime(.14, t + o + .015); g.gain.exponentialRampToValueAtTime(.0001, t + o + .3); os.connect(g).connect(c.destination); os.start(t + o); os.stop(t + o + .32); }); } catch (e) { }
+    };
+    const sbFetch = async (input, init) => {
+      const res = await fetch(input, init);
+      try { const u = String((input && input.url) || input), m = String((init && init.method) || (input && input.method) || 'GET').toUpperCase(), t = (/\/rest\/v1\/([a-z_]+)/.exec(u) || [])[1]; if (res.ok && t && t !== 'rpc' && t !== 'conversations' && m !== 'GET' && m !== 'HEAD') saveChime(); } catch (e) { }
+      return res;
+    };
+    /* Фото на весь розмір по кліку на [data-zoom] */
+    function openZoom(url, cap) {
+      const l = document.createElement('div'); l.className = 'fixed inset-0 z-[80] flex cursor-zoom-out items-center justify-center bg-black/85 p-3'; l.setAttribute('role', 'dialog'); l.setAttribute('aria-label', 'Фото');
+      l.innerHTML = `<img src="${esc(url)}" alt="${esc(cap || '')}" class="max-h-[94dvh] max-w-[96vw] rounded-lg object-contain shadow-2xl"><button type="button" aria-label="Закрити" class="absolute right-3 top-3 flex h-11 w-11 items-center justify-center rounded-full bg-white/15 text-2xl text-white">×</button>`;
+      const off = () => { l.remove(); document.removeEventListener('keydown', k, true); }, k = e => { if (e.key === 'Escape') { e.stopPropagation(); off(); } };
+      l.onclick = off; document.addEventListener('keydown', k, true); document.body.append(l); l.querySelector('button').focus();
+    }
+    document.addEventListener('click', e => { const z = e.target.closest && e.target.closest('[data-zoom]'); if (!z) return; e.preventDefault(); e.stopPropagation(); openZoom(z.dataset.zoom, z.dataset.cap); }, true);
+    new MutationObserver(() => document.documentElement.classList.toggle('scroll-lock', !!document.body.querySelector(':scope > #mod, :scope > .fixed.inset-0'))).observe(document.body, { childList: true });
+    const sb = supabase.createClient(SUPABASE_URL || 'http://localhost', SUPABASE_ANON_KEY || 'x', { global: { fetch: sbFetch } });
     const app = document.getElementById('app');
     /* Телефон: +380… або 0… (Україна) чи міжнародний номер із «+». '' = порожньо, null = помилка формату */
     const PHONE_ERR = 'Телефон: +380XXXXXXXXX, 0XXXXXXXXX або міжнародний номер, що починається з +.';
@@ -1222,7 +1307,7 @@
       const bdCell = r => { const d = bdDays(r.birth_md); if (d === null) return dash; return `<span class="whitespace-nowrap font-medium">${bdLabel(r.birth_md)}</span>${d <= 7 ? ` <span class="ml-1 whitespace-nowrap rounded-full bg-accent/15 px-2 py-0.5 text-[11px] font-bold text-accent-ink">${d === 0 ? 'сьогодні' : 'через ' + d + ' дн.'}</span>` : ''}`; };
       const loyBtn = (r, cls) => r.loy ? `<button type="button" data-loy="${esc(r.id)}" aria-haspopup="dialog" aria-expanded="false" title="Деталі лояльності" class="${cls}"><span class="tabular-nums">${money(r.loy.balance)}</span></button>` : dash;
       const tierBadge = r => { const t = ctTier(r.sum); return t ? `<span class="shrink-0 rounded-full px-2 py-0.5 text-[11px] font-bold ${t[3]}">${t[2]}</span>` : ''; };
-      const avatar = r => CT.urls[r.photo] ? `<img src="${esc(CT.urls[r.photo])}" alt="" loading="lazy" class="h-10 w-10 rounded-full object-cover">` : `<span class="flex h-10 w-10 items-center justify-center rounded-full bg-ink/10 text-sm font-bold text-mist">${esc((r.name.match(/\p{L}/u) || ['·'])[0].toUpperCase())}</span>`;
+      const avatar = r => CT.urls[r.photo] ? `<button type="button" data-zoom="${esc(CT.urls[r.photo])}" data-cap="${esc(r.name)}" aria-label="Відкрити фото клієнта" class="rounded-full"><img src="${esc(CT.urls[r.photo])}" alt="" loading="lazy" class="h-10 w-10 cursor-zoom-in rounded-full object-cover"></button>` : `<span class="flex h-10 w-10 items-center justify-center rounded-full bg-ink/10 text-sm font-bold text-mist">${esc((r.name.match(/\p{L}/u) || ['·'])[0].toUpperCase())}</span>`;
       const carPic = r => CT.urls[r.carPhoto] ? `<img src="${esc(CT.urls[r.carPhoto])}" alt="" loading="lazy" class="h-10 w-14 rounded-lg object-cover">` : `<span class="flex h-10 w-14 items-center justify-center rounded-lg bg-ink/5 text-mist">${r.cars.length ? cti('<path d="M3 13l2-5a2 2 0 0 1 1.9-1.3h10.2A2 2 0 0 1 19 8l2 5v5h-2v-2H5v2H3z"/><path d="M7.5 13.5h.01M16.5 13.5h.01"/>', 20) : '—'}</span>`;
       const tierCell = r => tierBadge(r) || dash;
       const arrow = k => CT.sort.k !== k ? '' : CT.sort.dir > 0 ? '↑' : '↓';
@@ -1283,15 +1368,116 @@
       CT.reload = async () => { try { await ctLoad(); } catch (err) { const w = $('ct-wrap'); if (w) w.textContent = 'Помилка: ' + (err.message || err); return; } ctDraw(); };
       if (CT.rows) ctDraw(); CT.reload();
     }
-    function newClient() {
-      modal(`<h2 class="mb-3 text-xl font-bold">Новий клієнт</h2><form id="nf" class="grid gap-3"><input name="name" required placeholder="Ім'я" class="${INP}"><input name="phone" type="tel" placeholder="Телефон +380…" value="+380" class="${INP}">
-  <label class="flex gap-3 text-sm text-mist"><input name="cp" type="checkbox" class="mt-0.5 h-5 w-5 accent-accent">Клієнт дав згоду на обробку даних</label><button class="${BTN}">Зберегти</button><p id="msg" class="text-sm"></p></form>`);
-      $('nf').onsubmit = async e => {
-        e.preventDefault(); const f = e.target, d = f.phone.value.replace(/\D/g, ''); const ph0 = normPhone(f.phone.value), ph = ph0 || null;
-        if (ph0 === null) return $('msg').textContent = PHONE_ERR;
-        const { data, error } = await sb.from('clients').insert({ name: f.name.value.trim(), phone: ph, source: 'вручну', consent_processing: f.cp.checked, consent_processing_at: f.cp.checked ? new Date().toISOString() : null }).select().single();
-        if (error) return $('msg').textContent = error.code === '23505' ? 'Клієнт із таким телефоном уже є.' : 'Помилка: ' + error.message; closeModal(); if (tab === 'clients' && CT.reload) CT.reload(); openClient(data.id);
+    /* Марки й моделі: підказки за першими літерами. Можна вводити й власний текст */
+    const CAR_DB = Object.fromEntries(('Acura:ILX,MDX,RDX,TLX,ZDX;Alfa Romeo:147,156,159,Giulia,Giulietta,Stelvio,Tonale;Audi:A1,A3,A4,A5,A6,A7,A8,Q2,Q3,Q4 e-tron,Q5,Q7,Q8,e-tron,TT,RS6,S4;BMW:1 Series,2 Series,3 Series,4 Series,5 Series,6 Series,7 Series,8 Series,X1,X2,X3,X4,X5,X6,X7,Z4,i3,i4,i5,iX,M3,M5;BYD:Atto 3,Dolphin,Han,Seal,Song Plus,Tang,Qin Plus,e2;Cadillac:CT5,Escalade,XT4,XT5,XT6;Chery:Arrizo 8,Tiggo 4,Tiggo 7,Tiggo 8;Chevrolet:Aveo,Bolt,Camaro,Captiva,Cruze,Equinox,Lacetti,Malibu,Spark,Tahoe,Traverse,Trax;Chrysler:300C,Pacifica,Voyager;Citroën:Berlingo,C3,C4,C5,C5 Aircross,Jumpy,SpaceTourer;Dacia:Duster,Jogger,Logan,Sandero;Daewoo:Lanos,Matiz,Nexia,Sens;Dodge:Challenger,Charger,Durango,Journey;Fiat:500,Doblo,Ducato,Panda,Punto,Tipo;Ford:C-Max,EcoSport,Edge,Escape,Explorer,Fiesta,Focus,Fusion,Kuga,Mondeo,Mustang,Mustang Mach-E,Transit;Geely:Atlas,Coolray,Emgrand,Monjaro,Tugella;Honda:Accord,Civic,CR-V,Fit,HR-V,Jazz,Pilot;Hyundai:Accent,Elantra,i30,Ioniq 5,Ioniq 6,Kona,Palisade,Santa Fe,Solaris,Sonata,Tucson;Infiniti:Q50,Q60,QX50,QX60,QX70,QX80;Jaguar:E-Pace,F-Pace,F-Type,I-Pace,XE,XF,XJ;Jeep:Cherokee,Compass,Gladiator,Grand Cherokee,Renegade,Wrangler;Kia:Carnival,Ceed,Cerato,EV6,Forte,Niro,Optima,Picanto,Rio,Seltos,Sorento,Soul,Sportage,Stinger;Lada:2107,2110,Granta,Largus,Niva,Vesta;Land Rover:Defender,Discovery,Discovery Sport,Freelander,Range Rover,Range Rover Evoque,Range Rover Sport,Range Rover Velar;Lexus:ES,GS,GX,IS,LS,LX,NX,RX,UX;Mazda:2,3,6,CX-3,CX-30,CX-5,CX-60,CX-9,MX-5;Mercedes-Benz:A-Class,B-Class,C-Class,CLA,CLS,E-Class,EQC,EQE,EQS,G-Class,GLA,GLB,GLC,GLE,GLS,S-Class,Sprinter,V-Class,Vito;MINI:Clubman,Cooper,Countryman,Hatch;Mitsubishi:ASX,Eclipse Cross,L200,Lancer,Outlander,Pajero,Pajero Sport;Nissan:Juke,Leaf,Micra,Murano,Note,Pathfinder,Qashqai,Rogue,Sentra,Teana,Tiida,X-Trail;Opel:Astra,Combo,Corsa,Insignia,Mokka,Vectra,Vivaro,Zafira;Peugeot:208,301,308,408,508,3008,5008,Boxer,Expert,Partner;Porsche:718,911,Cayenne,Macan,Panamera,Taycan;Renault:Arkana,Clio,Duster,Fluence,Kadjar,Kangoo,Logan,Master,Megane,Sandero,Scenic,Trafic;Seat:Arona,Ateca,Ibiza,Leon,Tarraco;Škoda:Enyaq,Fabia,Kamiq,Karoq,Kodiaq,Octavia,Rapid,Scala,Superb,Yeti;Subaru:Forester,Impreza,Legacy,Outback,WRX,XV;Suzuki:Grand Vitara,Jimny,Swift,SX4,Vitara;Tesla:Model 3,Model S,Model X,Model Y;Toyota:Auris,Avensis,C-HR,Camry,Corolla,Highlander,Hilux,Land Cruiser,Land Cruiser Prado,Prius,RAV4,Sequoia,Tundra,Yaris;Volkswagen:Arteon,Atlas,Caddy,Golf,ID.3,ID.4,ID.5,Jetta,Multivan,Passat,Polo,T-Roc,Tiguan,Touareg,Touran,Transporter;Volvo:S60,S90,V40,V60,V90,XC40,XC60,XC90;ЗАЗ:Forza,Lanos,Sens,Vida').split(';').map(x => { const i = x.indexOf(':'); return [x.slice(0, i), x.slice(i + 1).split(',')]; }));
+    const CAR_ALIAS = { бмв: 'BMW', ауді: 'Audi', мерседес: 'Mercedes-Benz', тойота: 'Toyota', фольксваген: 'Volkswagen', шкода: 'Škoda', рено: 'Renault', форд: 'Ford', хонда: 'Honda', хюндай: 'Hyundai', кіа: 'Kia', мазда: 'Mazda', ніссан: 'Nissan', опель: 'Opel', пежо: 'Peugeot', вольво: 'Volvo', лексус: 'Lexus', тесла: 'Tesla', порше: 'Porsche', міні: 'MINI', міцубісі: 'Mitsubishi', субару: 'Subaru', сузукі: 'Suzuki', сітроен: 'Citroën', джип: 'Jeep', шевроле: 'Chevrolet', фіат: 'Fiat', ягуар: 'Jaguar', інфініті: 'Infiniti', дачія: 'Dacia', чері: 'Chery', джилі: 'Geely', лада: 'Lada', заз: 'ЗАЗ', деу: 'Daewoo' };
+    const carNorm = v => String(v || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[\s\-]/g, '');
+    const brandKey = v => { const n = carNorm(v); return Object.keys(CAR_DB).find(b => carNorm(b) === n) || CAR_ALIAS[String(v || '').trim().toLowerCase()] || null; };
+    const rank = (list, q, key = x => x) => { const n = carNorm(q); if (!n) return list; return list.filter(x => key(x).includes(n)).sort((a, b) => (key(b).startsWith(n)) - (key(a).startsWith(n))); };
+    const brandList = q => { const n = carNorm(q), al = Object.keys(CAR_ALIAS).filter(k => k.startsWith(n)).map(k => CAR_ALIAS[k]); return [...new Set(al.concat(rank(Object.keys(CAR_DB), q, carNorm)))]; };
+    const modelList = (brand, q) => rank(CAR_DB[brandKey(brand)] || [], q, carNorm);
+    /* Клас авто за маркою та моделлю: Позашляховик / Кросовер, решта легкові — Седан */
+    const CAR_SUV = new Set('BMW:X5,X6,X7;Audi:Q7,Q8;Mercedes-Benz:G-Class,GLE,GLS;Land Rover:Defender,Discovery,Range Rover,Range Rover Sport;Toyota:Land Cruiser,Land Cruiser Prado,Sequoia,Hilux,Tundra;Jeep:Gladiator,Grand Cherokee,Wrangler;Chevrolet:Tahoe,Traverse;Cadillac:Escalade,XT6;Ford:Explorer;Lexus:GX,LX;Mitsubishi:L200,Pajero,Pajero Sport;Nissan:Pathfinder;Infiniti:QX80;Porsche:Cayenne;Suzuki:Grand Vitara,Jimny;Lada:Niva;Dodge:Durango;Volvo:XC90;Volkswagen:Atlas,Touareg;Hyundai:Palisade;Tesla:Model X'.split(';').flatMap(x => { const [b, m] = x.split(':'); return m.split(',').map(y => b + '|' + y); }));
+    const CAR_CROSS = new Set('Acura:MDX,RDX,ZDX;Audi:Q2,Q3,Q4 e-tron,Q5,e-tron;BMW:X1,X2,X3,X4,iX;BYD:Atto 3,Song Plus,Tang;Cadillac:XT4,XT5;Chery:Tiggo 4,Tiggo 7,Tiggo 8;Chevrolet:Captiva,Equinox,Trax;Citroën:C5 Aircross;Dacia:Duster,Jogger;Dodge:Journey;Ford:EcoSport,Edge,Escape,Kuga,Mustang Mach-E;Geely:Atlas,Coolray,Monjaro,Tugella;Honda:CR-V,HR-V,Pilot;Hyundai:Ioniq 5,Kona,Santa Fe,Tucson;Infiniti:QX50,QX60,QX70;Jaguar:E-Pace,F-Pace,I-Pace;Jeep:Cherokee,Compass,Renegade;Kia:EV6,Niro,Seltos,Sorento,Soul,Sportage;Land Rover:Discovery Sport,Freelander,Range Rover Evoque,Range Rover Velar;Lexus:NX,RX,UX;Mazda:CX-3,CX-30,CX-5,CX-60,CX-9;Mercedes-Benz:EQC,GLA,GLB,GLC;MINI:Countryman;Mitsubishi:ASX,Eclipse Cross,Outlander;Nissan:Juke,Murano,Qashqai,Rogue,X-Trail;Opel:Mokka;Peugeot:3008,5008;Porsche:Macan;Renault:Arkana,Duster,Kadjar;Seat:Arona,Ateca,Tarraco;Škoda:Enyaq,Kamiq,Karoq,Kodiaq,Yeti;Subaru:Forester,Outback,XV;Suzuki:SX4,Vitara;Tesla:Model Y;Toyota:C-HR,Highlander,RAV4;Volkswagen:ID.4,ID.5,T-Roc,Tiguan,Touran;Volvo:XC40,XC60'.split(';').flatMap(x => { const [b, m] = x.split(':'); return m.split(',').map(y => b + '|' + y); }));
+    const carClass = (brand, model) => { const b = brandKey(brand), m = b && (CAR_DB[b] || []).find(x => carNorm(x) === carNorm(model)); if (!m) return ''; const k = b + '|' + m; return CAR_SUV.has(k) ? 'Позашляховик' : CAR_CROSS.has(k) ? 'Кросовер' : 'Седан'; };
+    /* Підставляє клас, поки його не змінили вручну */
+    const autoClass = f => { const sel = f.elements.cls, c = sel && carClass(f.elements.brand.value, f.elements.model.value); if (c && (!sel.value || sel.dataset.auto === '1')) { sel.value = c; sel.dataset.auto = '1'; } };
+    const carPickerHtml = () => `<div class="relative"><input name="brand" data-car="brand" placeholder="Марка" class="${INP}"></div><div class="relative"><input name="model" data-car="model" placeholder="Модель" class="${INP}"></div>`;
+    function bindCarPicker(root) {
+      const cs = root.querySelector('[name=cls]'); if (cs) cs.addEventListener('change', () => { cs.dataset.auto = ''; });
+      root.querySelectorAll('[data-car]').forEach(inp => {
+        const kind = inp.dataset.car, box = document.createElement('div'); let items = [], act = -1;
+        box.setAttribute('role', 'listbox'); box.className = 'absolute inset-x-0 top-full z-10 mt-1 hidden max-h-56 overflow-y-auto overscroll-contain rounded-xl border border-ink/15 bg-white py-1 shadow-xl'; inp.parentElement.append(box);
+        const draw = () => { items = kind === 'brand' ? brandList(inp.value) : modelList(inp.form.elements.brand.value, inp.value); act = Math.min(act, items.length - 1);
+          box.innerHTML = items.map((t, i) => `<button type="button" role="option" tabindex="-1" data-i="${i}" class="flex min-h-[2.5rem] w-full items-center px-4 text-left text-sm hover:bg-canvas ${i === act ? 'bg-canvas' : ''}">${esc(t)}</button>`).join(''); box.classList.toggle('hidden', !items.length); };
+        const pick = t => { inp.value = t; box.classList.add('hidden'); if (kind === 'brand') { const m = inp.form.elements.model; m.value = ''; m.focus(); } else autoClass(inp.form); };
+        inp.onfocus = inp.oninput = () => { act = -1; draw(); };
+        inp.onblur = () => { box.classList.add('hidden'); const k = kind === 'brand' ? brandKey(inp.value) : (CAR_DB[brandKey(inp.form.elements.brand.value)] || []).find(m => carNorm(m) === carNorm(inp.value)); if (k) inp.value = k; if (kind === 'model') autoClass(inp.form); };
+        inp.onkeydown = e => {
+          const open = !box.classList.contains('hidden');
+          if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); if (!open) return draw(); act = Math.max(0, Math.min(items.length - 1, act + (e.key === 'ArrowDown' ? 1 : -1))); draw(); const b = box.children[act]; if (b) b.scrollIntoView({ block: 'nearest' }); }
+          else if (e.key === 'Enter' && open && items.length && inp.value.trim()) { e.preventDefault(); pick(items[Math.max(act, 0)]); }
+          else if (e.key === 'Escape' && open) { e.stopPropagation(); box.classList.add('hidden'); }
+        };
+        box.onmousedown = e => e.preventDefault();
+        box.onclick = e => { const b = e.target.closest('[data-i]'); if (b) pick(items[+b.dataset.i]); };
+      });
+    }
+    /* Спільна форма «Новий клієнт»: використовується в розділі «Клієнти» та у вікні «Новий запис» */
+    const CL_SRC = [['вручну', 'Не вказано'], ['instagram', 'Instagram'], ['tiktok', 'TikTok'], ['facebook', 'Facebook'], ['google', 'Google'], ['сайт', 'Сайт'], ['рекомендація', 'Рекомендація'], ['повз', 'Проїжджав повз'], ['постійний', 'Постійний клієнт']];
+    function clientFormHtml(p = {}) {
+      const sec = t => `<h3 class="mt-2 text-sm font-bold text-mist">${t}</h3>`, chk = (n, t) => `<label class="flex gap-3 text-sm text-mist"><input name="${n}" type="checkbox" class="mt-0.5 h-5 w-5 shrink-0 accent-accent">${t}</label>`;
+      return `<input name="name" required placeholder="Ім'я *" value="${esc(p.name || '')}" class="${INP}">
+<input name="phone" type="tel" placeholder="Телефон +380…" value="${esc(p.phone ?? '+380')}" class="${INP}">
+<div class="grid gap-3 sm:grid-cols-2"><input name="telegram" placeholder="Telegram @нік" class="${INP}"><input name="viber" type="tel" placeholder="Viber, якщо інший номер" class="${INP}"></div>
+<div class="grid gap-3 sm:grid-cols-2"><input name="email" type="email" placeholder="Email" class="${INP}"><input name="bd" inputmode="numeric" maxlength="5" placeholder="День народження ДД.ММ" class="${INP}"></div>
+${sec('Звідки клієнт')}<select name="source" aria-label="Джерело" class="${INP}">${CL_SRC.map(([v, t]) => `<option value="${v}">${t}</option>`).join('')}</select>
+<div data-ref class="hidden"><select name="ref" aria-label="Хто порекомендував" class="${INP}"><option value="">Хто порекомендував…</option></select></div>
+${sec('Авто')}<div class="grid grid-cols-2 gap-3">${carPickerHtml()}<select name="cls" aria-label="Клас авто" class="${INP}"><option value="">Клас</option><option>Седан</option><option>Кросовер</option><option>Позашляховик</option></select><input name="plate" placeholder="Номерний знак" class="${INP}"><input name="vin" maxlength="17" placeholder="VIN-код" class="${INP} col-span-2 uppercase"></div>
+${sec('Фото')}<div class="grid grid-cols-2 gap-3"><label class="flex cursor-pointer flex-col items-center gap-2 rounded-xl border border-dashed border-ink/30 p-3 text-center text-sm text-mist"><span data-prev="pc" class="flex h-16 w-16 items-center justify-center overflow-hidden rounded-full bg-ink/10"><svg width="22" height="22" ${svgAttr}><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></span>Фото клієнта<input name="pc" type="file" accept="image/*" class="sr-only"></label><label class="flex cursor-pointer flex-col items-center gap-2 rounded-xl border border-dashed border-ink/30 p-3 text-center text-sm text-mist"><span data-prev="pa" class="flex h-16 w-24 items-center justify-center overflow-hidden rounded-lg bg-ink/10"><svg width="22" height="22" ${svgAttr}><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></span>Фото авто<input name="pa" type="file" accept="image/*" class="sr-only"></label></div>
+${sec('Нотатка')}<textarea name="note" rows="2" placeholder="Нотатка про клієнта" class="${INP}"></textarea>
+${sec('Згоди')}${chk('cp', 'Клієнт дав згоду на обробку даних')}${chk('cm', 'Згода на інформаційні та рекламні пропозиції (потрібна для таргетингу)')}
+<button data-save class="${BTN}">Зберегти</button><p data-msg role="alert" class="text-sm text-accent-ink"></p>`;
+    }
+    function bindClientForm(f) {
+      let loaded = false;
+      f.elements.source.onchange = async () => {
+        const on = f.elements.source.value === 'рекомендація'; f.querySelector('[data-ref]').classList.toggle('hidden', !on);
+        if (!on || loaded) return; loaded = true;
+        const { data } = await sb.from('clients').select('id,name,phone').order('name').limit(1000);
+        (data || []).forEach(c => f.elements.ref.add(new Option(c.name + (c.phone ? ' · ' + c.phone : ''), c.id)));
       };
+      bindCarPicker(f);
+      f._ph = {};
+      ['pc', 'pa'].forEach(n => f.elements[n].onchange = async e => {
+        const file = e.target.files[0], pv = f.querySelector(`[data-prev="${n}"]`); delete f._ph[n]; if (!file) return;
+        pv.innerHTML = '<span class="text-xs text-mist">…</span>';
+        try { const blob = await shrink(file, 1200); f._ph[n] = blob; pv.innerHTML = `<img src="${URL.createObjectURL(blob)}" alt="" class="h-full w-full object-cover">`; }
+        catch (err) { e.target.value = ''; pv.innerHTML = `<span class="px-1 text-center text-[11px] leading-tight text-accent-ink">${err.message}</span>`; }
+      });
+      f.elements.bd.oninput = e => { const d = e.target.value.replace(/\D/g, '').slice(0, 4); e.target.value = d.length > 2 ? d.slice(0, 2) + '.' + d.slice(2) : d; };
+    }
+    /* Зберігає клієнта, авто й нотатку. Повертає запис клієнта або null (помилку видно під кнопкою) */
+    async function saveClientForm(f) {
+      const E = f.elements, msg = t => { f.querySelector('[data-msg]').textContent = t; return null; }, v = n => E[n].value.trim();
+      const ph = normPhone(v('phone')); if (ph === null) return msg(PHONE_ERR);
+      const vb = normPhone(v('viber')); if (vb === null) return msg('Viber: ' + PHONE_ERR.replace('Телефон: ', ''));
+      let tg = v('telegram').replace(/^(https?:\/\/)?t\.me\//i, '').replace(/^@/, '');
+      if (tg && !/^[A-Za-z0-9_]{5,32}$/.test(tg)) return msg('Telegram: 5–32 символи, латиниця, цифри та _.');
+      if (v('email') && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v('email'))) return msg('Перевірте email.');
+      let md = null, mm = v('bd').match(/^(\d{1,2})[.\-\/](\d{1,2})$/);
+      if (v('bd')) { if (!mm) return msg('День народження: формат ДД.ММ.'); const d = +mm[1], mo = +mm[2]; if (mo < 1 || mo > 12 || d < 1 || d > [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][mo - 1]) return msg('День народження: невірна дата.'); md = String(mo).padStart(2, '0') + '-' + String(d).padStart(2, '0'); }
+      if ((v('plate') || v('vin') || E.cls.value || E.pa.files[0]) && !(v('brand') || v('model'))) return msg('Вкажіть марку авто.');
+      const now = new Date().toISOString(), row = { name: v('name'), phone: ph || null, source: E.source.value, consent_processing: E.cp.checked, consent_processing_at: E.cp.checked ? now : null,
+        telegram: tg ? '@' + tg : null, viber: vb || null, email: v('email') || null, birth_md: md, referred_by: E.source.value === 'рекомендація' && E.ref.value ? E.ref.value : null, consent_marketing: E.cm.checked, consent_marketing_at: E.cm.checked ? now : null };
+      const btn = f.querySelector('[data-save]'); btn.disabled = true; msg('');
+      /* Якщо в базі ще немає якоїсь додаткової колонки, зберігаємо решту, а про пропуск повідомляємо */
+      let r, dropped = [];
+      for (let i = 0; i < 8; i++) {
+        r = await sb.from('clients').insert(row).select().single();
+        const m = r.error && /'([a-z_]+)' column|column "([a-z_]+)"/i.exec(r.error.message || ''), col = m && (m[1] || m[2]);
+        if (col && col in row && !['name', 'phone', 'source'].includes(col)) { dropped.push(col); delete row[col]; continue; } break;
+      }
+      btn.disabled = false;
+      if (r.error) return msg(r.error.code === '23505' ? 'Клієнт із таким телефоном уже є.' : 'Помилка: ' + r.error.message);
+      const c = r.data, warn = dropped.length ? ['У базі немає колонок: ' + dropped.join(', ') + ' (виконайте clients_table.sql), тож ці дані не збережено.'] : [];
+      const upl = async (kind, id, file, n) => { const blob = (f._ph && f._ph[n]) || await shrink(file, 1200), path = `${kind}/${id}/${crypto.randomUUID()}.jpg`; const up = await sb.storage.from('client-photos').upload(path, blob, { contentType: 'image/jpeg' }); if (up.error) throw up.error; const u = await sb.from(kind).update({ photo_path: path }).eq('id', id); if (u.error) { await sb.storage.from('client-photos').remove([path]); throw u.error; } };
+      if (v('brand') || v('model')) {
+        const car = { client_id: c.id, brand: v('brand') || null, model: v('model'), car_class: E.cls.value || null, plate: v('plate') || null }; if (v('vin')) car.vin = v('vin').toUpperCase();
+        let q = await sb.from('cars').insert(car).select('id').single();
+        if (q.error && /brand/.test(q.error.message || '')) { delete car.brand; car.model = [v('brand'), v('model')].filter(Boolean).join(' '); q = await sb.from('cars').insert(car).select('id').single(); }
+        if (q.error) warn.push('Авто не збережено: ' + q.error.message);
+        else if (E.pa.files[0]) { try { await upl('cars', q.data.id, E.pa.files[0], 'pa'); } catch (e) { warn.push('Фото авто не збережено: ' + (e.message || e)); } }
+      }
+      if (E.pc.files[0]) { try { await upl('clients', c.id, E.pc.files[0], 'pc'); } catch (e) { const m = e.message || String(e); warn.push('Фото клієнта не збережено: ' + m + (/файл|HEIC|стиснути|конвертер/.test(m) ? '' : ' (чи виконано clients_table.sql?)')); } }
+      if (v('note')) { const { error } = await sb.from('timeline').insert({ client_id: c.id, kind: 'note', text: v('note'), created_by: me.id }); if (error) warn.push('Нотатку не збережено: ' + error.message); }
+      if (warn.length) alert('Клієнта створено.\n' + warn.join('\n'));
+      return c;
+    }
+    function newClient() {
+      modal(`<div class="flex justify-between"><h2 class="mb-3 text-xl font-bold">Новий клієнт</h2><button type="button" id="x" class="text-2xl leading-none text-mist" aria-label="Закрити">&times;</button></div><form id="nf" class="grid gap-3">${clientFormHtml()}</form>`);
+      $('x').onclick = closeModal; bindClientForm($('nf'));
+      $('nf').onsubmit = async e => { e.preventDefault(); const c = await saveClientForm(e.target); if (!c) return; closeModal(); if (tab === 'clients' && CT.reload) CT.reload(); openClient(c.id); };
     }
     async function openClient(id) {
       const [c, cars, tl] = await Promise.all([sb.from('clients').select('*').eq('id', id).single(), sb.from('cars').select('*').eq('client_id', id), sb.from('timeline').select('*').eq('client_id', id).order('created_at', { ascending: false }).limit(50)]);
@@ -1305,10 +1491,10 @@
   <p class="mt-3 text-xs text-mist">Згода на обробку: ${k.consent_processing ? 'так' : 'ні'} · на пропозиції: ${k.consent_marketing ? 'так' : 'ні'}${k.source ? ' · джерело: ' + esc(k.source) : ''}</p>
   <form id="bdf" class="mt-3 flex flex-wrap items-center gap-2"><label for="bdi" class="text-xs text-mist">День народження</label><input id="bdi" name="bd" inputmode="numeric" maxlength="5" placeholder="ДД.ММ" value="${esc(bdLabel(k.birth_md))}" class="${INP} !w-24 !py-1.5 !text-sm"><button class="${BTN2} !px-3 !py-1.5 text-sm">Зберегти</button><span id="bdm" class="text-xs text-mist"></span></form>
   <button id="no2" class="${BTN2} mt-4 w-full">Нове замовлення</button><button id="bn" class="${BTN2} mt-2 w-full">Бонуси та рекомендації</button><p id="phm" class="mt-2 text-xs text-mist" role="status">Натисніть на фото, щоб додати або змінити.</p><h3 class="mt-3 font-bold">Авто</h3><div class="mt-2 space-y-1 text-sm">${cars.data.length ? cars.data.map(a => `<div class="flex items-center gap-2">${pic(PU(a.photo_path), a.id, 'cars', 'h-10 w-14 rounded-lg', camIco)}<span>${esc([a.brand, a.model, a.car_class, a.color, a.plate, a.vin].filter(Boolean).join(' · '))}</span></div>`).join('') : '<span class="text-mist">Немає</span>'}</div>
-  <form id="cf" class="mt-3 grid grid-cols-2 gap-2"><input name="model" required placeholder="Марка і модель" class="${INP} col-span-2"><select name="cls" class="${INP}"><option value="">Клас</option><option>Седан</option><option>Кросовер</option><option>Позашляховик</option></select><input name="plate" placeholder="Номер" class="${INP}"><input name="vin" maxlength="17" placeholder="VIN-код (необов'язково)" class="${INP} col-span-2 uppercase"><button class="${BTN2} col-span-2">Додати авто</button></form>
+  <form id="cf" class="mt-3 grid grid-cols-2 gap-2">${carPickerHtml()}<select name="cls" class="${INP}"><option value="">Клас</option><option>Седан</option><option>Кросовер</option><option>Позашляховик</option></select><input name="plate" placeholder="Номерний знак" class="${INP}"><input name="vin" maxlength="17" placeholder="VIN-код" class="${INP} col-span-2 uppercase"><button class="${BTN2} col-span-2">Додати авто</button></form>
   </div><div><h3 class="mt-5 font-bold">Історія</h3><form id="nf2" class="mt-2 flex gap-2"><input name="t" required placeholder="Нотатка" class="${INP}"><button class="${BTN} px-4">+</button></form>
   <div class="mt-3 space-y-2 text-sm">${tl.data.map(e => `<div class="border-l-2 border-accent pl-3"><span class="text-xs text-mist">${fmt(e.created_at)}</span><br>${esc(e.text)}</div>`).join('') || '<span class="text-mist">Поки порожньо</span>'}</div></div></div>`);
-      $('x').onclick = closeModal;
+      $('x').onclick = closeModal; bindCarPicker($('cf'));
       m.addEventListener('change', async e => {
         const inp = e.target.closest('input[data-up]'); if (!inp || !inp.files[0]) return;
         const kind = inp.dataset.up, rid = inp.dataset.id, msg = $('phm'); msg.textContent = 'Завантаження фото…';
@@ -1330,7 +1516,7 @@
       };
       $('no2').onclick = () => { closeModal(); newOrder(id); };
       $('bn').onclick = () => { closeModal(); openBonus(id); };
-      $('cf').onsubmit = async e => { e.preventDefault(); const f = e.target; const row = { client_id: id, model: f.model.value.trim(), car_class: f.cls.value || null, plate: f.plate.value.trim() || null }; const vin = f.vin.value.trim().toUpperCase(); if (vin) row.vin = vin; const { error } = await sb.from('cars').insert(row); if (error) return alert('Не збережено: ' + error.message + (vin ? ' (чи виконано clients_table.sql для VIN?)' : '')); openClient(id); if (tab === 'clients' && CT.reload) CT.reload(); };
+      $('cf').onsubmit = async e => { e.preventDefault(); const f = e.target; if (!f.brand.value.trim() && !f.model.value.trim()) return alert('Вкажіть марку авто.'); const row = { client_id: id, brand: f.brand.value.trim() || null, model: f.model.value.trim(), car_class: f.cls.value || null, plate: f.plate.value.trim() || null }; const vin = f.vin.value.trim().toUpperCase(); if (vin) row.vin = vin; const { error } = await sb.from('cars').insert(row); if (error) return alert('Не збережено: ' + error.message + (vin ? ' (чи виконано clients_table.sql для VIN?)' : '')); openClient(id); if (tab === 'clients' && CT.reload) CT.reload(); };
       $('nf2').onsubmit = async e => { e.preventDefault(); await sb.from('timeline').insert({ client_id: id, kind: 'note', text: e.target.t.value.trim(), created_by: me.id }); openClient(id); };
     }
 
@@ -1446,14 +1632,17 @@
 
     /* ===== Фото замовлень ===== */
     const KP = { before: 'До', during: 'Під час', after: 'Після' };
-    const shrink = (f, max = 1600) => new Promise((res, rej) => {
-      const img = new Image(), u = URL.createObjectURL(f);
-      img.onload = () => {
-        const k = Math.min(1, max / Math.max(img.width, img.height)), c = document.createElement('canvas'); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
-        c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(u); c.toBlob(b => b ? res(b) : rej(new Error('не вдалося стиснути')), 'image/jpeg', 0.8);
-      };
-      img.onerror = () => rej(new Error('не вдалося прочитати файл')); img.src = u;
-    });
+    /* Підготовка фото: читаємо будь-який формат, що підтримує браузер. HEIC/HEIF (фото з iPhone) Chrome та Firefox самі не відкривають, тому конвертуємо їх бібліотекою heic2any */
+    let _heic; const loadHeic = () => _heic || (_heic = new Promise((res, rej) => { const sc = document.createElement('script'); sc.src = 'https://cdn.jsdelivr.net/npm/heic2any@0.0.4/dist/heic2any.min.js'; sc.onload = () => res(window.heic2any); sc.onerror = () => { _heic = null; rej(new Error('конвертер HEIC не завантажився')); }; document.head.append(sc); }));
+    const decodeImg = f => new Promise((res, rej) => { const img = new Image(), u = URL.createObjectURL(f); img.onload = () => res({ img, u }); img.onerror = () => { URL.revokeObjectURL(u); rej(new Error('не вдалося прочитати файл')); }; img.src = u; });
+    const shrink = async (f, max = 1600) => {
+      let d; const heic = /hei[cf]/i.test(f.type) || /\.hei[cf]$/i.test(f.name || '');
+      try { d = await decodeImg(f); }
+      catch (e) { try { const out = await (await loadHeic())({ blob: f, toType: 'image/jpeg', quality: .9 }); d = await decodeImg(Array.isArray(out) ? out[0] : out); } catch (e2) { throw new Error(heic ? 'не вдалося обробити HEIC-фото' : 'не вдалося прочитати файл'); } }
+      const { img, u } = d, k = Math.min(1, max / Math.max(img.width, img.height)), c = document.createElement('canvas'); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(u);
+      return new Promise((res, rej) => c.toBlob(b => b ? res(b) : rej(new Error('не вдалося стиснути')), 'image/jpeg', 0.8));
+    };
     async function renderPhotos(id, rows, box) {
       const urls = rows.length ? ((await sb.storage.from('order-photos').createSignedUrls(rows.map(r => r.path), 3600)).data || []) : [];
       const url = p => (urls.find(u => u.path === p) || {}).signedUrl || '';
@@ -2062,7 +2251,7 @@
       return R ? [R[0].toISOString(), R[1].toISOString()] : null;
     }
 
-    /* Завантаження: довідники один раз, записи щоразу. Дати фільтруємо на сервері, статус/виконавець/бокс і пошук — на клієнті */
+    /* Завантаження: довідники один раз, записи щоразу. Дати фільтруємо на сервері, статус/майстер/бокс і пошук — на клієнті */
     async function apLoad() {
       if (!AP.loaded) {
         const [m, b, s] = await Promise.all([
@@ -2180,7 +2369,7 @@
       const f = AP_SORT[AP.sort.key] || AP_SORT.starts_at, m = AP.sort.dir === 'asc' ? 1 : -1;
       return rows.slice().sort((a, b) => {
         const va = f(a), vb = f(b), ea = va === '', eb = vb === '';
-        if (ea !== eb) return ea ? 1 : -1;                        // порожні значення (без виконавця, боксу) завжди в кінці
+        if (ea !== eb) return ea ? 1 : -1;                        // порожні значення (без майстра, боксу) завжди в кінці
         const c = typeof va === 'string' ? va.localeCompare(vb, 'uk') : va - vb;
         return c ? c * m : +new Date(b.starts_at) - +new Date(a.starts_at);
       });
@@ -2207,7 +2396,7 @@
 
     function apTableHtml(rows) {
       const th = (k, l, cls = '') => { const on = AP.sort.key === k; return `<th scope="col" aria-sort="${on ? (AP.sort.dir === 'asc' ? 'ascending' : 'descending') : 'none'}" class="px-3 py-2.5 ${cls}"><button type="button" data-sort="${k}" class="inline-flex items-center gap-1 font-semibold ${on ? 'text-ink' : ''}">${l}<span aria-hidden="true">${on ? (AP.sort.dir === 'asc' ? '▲' : '▼') : ''}</span></button></th>`; };
-      return `<div class="overflow-x-auto rounded-2xl bg-card"><table class="w-full min-w-[56rem] text-left text-sm"><thead class="border-b border-ink/10 text-xs text-mist"><tr>${th('starts_at', 'Дата і час')}${th('status', 'Статус')}${th('master', 'Виконавець')}${th('client', 'Клієнт і авто')}${th('box', 'Бокс')}<th scope="col" class="px-3 py-2.5 font-semibold">Послуги</th>${th('sum', 'Сума', 'text-right')}</tr></thead>
+      return `<div class="overflow-x-auto rounded-2xl bg-card"><table class="w-full min-w-[56rem] text-left text-sm"><thead class="border-b border-ink/10 text-xs text-mist"><tr>${th('starts_at', 'Дата і час')}${th('status', 'Статус')}${th('master', 'Майстер')}${th('client', 'Клієнт і авто')}${th('box', 'Бокс')}<th scope="col" class="px-3 py-2.5 font-semibold">Послуги</th>${th('sum', 'Сума', 'text-right')}</tr></thead>
 <tbody>${rows.map(x => `<tr data-a="${x.id}" class="cursor-pointer border-b border-ink/5 align-top last:border-0 hover:bg-canvas ${apDim(x)}">
 <td class="px-3 py-3">${apWhen(x)}</td><td class="px-3 py-3">${apStSel(x)}</td><td class="px-3 py-3">${esc(x.masters ? x.masters.name : '—')}</td><td class="px-3 py-3">${apWho(x)}</td><td class="px-3 py-3">${esc(x.boxes ? x.boxes.name : '—')}</td>
 <td class="max-w-[16rem] px-3 py-3"><span class="line-clamp-2 break-words text-mist">${esc(apSvc(x)) || '—'}</span></td><td class="whitespace-nowrap px-3 py-3 text-right font-semibold">${apSumHtml(x)}</td></tr>`).join('')}</tbody></table></div>`;
@@ -2216,7 +2405,7 @@
       return `<div class="space-y-2">${rows.map(x => `<div data-a="${x.id}" class="cursor-pointer rounded-2xl bg-card p-4 ${apDim(x)}">
 <div class="flex items-start justify-between gap-3"><div>${apWhen(x)}</div>${apStSel(x)}</div><div class="mt-3">${apWho(x)}</div>
 ${apSvc(x) ? `<div class="mt-2 line-clamp-2 break-words text-sm text-mist">${esc(apSvc(x))}</div>` : ''}
-<div class="mt-3 flex items-center justify-between gap-3 text-xs text-mist"><span>${esc(x.masters ? x.masters.name : 'без виконавця')} · ${esc(x.boxes ? x.boxes.name : 'без боксу')}</span><span class="text-sm font-semibold text-ink">${apSumHtml(x)}</span></div></div>`).join('')}</div>`;
+<div class="mt-3 flex items-center justify-between gap-3 text-xs text-mist"><span>${esc(x.masters ? x.masters.name : 'без майстра')} · ${esc(x.boxes ? x.boxes.name : 'без боксу')}</span><span class="text-sm font-semibold text-ink">${apSumHtml(x)}</span></div></div>`).join('')}</div>`;
     }
 
     /* ===== Записи: рядок пігулок-фільтрів + випадаюча панель ===== */
@@ -2224,7 +2413,7 @@ ${apSvc(x) ? `<div class="mt-2 line-clamp-2 break-words text-sm text-mist">${esc
       ['created', 'Створено', '<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/>'],
       ['planned', 'Заплановано на', '<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18M8 15l2.5 2.5L16 13"/>'],
       ['status', 'Статус', '<path d="M13 2 3 14h9l-1 8 10-12h-9z"/>'],
-      ['master', 'Виконавець', '<circle cx="12" cy="8" r="4"/><path d="M4 21v-1a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v1"/>'],
+      ['master', 'Майстер', '<circle cx="12" cy="8" r="4"/><path d="M4 21v-1a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v1"/>'],
       ['box', 'Бокс', '<path d="M21 8l-9-5-9 5v8l9 5 9-5zM3 8l9 5 9-5M12 13v8"/>']
     ];
     const apIc = d => `<svg width="16" height="16" ${svgAttr} class="shrink-0 text-mist">${d}</svg>`;
@@ -2241,7 +2430,7 @@ ${apSvc(x) ? `<div class="mt-2 line-clamp-2 break-words text-sm text-mist">${esc
       }
       const n = apSelN(k), t = apItems(k).length; return n === 0 || n === t ? 'Всі' : n + ' з ' + t;
     }
-    /* Статус, виконавець і бокс фільтруємо на клієнті (миттєво); вибрано 0 або всі = без фільтра */
+    /* Статус, майстер і бокс фільтруємо на клієнті (миттєво); вибрано 0 або всі = без фільтра */
     function apFilter(rows) {
       const sel = (k, get) => { const n = apSelN(k); if (n === 0 || n === apItems(k).length) return null; const s = new Set(AP.f[k].map(String)); return x => s.has(String(get(x))); };
       const fs = [sel('status', x => x.status), sel('master', x => x.master_id), sel('box', x => x.box_id)].filter(Boolean);
@@ -2427,7 +2616,7 @@ ${compact ? '' : `<div class="break-words text-mist">${esc(apCar(x))}</div>${apS
       items.forEach(it => { if (cluster.length && it.s >= end) flush(); cluster.push(it); end = cluster.length === 1 ? it.e : Math.max(end, it.e); });
       if (cluster.length) flush(); return out;
     }
-    function kbGrid(rows, L) {                                     // L = [[ключ, назва], …]; ключ '' = без боксу/виконавця
+    function kbGrid(rows, L) {                                     // L = [[ключ, назва], …]; ключ '' = без боксу/майстра
       const day = new Date(AP.kb.anchor + 'T00:00'), lane = AP.kb.lane, key = x => String((lane === 'box' ? x.box_id : x.master_id) || '');
       const items = rows.map(x => { const s = Math.max(0, (new Date(x.starts_at) - day) / 6e4), en = kbEnd(x), e = Math.min(1440, en ? (en - day) / 6e4 : s + 60); return { x, s, e: Math.max(e, s + 15) }; });
       const from = Math.min(360, ...items.map(i => Math.floor(i.s / 60) * 60)), to = Math.max(1320, ...items.map(i => Math.ceil(i.e / 60) * 60)), H = (to - from) / 60 * KB_H;
@@ -2446,11 +2635,11 @@ ${compact ? '' : `<div class="break-words text-mist">${esc(apCar(x))}</div>${apS
       const rows = apSearch(apFilter(AP.rows), AP.f.q).slice().sort((a, b) => +new Date(a.starts_at) - +new Date(b.starts_at)).filter(x => AP.f.status.length || (x.status !== 'cancelled' && x.status !== 'no_show'));
       const seg = (k, items, cur) => `<div class="inline-flex rounded-xl border border-ink/25 bg-white p-0.5">${items.map(([v, l]) => `<button type="button" data-kb="${k}" data-v="${v}" aria-pressed="${cur === v}" class="rounded-lg px-3 py-1.5 text-sm font-semibold ${cur === v ? 'bg-accent text-ink' : 'text-mist'}">${l}</button>`).join('')}</div>`;
       const nav = (k, t, l) => `<button type="button" data-kb="${k}" aria-label="${l}" class="rounded-xl border border-ink/25 bg-white px-3 py-1.5 text-sm font-semibold">${t}</button>`;
-      const bar = `<div class="mb-3 flex flex-wrap items-center gap-2">${seg('h', [['day', 'День'], ['week', 'Тиждень'], ['month', 'Місяць']], h)}<div class="flex items-center gap-1">${nav('prev', '‹', 'Назад')}${nav('today', 'Сьогодні', 'Сьогодні')}${nav('next', '›', 'Вперед')}</div><b class="px-1 first-letter:uppercase">${esc(kbLabel())}</b>${h === 'day' ? `<div class="ml-auto flex flex-wrap items-center gap-2">${seg('v', [['list', 'Колонки'], ['grid', 'Сітка']], AP.kb.layout)}${seg('l', [['box', 'Бокси'], ['master', 'Виконавці']], lane)}</div>` : ''}</div>`;
+      const bar = `<div class="mb-3 flex flex-wrap items-center gap-2">${seg('h', [['day', 'День'], ['week', 'Тиждень'], ['month', 'Місяць']], h)}<div class="flex items-center gap-1">${nav('prev', '‹', 'Назад')}${nav('today', 'Сьогодні', 'Сьогодні')}${nav('next', '›', 'Вперед')}</div><b class="px-1 first-letter:uppercase">${esc(kbLabel())}</b>${h === 'day' ? `<div class="ml-auto flex flex-wrap items-center gap-2">${seg('v', [['list', 'Колонки'], ['grid', 'Сітка']], AP.kb.layout)}${seg('l', [['box', 'Бокси'], ['master', 'Майстри']], lane)}</div>` : ''}</div>`;
       let board;
       if (h === 'day') {
         const by = {}; rows.forEach(x => { const k = String((lane === 'box' ? x.box_id : x.master_id) || ''); (by[k] = by[k] || []).push(x); });
-        const L = (lane === 'box' ? AP.boxes : AP.masters).map(l => [String(l.id), l.name]).concat([['', lane === 'box' ? 'Без боксу' : 'Без виконавця']]);
+        const L = (lane === 'box' ? AP.boxes : AP.masters).map(l => [String(l.id), l.name]).concat([['', lane === 'box' ? 'Без боксу' : 'Без майстра']]);
         board = AP.kb.layout === 'grid' ? kbGrid(rows, L) : `<div class="grid gap-3" style="grid-template-columns:repeat(${L.length},minmax(14rem,1fr))">${L.map(([k, n]) => kbCol(k, esc(n), (by[k] || []).length, by[k] || [], false)).join('')}</div>`;
       } else {
         const [s, e] = kbRange(), days = []; for (let d = s; d < e; d = apAdd(d, 1)) days.push(d);
@@ -2460,10 +2649,10 @@ ${compact ? '' : `<div class="break-words text-mist">${esc(apCar(x))}</div>${apS
         board = (mon ? `<div class="grid gap-2 text-center text-xs font-semibold text-mist" style="grid-template-columns:repeat(7,minmax(7.5rem,1fr))">${AP_WD.map(w => `<div>${w}</div>`).join('')}</div>` : '')
           + `<div class="${mon ? 'mt-2 gap-2' : 'gap-3'} grid" style="grid-template-columns:repeat(7,minmax(${mon ? '7.5rem' : '12rem'},1fr))">${days.map(cell).join('')}</div>`;
       }
-      res.innerHTML = bar + `<div class="overflow-x-auto pb-2">${board}</div>` + (rows.length ? '' : `<p class="mt-2 text-sm text-mist">Записів за цими умовами немає.</p>`) + `<p class="mt-2 text-xs text-mist">${h === 'day' ? 'Перетягніть картку в іншу колонку, щоб змінити ' + (lane === 'box' ? 'бокс' : 'виконавця') + '.' : 'Перетягніть картку на інший день, щоб перенести запис (час зберігається).'} На телефоні — тап по картці.</p>`;
+      res.innerHTML = bar + `<div class="overflow-x-auto pb-2">${board}</div>` + (rows.length ? '' : `<p class="mt-2 text-sm text-mist">Записів за цими умовами немає.</p>`) + `<p class="mt-2 text-xs text-mist">${h === 'day' ? 'Перетягніть картку в іншу колонку, щоб змінити ' + (lane === 'box' ? 'бокс' : 'майстра') + '.' : 'Перетягніть картку на інший день, щоб перенести запис (час зберігається).'} На телефоні — тап по картці.</p>`;
     }
 
-    /* Перетягування: День — змінює бокс/виконавця; Тиждень і Місяць — переносить на інший день із тим самим часом */
+    /* Перетягування: День — змінює бокс/майстра; Тиждень і Місяць — переносить на інший день із тим самим часом */
     async function kbDrop(id, target) {
       const x = AP.rows.find(r => r.id === id); if (!x) return;
       let patch;
@@ -2507,8 +2696,10 @@ ${compact ? '' : `<div class="break-words text-mist">${esc(apCar(x))}</div>${apS
       const trig = document.createElement('button'); trig.type = 'button'; trig.setAttribute('aria-haspopup', 'dialog'); trig.setAttribute('aria-expanded', 'false');
       trig.className = 'flex w-full items-center gap-3 rounded-xl border border-ink/30 bg-white px-4 py-3 text-left text-base focus:border-accent focus:outline-none';
       const pop = document.createElement('div'); pop.setAttribute('role', 'dialog'); pop.setAttribute('aria-label', 'Вибір дати й часу');
-      pop.className = 'absolute inset-x-0 top-full z-20 mt-1 hidden rounded-2xl border border-ink/15 bg-white p-3 shadow-2xl sm:max-w-[26rem]';
-      wrap.append(trig, pop);
+      pop.setAttribute('aria-modal', 'true'); pop.className = 'max-h-[92dvh] w-[min(92vw,24rem)] overflow-y-auto rounded-2xl border border-ink/15 bg-white p-4 shadow-2xl';
+      /* Календар у шарі поверх усього, по центру екрана, із затемненням */
+      const layer = document.createElement('div'); layer.className = 'fixed inset-0 z-[60] hidden items-center justify-center bg-black/40 p-3'; layer.append(pop);
+      wrap.append(trig);
       const commit = () => { inp.value = `${key(sel)}T${pad(sel.getHours())}:${pad(sel.getMinutes())}`; trig.innerHTML = `<svg width="18" height="18" ${svgAttr} class="shrink-0 text-mist"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg><span>${label()}</span>`; inp.dispatchEvent(new Event('change', { bubbles: true })); };
       const draw = () => {
         const keep = [...pop.querySelectorAll('[data-col]')].map(c => c.scrollTop), today = key(new Date()), first = new Date(view.getFullYear(), view.getMonth(), 1), off = (first.getDay() + 6) % 7;
@@ -2525,9 +2716,9 @@ ${compact ? '' : `<div class="break-words text-mist">${esc(apCar(x))}</div>${apS
 <div class="ml-auto flex flex-col gap-2"><button type="button" data-today class="rounded-xl border border-ink/25 px-3 py-2 text-sm">Сьогодні</button><button type="button" data-done class="rounded-xl bg-accent px-3 py-2 text-sm font-bold text-ink">Готово</button></div></div>`;
         pop.querySelectorAll('[data-col]').forEach((c, i) => { const on = c.querySelector('[aria-pressed="true"]'); c.scrollTop = keep[i] !== undefined && isOpen && keep[i] > 0 ? keep[i] : (on ? on.offsetTop - c.clientHeight / 2 + 18 : 0); });
       };
-      const close = (back) => { if (!isOpen) return; isOpen = false; pop.classList.add('hidden'); trig.setAttribute('aria-expanded', 'false'); document.removeEventListener('pointerdown', outside, true); if (back) trig.focus(); };
-      const outside = e => { if (!wrap.isConnected) return close(); if (!wrap.contains(e.target)) close(); };
-      const show = () => { if (isOpen) return close(true); view = new Date(sel.getFullYear(), sel.getMonth(), 1); isOpen = false; pop.classList.remove('hidden'); draw(); isOpen = true; trig.setAttribute('aria-expanded', 'true'); document.addEventListener('pointerdown', outside, true); pop.scrollIntoView({ block: 'nearest' }); const b = pop.querySelector('[data-d][tabindex="0"]'); if (b) b.focus({ preventScroll: true }); };
+      const close = (back) => { if (!isOpen) return; isOpen = false; layer.classList.replace('flex', 'hidden'); layer.remove(); trig.setAttribute('aria-expanded', 'false'); if (back) trig.focus(); };
+      layer.onpointerdown = e => { if (e.target === layer) close(true); };
+      const show = () => { if (isOpen) return close(true); view = new Date(sel.getFullYear(), sel.getMonth(), 1); isOpen = false; document.body.append(layer); layer.classList.replace('hidden', 'flex'); draw(); isOpen = true; trig.setAttribute('aria-expanded', 'true'); const b = pop.querySelector('[data-d][tabindex="0"]'); if (b) b.focus({ preventScroll: true }); };
       const setDay = d => { sel = new Date(d.getFullYear(), d.getMonth(), d.getDate(), sel.getHours(), sel.getMinutes()); view = new Date(d.getFullYear(), d.getMonth(), 1); commit(); draw(); };
       trig.onclick = show;
       pop.onclick = e => {
@@ -2541,6 +2732,7 @@ ${compact ? '' : `<div class="break-words text-mist">${esc(apCar(x))}</div>${apS
       };
       pop.onkeydown = e => {
         if (e.key === 'Escape') { e.stopPropagation(); return close(true); }
+        if (e.key === 'Tab') { const q = [...pop.querySelectorAll('button')].filter(x => x.tabIndex >= 0), i = q.indexOf(document.activeElement); if (e.shiftKey && i <= 0) { e.preventDefault(); q[q.length - 1].focus(); } else if (!e.shiftKey && i === q.length - 1) { e.preventDefault(); q[0].focus(); } return; }
         const t = e.target, step = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 }[e.key];
         if (step && t.dataset.d) { e.preventDefault(); setDay(new Date(sel.getFullYear(), sel.getMonth(), sel.getDate() + step)); const n = pop.querySelector('[data-d][tabindex="0"]'); if (n) n.focus(); }
       };
@@ -2562,7 +2754,7 @@ ${compact ? '' : `<div class="break-words text-mist">${esc(apCar(x))}</div>${apS
   <div id="svt" class="hidden overflow-hidden rounded-xl border border-ink/15 bg-white text-sm"></div>
   <select id="ca" class="${INP}"><option value="">Авто</option></select>
   <select id="kd" class="${INP}"><option value="inspection">Огляд</option><option value="work">Робота</option></select><input id="st" type="datetime-local" value="${loc}" class="${INP}"><input id="du" type="number" min="5" step="5" placeholder="Тривалість, хв" class="${INP}">
-  <select id="as" class="${INP}"><option value="">Хто веде</option>${staff.map(s => `<option value="${s.user_id}">${esc(s.name)}</option>`).join('')}</select><textarea id="nt" rows="2" placeholder="Нотатки" class="${INP}"></textarea><button id="go" class="${BTN}">Створити</button><p id="msg" class="text-sm"></p></div></div></div>
+  <select id="as" aria-label="Майстер" class="${INP}"><option value="">Майстер</option></select><textarea id="nt" rows="2" placeholder="Нотатки" class="${INP}"></textarea><button id="go" class="${BTN}">Створити</button><p id="msg" class="text-sm"></p></div></div></div>
 <div id="ap-client" class="hidden min-h-0 flex-1 overflow-y-auto p-5"></div>`, { wrapClass: 'fixed inset-0 z-30 flex justify-center bg-black/40', boxClass: 'flex h-[100dvh] w-full flex-col bg-card pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] lg:w-1/2' });
       const pick = async () => { const { data } = await sb.from('cars').select('*').eq('client_id', $('cl').value); $('ca').innerHTML = '<option value="">Авто</option>' + (data || []).map(a => `<option value="${a.id}">${esc([a.model, a.plate].filter(Boolean).join(' · '))}</option>`).join(''); };
       $('x').onclick = closeModal;
@@ -2644,20 +2836,15 @@ ${compact ? '' : `<div class="break-words text-mist">${esc(apCar(x))}</div>${apS
       $('cadd').onclick = () => {
         const typed = $('cl').value ? '' : inp.value.trim(), isPhone = /^[\d\s()+-]+$/.test(typed), pane = $('ap-client');
         open(false);
-        pane.innerHTML = `<button type="button" id="nb" class="mb-3 py-2 font-semibold text-accent-ink">← Назад до запису</button><h2 class="mb-3 text-2xl font-bold">Новий клієнт</h2><form id="nf" class="grid gap-3"><input name="name" required placeholder="Ім'я" value="${isPhone ? '' : esc(typed)}" class="${INP}"><input name="phone" type="tel" placeholder="Телефон +380…" value="${isPhone ? esc(typed) : '+380'}" class="${INP}">
-<label class="flex gap-3 text-sm text-mist"><input name="cp" type="checkbox" class="mt-0.5 h-5 w-5 accent-accent">Клієнт дав згоду на обробку даних</label><button class="${BTN}">Зберегти</button><p id="nmsg" role="alert" class="text-sm"></p></form>`;
+        pane.innerHTML = `<button type="button" id="nb" class="mb-3 py-2 font-semibold text-accent-ink">← Назад до запису</button><h2 class="mb-3 text-2xl font-bold">Новий клієнт</h2><form id="nf" class="grid gap-3">${clientFormHtml({ name: isPhone ? '' : typed, phone: isPhone ? typed : '+380' })}</form>`;
         const show = on => { pane.classList.toggle('hidden', !on); $('ap-main').classList.toggle('hidden', on); };
         show(true); pane.querySelector('[name=name]').focus();
         $('nb').onclick = () => show(false);
         pane.onkeydown = e => { if (e.key === 'Escape') { e.stopPropagation(); show(false); } };
+        bindClientForm($('nf'));
         $('nf').onsubmit = async e => {
-          e.preventDefault(); const f = e.target, d = f.phone.value.replace(/\D/g, ''); const ph0 = normPhone(f.phone.value), ph = ph0 || null;
-          if (ph0 === null) return $('nmsg').textContent = PHONE_ERR;
-          const btn = f.querySelector('button'); btn.disabled = true;
-          const { data, error } = await sb.from('clients').insert({ name: f.elements.name.value.trim(), phone: ph, source: 'вручну', consent_processing: f.cp.checked, consent_processing_at: f.cp.checked ? new Date().toISOString() : null }).select().single();
-          if (!box.isConnected) return;
-          btn.disabled = false;
-          if (error) return $('nmsg').textContent = error.code === '23505' ? 'Клієнт із таким телефоном уже є.' : 'Помилка: ' + error.message;
+          e.preventDefault(); const data = await saveClientForm(e.target);
+          if (!box.isConnected || !data) return;
           const c = { ...data, hay: norm(data.name + ' ' + (data.phone || '')) };
           all.unshift(c); show(false); choose(c);
         };
@@ -2684,6 +2871,15 @@ ${compact ? '' : `<div class="break-words text-mist">${esc(apCar(x))}</div>${apS
           || `<p class="px-4 py-3 text-sm text-mist">${svState || 'Такої послуги немає в прайсі.'}</p>`;
         svl.scrollTop = top;
       };
+      /* Тривалість запису = сума часу вибраних послуг × кількість. Розбираємо «1 год 30 хв», «40 хв», «1–2 год» (для діапазону беремо більше значення) */
+      const durMin = v => {
+        const t = String(v.duration_text || '').toLowerCase().replace(/,/g, '.'), num = x => parseFloat(x) || 0;
+        const h = t.match(/(\d+(?:\.\d+)?)(?:\s*[-–—]\s*(\d+(?:\.\d+)?))?\s*(?:год|h)/), m = t.match(/(\d+)(?:\s*[-–—]\s*(\d+))?\s*(?:хв|min)/);
+        const n = (h ? Math.max(num(h[1]), num(h[2])) * 60 : 0) + (m ? Math.max(num(m[1]), num(m[2])) : 0);
+        return Math.round((n || +v.work_minutes || 0) / 5) * 5;
+      };
+      const autoDuration = () => { const du = $('du'); if (!du || du.dataset.manual === '1') return; const n = [...chosen.values()].reduce((a, v) => a + durMin(v) * v.qty, 0); du.value = n || ''; };
+      $('du').addEventListener('input', e => { if (e.isTrusted) e.target.dataset.manual = e.target.value ? '1' : ''; });
       const COLS = 'grid grid-cols-4 items-center gap-x-2 px-3 py-2 sm:grid-cols-[minmax(0,1fr)_4.5rem_5.5rem_4.5rem_4.5rem]';
       const rate = v => v.currency === 'USD' ? usd : 1;
       const unit = v => (+v.price_from || 0) * (rate(v) || 0);
@@ -2691,6 +2887,7 @@ ${compact ? '' : `<div class="break-words text-mist">${esc(apCar(x))}</div>${apS
       const cap = t => `<span class="block text-xs text-mist sm:hidden">${t}</span>`;
       const line = (label, id, cls = '') => `<div class="flex items-center justify-end gap-4 py-1 pl-3 ${cls}">${label}<span id="${id}" class="w-24 shrink-0 text-right font-bold"></span></div>`;
       const drawItems = () => {
+        autoDuration();
         const el = $('svt'); el.classList.toggle('hidden', !chosen.size); if (!chosen.size) { disc = 0; bonus = 0; return; }
         const edit = (id, val, label) => `<input id="${id}" type="number" min="0" inputmode="numeric" value="${val || ''}" placeholder="0" aria-label="${label}" class="w-24 rounded-lg border border-ink/30 px-2 py-1 text-right">`;
         el.innerHTML = `<div class="${COLS} hidden border-b border-ink/10 font-semibold sm:!grid"><span>Найменування</span><span class="text-right">Ціна, ₴</span><span class="text-center">К-сть</span><span class="text-right">Сума, ₴</span><span class="text-right">Час</span></div>`
@@ -2724,7 +2921,7 @@ ${compact ? '' : `<div class="break-words text-mist">${esc(apCar(x))}</div>${apS
         set('t-pro', costs ? uah(sub - d - used - cost) : '—');
         set('t-note', noRate ? 'Немає курсу $, тому доларові послуги не враховані.' : '');
       };
-      $('svt').oninput = e => { const id = e.target.dataset.q; if (id !== undefined) { chosen.get(id).qty = Math.max(1, Math.floor(+e.target.value) || 1); calc(); } };
+      $('svt').oninput = e => { const id = e.target.dataset.q; if (id !== undefined) { chosen.get(id).qty = Math.max(1, Math.floor(+e.target.value) || 1); calc(); autoDuration(); } };
       $('svt').onchange = e => { const id = e.target.dataset.q; if (id !== undefined) e.target.value = chosen.get(id).qty; else if (e.target.id === 'bin') { bonus = applied.bonus; e.target.value = bonus || ''; } };
       $('svt').onclick = e => { const t = e.target.closest('[data-rm]'); if (t) toggle(t.dataset.rm); };
       Promise.all([sb.from('service_norms').select('*'), sb.from('v_stock').select('id,avg_cost'), sb.from('settings').select('hourly_cost_uah,usd_rate').eq('id', 1).maybeSingle(), loadLoyalty()]).then(([n, m, c]) => {
@@ -2750,6 +2947,7 @@ ${compact ? '' : `<div class="break-words text-mist">${esc(apCar(x))}</div>${apS
       };
       $('svb').addEventListener('focusout', () => setTimeout(() => { if (!$('svb')?.contains(document.activeElement)) { if (box.isConnected) openSv(false); } }, 0));
       box.addEventListener('pointerdown', e => { if (!$('svb').contains(e.target)) openSv(false); });
+      sb.from('masters').select('id,name').eq('active', true).order('sort').then(({ data }) => { if (box.isConnected && data) data.forEach(m => $('as').add(new Option(m.name, m.id))); });
       sb.from('services').select('*').order('sort').then(({ data, error }) => {
         svcs = (data || []).filter(v => v.active); svState = error ? 'Не вдалося завантажити прайс. Відкрийте вікно ще раз.' : svcs.length ? '' : 'У прайсі ще немає активних послуг.';
         if (box.isConnected && !svl.classList.contains('hidden')) drawSv();
@@ -2757,7 +2955,7 @@ ${compact ? '' : `<div class="break-words text-mist">${esc(apCar(x))}</div>${apS
 
       $('go').onclick = async () => {
         if (!$('cl').value || !$('st').value) return $('msg').textContent = 'Оберіть клієнта й час.';
-        const { data: ap, error } = await sb.from('appointments').insert({ client_id: $('cl').value, car_id: $('ca').value || null, kind: $('kd').value, starts_at: new Date($('st').value).toISOString(), duration_min: +$('du').value || null, assignee: $('as').value || null, notes: [$('nt').value, chosen.size && applied.disc ? `Знижка: ${applied.disc} грн` : '', chosen.size && applied.bonus ? `Списати бонуси: ${applied.bonus} грн` : ''].filter(Boolean).join('\n') || null }).select('id').single();
+        const { data: ap, error } = await sb.from('appointments').insert({ client_id: $('cl').value, car_id: $('ca').value || null, kind: $('kd').value, starts_at: new Date($('st').value).toISOString(), duration_min: +$('du').value || null, master_id: $('as').value ? +$('as').value : null, notes: [$('nt').value, chosen.size && applied.disc ? `Знижка: ${applied.disc} грн` : '', chosen.size && applied.bonus ? `Списати бонуси: ${applied.bonus} грн` : ''].filter(Boolean).join('\n') || null }).select('id').single();
         if (error) return $('msg').textContent = 'Помилка: ' + error.message;
         if (chosen.size) {
           const { error: ie } = await sb.from('appointment_items').insert([...chosen.values()].map(v => ({ appointment_id: ap.id, name: v.name, price: +v.price_from || 0, currency: v.currency || 'UAH', qty: v.qty })));
