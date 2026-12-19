@@ -2385,6 +2385,7 @@ ${apSvc(x) ? `<div class="mt-2 line-clamp-2 break-words text-sm text-mist">${esc
       const a = new Date(AP.kb.anchor + 'T00:00'), h = AP.kb.horizon;
       if (k === 'h' && AP.kb.horizon !== v) AP.kb.horizon = v;
       else if (k === 'l') { AP.kb.lane = v; apSave(); return apRows(); }
+      else if (k === 'v') { AP.kb.layout = v; try { localStorage.setItem('dfif_kb_layout', v); } catch (e) { } return apRows(); }
       else if (k === 'today') AP.kb.anchor = iso(new Date());
       else if (k === 'prev' || k === 'next') { const n = k === 'next' ? 1 : -1; AP.kb.anchor = iso(h === 'month' ? apMonth(a, n) : apAdd(a, n * (h === 'week' ? 7 : 1))); }
       else return;
@@ -2403,17 +2404,54 @@ ${compact ? '' : `<div class="break-words text-mist">${esc(apCar(x))}</div>${apS
     function kbCol(key, title, sub, items, compact, cls = '') {
       return `<div data-drop="${esc(key)}" class="flex min-w-0 flex-col rounded-2xl bg-card p-2 ${cls}"><div class="mb-2 flex items-baseline justify-between gap-2 px-1"><b class="text-sm">${title}</b><span class="text-xs text-mist">${sub}</span></div><div class="grid content-start gap-2">${items.map(x => kbCard(x, compact)).join('') || '<p class="px-1 py-3 text-center text-xs text-mist/70">—</p>'}</div></div>`;
     }
+    /* ===== Канбан «День»: годинна сітка (альтернатива колонкам-спискам) ===== */
+    const KB_H = 56;                                               // висота години, px
+    AP.kb.layout = (() => { try { return localStorage.getItem('dfif_kb_layout') === 'grid' ? 'grid' : 'list'; } catch (e) { return 'list'; } })();
+    const apKbCls = s => ({
+      new: 'border-ink/20 border-l-accent bg-white',
+      confirmed: 'border-accent/40 border-l-accent bg-accent/10',
+      waiting: 'border-dashed border-ink/40 border-l-ink/40 bg-canvas',
+      in_progress: 'border-accent border-l-accent-ink bg-accent text-ink',
+      done: 'border-ink/10 border-l-ink/30 bg-ink/5 text-mist',
+      cancelled: 'border-ink/10 border-l-ink/20 bg-canvas text-mist line-through opacity-60',
+      no_show: 'border-ink/10 border-l-ink/20 bg-canvas text-mist line-through opacity-60'
+    }[s] || 'border-ink/20 border-l-ink/30 bg-white');
+    /* Накладені записи однієї колонки стають поруч, а не друг на друга */
+    function apPack(items) {
+      items.sort((a, b) => a.s - b.s || b.e - a.e);
+      const out = []; let cluster = [], end = 0;
+      const flush = () => {
+        const cols = []; cluster.forEach(it => { let c = cols.findIndex(ce => ce <= it.s); if (c < 0) { c = cols.length; cols.push(it.e); } else cols[c] = it.e; it.col = c; });
+        cluster.forEach(it => it.cols = cols.length); out.push(...cluster); cluster = [];
+      };
+      items.forEach(it => { if (cluster.length && it.s >= end) flush(); cluster.push(it); end = cluster.length === 1 ? it.e : Math.max(end, it.e); });
+      if (cluster.length) flush(); return out;
+    }
+    function kbGrid(rows, L) {                                     // L = [[ключ, назва], …]; ключ '' = без боксу/виконавця
+      const day = new Date(AP.kb.anchor + 'T00:00'), lane = AP.kb.lane, key = x => String((lane === 'box' ? x.box_id : x.master_id) || '');
+      const items = rows.map(x => { const s = Math.max(0, (new Date(x.starts_at) - day) / 6e4), en = kbEnd(x), e = Math.min(1440, en ? (en - day) / 6e4 : s + 60); return { x, s, e: Math.max(e, s + 15) }; });
+      const from = Math.min(360, ...items.map(i => Math.floor(i.s / 60) * 60)), to = Math.max(1320, ...items.map(i => Math.ceil(i.e / 60) * 60)), H = (to - from) / 60 * KB_H;
+      const cols = `grid-template-columns:3.5rem repeat(${L.length},minmax(11rem,1fr))`, lines = `background-image:repeating-linear-gradient(to bottom,#E3E4E6 0,#E3E4E6 1px,transparent 1px,transparent ${KB_H}px)`;
+      const hours = [...Array((to - from) / 60)].map((_, i) => `<span class="absolute right-2 text-[11px] text-mist" style="top:${i * KB_H}px;${i ? 'transform:translateY(-50%)' : ''}">${String(from / 60 + i).padStart(2, '0')}:00</span>`).join('');
+      const now = (Date.now() - day) / 6e4, nowLine = now >= from && now <= to ? `<div class="pointer-events-none absolute z-10 h-0.5 bg-accent" style="left:3.5rem;right:0;top:${(now - from) / 60 * KB_H}px"></div>` : '';
+      const head = L.map(([k, n]) => `<div class="border-l border-ink/10 px-3 py-2.5"><div class="flex items-baseline justify-between gap-2"><b class="text-sm">${esc(n)}</b><span class="text-xs text-mist">${items.filter(i => key(i.x) === k).length}</span></div></div>`).join('');
+      const body = L.map(([k]) => `<div data-drop="${esc(k)}" class="relative border-l border-ink/10" style="height:${H}px;${lines}">${apPack(items.filter(i => key(i.x) === k)).map(i => {
+        const x = i.x, top = (i.s - from) / 60 * KB_H, h = Math.max(26, (i.e - i.s) / 60 * KB_H - 2), svc = apSvc(x);
+        return `<div draggable="true" data-drag="${x.id}" data-a="${x.id}" class="absolute cursor-grab overflow-hidden rounded-lg border border-l-4 p-1.5 text-left text-xs leading-tight ${apKbCls(x.status)}" style="top:${top}px;height:${h}px;left:calc(${i.col * 100 / i.cols}% + 2px);width:calc(${100 / i.cols}% - 4px)"><b class="block truncate">${hm(x.starts_at)}–${hm(new Date(+day + i.e * 6e4))} · ${esc((x.clients && x.clients.name) || '—')}</b>${h >= 40 ? `<span class="block truncate opacity-80">${esc(apCar(x) || 'авто не вказано')}</span>` : ''}${h >= 70 && svc ? `<span class="mt-0.5 block truncate opacity-70">${esc(svc)}</span>` : ''}</div>`;
+      }).join('')}</div>`).join('');
+      return `<div class="rounded-2xl bg-card" style="min-width:calc(3.5rem + ${L.length} * 11rem)"><div class="grid border-b border-ink/10" style="${cols}"><div></div>${head}</div><div class="relative grid" style="${cols}"><div class="relative" style="height:${H}px">${hours}</div>${body}${nowLine}</div></div>`;
+    }
     function apKbRows(res) {
       const h = AP.kb.horizon, lane = AP.kb.lane, today = iso(new Date());
       const rows = apSearch(apFilter(AP.rows), AP.f.q).slice().sort((a, b) => +new Date(a.starts_at) - +new Date(b.starts_at)).filter(x => AP.f.status.length || (x.status !== 'cancelled' && x.status !== 'no_show'));
       const seg = (k, items, cur) => `<div class="inline-flex rounded-xl border border-ink/25 bg-white p-0.5">${items.map(([v, l]) => `<button type="button" data-kb="${k}" data-v="${v}" aria-pressed="${cur === v}" class="rounded-lg px-3 py-1.5 text-sm font-semibold ${cur === v ? 'bg-accent text-ink' : 'text-mist'}">${l}</button>`).join('')}</div>`;
       const nav = (k, t, l) => `<button type="button" data-kb="${k}" aria-label="${l}" class="rounded-xl border border-ink/25 bg-white px-3 py-1.5 text-sm font-semibold">${t}</button>`;
-      const bar = `<div class="mb-3 flex flex-wrap items-center gap-2">${seg('h', [['day', 'День'], ['week', 'Тиждень'], ['month', 'Місяць']], h)}<div class="flex items-center gap-1">${nav('prev', '‹', 'Назад')}${nav('today', 'Сьогодні', 'Сьогодні')}${nav('next', '›', 'Вперед')}</div><b class="px-1 first-letter:uppercase">${esc(kbLabel())}</b>${h === 'day' ? `<div class="ml-auto">${seg('l', [['box', 'Бокси'], ['master', 'Виконавці']], lane)}</div>` : ''}</div>`;
+      const bar = `<div class="mb-3 flex flex-wrap items-center gap-2">${seg('h', [['day', 'День'], ['week', 'Тиждень'], ['month', 'Місяць']], h)}<div class="flex items-center gap-1">${nav('prev', '‹', 'Назад')}${nav('today', 'Сьогодні', 'Сьогодні')}${nav('next', '›', 'Вперед')}</div><b class="px-1 first-letter:uppercase">${esc(kbLabel())}</b>${h === 'day' ? `<div class="ml-auto flex flex-wrap items-center gap-2">${seg('v', [['list', 'Колонки'], ['grid', 'Сітка']], AP.kb.layout)}${seg('l', [['box', 'Бокси'], ['master', 'Виконавці']], lane)}</div>` : ''}</div>`;
       let board;
       if (h === 'day') {
         const by = {}; rows.forEach(x => { const k = String((lane === 'box' ? x.box_id : x.master_id) || ''); (by[k] = by[k] || []).push(x); });
         const L = (lane === 'box' ? AP.boxes : AP.masters).map(l => [String(l.id), l.name]).concat([['', lane === 'box' ? 'Без боксу' : 'Без виконавця']]);
-        board = `<div class="grid gap-3" style="grid-template-columns:repeat(${L.length},minmax(14rem,1fr))">${L.map(([k, n]) => kbCol(k, esc(n), (by[k] || []).length, by[k] || [], false)).join('')}</div>`;
+        board = AP.kb.layout === 'grid' ? kbGrid(rows, L) : `<div class="grid gap-3" style="grid-template-columns:repeat(${L.length},minmax(14rem,1fr))">${L.map(([k, n]) => kbCol(k, esc(n), (by[k] || []).length, by[k] || [], false)).join('')}</div>`;
       } else {
         const [s, e] = kbRange(), days = []; for (let d = s; d < e; d = apAdd(d, 1)) days.push(d);
         const by = {}; rows.forEach(x => { const k = iso(x.starts_at); (by[k] = by[k] || []).push(x); });
