@@ -666,8 +666,8 @@
 
     @media print {
       @page {
-        size: A4;
-        margin: 12mm;
+        size: A4 landscape;
+        margin: 10mm;
       }
 
       body>*:not(#print-area) {
@@ -678,7 +678,7 @@
         display: block;
         color: #000;
         background: #fff;
-        font-size: 10.5pt;
+        font-size: 9pt;
       }
 
       #print-area h1 {
@@ -1320,7 +1320,7 @@
       let redraw = () => { };
       const eq = stockTab === 'eq';
       pageTools({ title: 'Склад', ph: eq ? 'Пошук обладнання' : 'Пошук: назва, артикул, бренд, постачальник', value: SQ.stock, add: () => eq ? openEquipment(null) : openMaterial(null), label: eq ? 'Прихід обладнання' : 'Новий матеріал', onSearch: v => { SQ.stock = v; redraw(); } },
-        `<div class="mb-4 mt-4 flex flex-wrap items-center gap-2 lg:mt-0">${[['mat', 'Матеріали'], ['eq', 'Обладнання']].map(([k, l]) => `<button data-st="${k}" class="rounded-full border px-4 py-2 text-sm ${stockTab === k ? 'border-accent bg-accent font-bold text-ink' : 'border-ink/25 text-mist'}">${l}</button>`).join('')}<span class="flex-1"></span>${eq ? '' : `<button id="s-inv" class="${SBTN}">Інвентаризація</button><button id="s-rev" class="${SBTN}">Аркуш ревізії</button>`}<button id="s-prn" class="${SBTN}">Друк</button></div><div id="sum" class="mb-4"></div><div id="list"></div>`);
+        `<div class="mb-4 mt-4 flex flex-wrap items-center gap-2 lg:mt-0">${[['mat', 'Матеріали'], ['eq', 'Обладнання']].map(([k, l]) => `<button data-st="${k}" class="rounded-full border px-4 py-2 text-sm ${stockTab === k ? 'border-accent bg-accent font-bold text-ink' : 'border-ink/25 text-mist'}">${l}</button>`).join('')}<span class="flex-1"></span>${eq ? `<button id="s-prn" class="${SBTN}">Друк</button>` : `<button id="s-inv" class="${SBTN}">Інвентаризація</button>`}</div><div id="sum" class="mb-4"></div><div id="list"></div>`);
       document.querySelectorAll('[data-st]').forEach(b => b.onclick = () => { stockTab = b.dataset.st; SQ.stock = ''; stockLow = false; stockExp = false; stockSort = { k: null, dir: 1 }; viewStock(); });
       if (eq) return viewEquipment(f => { redraw = f; });
       $('s-inv').onclick = openInventoryMenu;
@@ -1334,8 +1334,20 @@
       const draw = () => {
         const sq = SQ.stock.toLowerCase();
         shown = data.filter(m => (!sq || [m.name, m.sku, m.brand, m.supplier, m.color, m.category].join(' ').toLowerCase().includes(sq)) && (!stockLow || (m.active && stState(m) !== 'ok')) && (!stockExp || stExp(m.expires_at)));
-        $('sum').innerHTML = `<div class="grid grid-cols-2 gap-2 sm:grid-cols-4">${stTile('Вартість складу', stN(act.reduce((n, m) => n + stVal(m), 0), 0) + ' грн')}${stTile('Позицій', act.length)}${stTile('Критичний залишок', nCrit, nCrit)}${stTile('Термін ≤ 30 днів', nExp, nExp)}</div>
-      <div class="mt-2 flex flex-wrap gap-2">${chip('s-low', stockLow, `Лише критичний залишок (${nCrit})`)}${chip('s-exp', stockExp, `Лише термін ≤ 30 днів (${nExp})`)}</div>`;
+        const sumOpen = !stockLow && !stockExp ? (window._stockSumOpen ?? true) : true;
+        $('sum').innerHTML = `<div class="flex flex-wrap items-center gap-2">
+        <button id="s-sum-toggle" type="button" aria-expanded="${sumOpen}" class="${SBTN}">${sumOpen ? 'Сховати підсумки' : 'Показати підсумки'}</button>
+        ${chip('s-low', stockLow, `Лише критичний залишок (${nCrit})`)}${chip('s-exp', stockExp, `Лише термін ≤ 30 днів (${nExp})`)}
+      </div>
+      <div id="s-sum-cards" class="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-2 ${sumOpen ? '' : 'hidden'}">${stTile('Вартість складу', stN(act.reduce((n, m) => n + stVal(m), 0), 0) + ' грн')}${stTile('Позицій', act.length)}</div>`;
+        $('s-sum-toggle').onclick = () => {
+          const cards = $('s-sum-cards');
+          const next = cards.classList.contains('hidden');
+          cards.classList.toggle('hidden', !next);
+          window._stockSumOpen = next;
+          $('s-sum-toggle').setAttribute('aria-expanded', String(next));
+          $('s-sum-toggle').textContent = next ? 'Сховати підсумки' : 'Показати підсумки';
+        };
         $('s-low').onclick = () => { stockLow = !stockLow; draw(); };
         $('s-exp').onclick = () => { stockExp = !stockExp; draw(); };
         const old = $('list').firstElementChild, sl = old ? old.scrollLeft : 0, stp = old ? old.scrollTop : 0, rowH = m => stRow(cols, m, `data-m="${m.id}"`);
@@ -1344,18 +1356,17 @@
         else { const g = stGroups(shown), has = g.some(x => x.k); body = g.map(x => (has ? stGroupRow(cols.length, x.k || 'Без категорії', x.rows.length) : '') + x.rows.map(rowH).join('')).join(''); }
         const crit = shown.filter(m => m.active && stState(m) !== 'ok').length, FOOT = 'sticky bottom-0 z-20 border-t border-ink/15 bg-card px-3 py-2.5 font-semibold';
         const foot = `<tfoot><tr><td colspan="${cols.length - 1}" class="${FOOT}"><div class="sticky left-3 inline-flex flex-wrap items-center gap-x-5 gap-y-1">Разом: ${shown.length} поз.<span class="${crit ? 'text-accent-ink' : 'text-mist'}">Критичний залишок: ${crit}</span></div></td><td class="${FOOT} whitespace-nowrap text-right tabular-nums">${stN(shown.reduce((n, m) => n + stVal(m), 0))} грн</td></tr></tfoot>`;
-        $('list').innerHTML = shown.length ? stWrap(cols, { ...stockSort, on: true }, body, foot) + `<p class="mt-2 text-xs text-mist">К-сть = Залишок ÷ Обсяг упаковки (без обсягу упаковки показується «—»). Індикатор залишку: норма, низький (не більше мін. залишку), нуль, мінус. Термін: червоним прострочено, помаранчевим до 14 днів, сірим до 30 днів.</p>`
+        $('list').innerHTML = shown.length ? stWrap(cols, { ...stockSort, on: true }, body, foot) + `<p class="mt-2 pb-4 text-xs text-mist">К-сть = Залишок ÷ Обсяг упаковки (без обсягу упаковки показується «—»). Індикатор залишку: норма, низький (не більше мін. залишку), нуль, мінус. Термін: червоним прострочено, помаранчевим до 14 днів, сірим до 30 днів.</p>`
           : `<p class="text-mist">${data.length ? 'Нічого не знайдено.' : 'Матеріалів ще немає. Додайте перший.'}</p>`;
         const nw = $('list').firstElementChild; if (nw && nw.scrollTo) nw.scrollTo(sl, stp);
         document.querySelectorAll('[data-sort]').forEach(b => b.onclick = () => { const k = b.dataset.sort; stockSort = stockSort.k !== k ? { k, dir: 1 } : stockSort.dir > 0 ? { k, dir: -1 } : { k: null, dir: 1 }; draw(); });
         document.querySelectorAll('[data-m]').forEach(b => b.onclick = () => openMaterial(data.find(x => x.id == b.dataset.m))); };
-      $('s-prn').onclick = () => printStock(shown.filter(m => m.active));
-      $('s-rev').onclick = () => printInventory({ started_at: new Date() }, shown.filter(m => m.active).map(m => ({ ...m, material_id: m.id, book_qty: m.balance, avg_cost_uah: m.avg_cost, actual_qty: null })));
+
       redraw = draw; draw();
     }
     async function viewEquipment(setRedraw) {
       const { data, error } = await sb.from('equipment').select('*, boxes(name), masters(name)').order('name');
-      if (error) return $('list').textContent = 'Помилка: ' + error.message + ' (чи виконано inventory_equipment.sql?)';
+      if (error) return $('list').textContent = 'Помилка: ' + error.message + ' (чи виконано schema_state.sql?)';
       EQ_CATS = [...new Set(data.map(e => e.category).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'uk'));
       const live = data.filter(e => e.status !== 'written_off'), today = stLocal(Date.now()), soon = stLocal(Date.now() + 30 * 864e5);
       const nSoon = live.filter(e => e.warranty_until && e.warranty_until >= today && e.warranty_until <= soon).length, nRep = live.filter(e => e.status === 'repair').length;
@@ -1438,7 +1449,7 @@
     /* Інвентаризація: знімок залишків → друк аркуша → внесення факту → завершення (корекції в рухах) */
     async function openInventoryMenu() {
       const { data: ss, error } = await sb.from('inventory_sessions').select('*').order('started_at', { ascending: false }).limit(10);
-      if (error) { modal(`<div class="flex justify-between"><h2 class="text-xl font-bold">Інвентаризація</h2><button id="x" class="text-2xl leading-none text-mist" aria-label="Закрити">&times;</button></div><p class="mt-3 text-sm">Помилка: ${esc(error.message)} (чи виконано inventory_equipment.sql?)</p>`); return $('x').onclick = closeModal; }
+      if (error) { modal(`<div class="flex justify-between"><h2 class="text-xl font-bold">Інвентаризація</h2><button id="x" class="text-2xl leading-none text-mist" aria-label="Закрити">&times;</button></div><p class="mt-3 text-sm">Помилка: ${esc(error.message)} (чи виконано schema_state.sql?)</p>`); return $('x').onclick = closeModal; }
       const open = ss.find(x => x.status === 'open'); if (open) return openInventory(open);
       modal(`<div class="flex justify-between"><h2 class="text-xl font-bold">Інвентаризація</h2><button id="x" class="text-2xl leading-none text-mist" aria-label="Закрити">&times;</button></div>
   <p class="mt-2 text-sm text-mist">Система зафіксує поточні залишки. Роздрукуйте аркуш, порахуйте на складі й внесіть фактичні кількості. Після завершення різниця запишеться корекціями в рухи складу.</p>
@@ -1468,7 +1479,7 @@
       const body = g.map(x => (has ? stGroupRow(cols.length, x.k || 'Без категорії', x.rows.length) : '') + x.rows.map(l => stRow(cols, item(l))).join('')).join('') || `<tr><td colspan="${cols.length}" class="px-3 py-3 text-mist">Немає активних матеріалів.</td></tr>`;
       modal(`<div class="flex justify-between"><h2 class="text-xl font-bold">Інвентаризація від ${stDate(s.started_at)}${open ? '' : ' (завершено)'}</h2><button id="x" class="text-2xl leading-none text-mist" aria-label="Закрити">&times;</button></div>
   <p id="ip" class="mt-1 text-sm text-mist"></p>
-  <div class="mt-3 flex flex-wrap gap-2"><button id="i-prn" class="${SBTN}">Друк аркуша</button>${open ? `<button id="i-fin" class="${BTN}">Завершити</button><button id="i-del" class="${SBTN}">Скасувати інвентаризацію</button>` : ''}</div>
+  <div class="mt-3 flex flex-wrap gap-2"><button id="i-prn" type="button" aria-label="Друк аркуша" title="Друк аркуша" class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-accent text-ink transition hover:brightness-110"><svg width="20" height="20" ${svgAttr}><path d="M6 9V2h12v7"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg></button>${open ? `<button id="i-fin" class="${BTN}">Завершити</button><button id="i-del" class="${SBTN}">Скасувати інвентаризацію</button>` : ''}</div>
   <div class="mt-3">${stWrap(cols, {}, body, '', 'max-h-[60dvh]')}</div><p class="mt-2 text-xs text-mist">«Факт» вносьте в одиницях обліку, як у колонці «Облік (залишок)». «К-сть» (упаковки) лише для орієнтира.</p><p id="msg" class="mt-2 text-sm"></p>`, { boxClass: 'mx-auto my-4 max-w-6xl rounded-2xl bg-card p-5' });
       $('x').onclick = closeModal;
       const prog = () => { $('ip').textContent = `Пораховано ${lines.filter(l => l.actual_qty != null).length} з ${lines.length}.` + (open ? ' Внесене зберігається автоматично.' : ''); }; prog();
