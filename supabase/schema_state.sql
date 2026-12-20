@@ -2,7 +2,7 @@
 -- PostgreSQL database dump
 --
 
-\restrict uHgmg3W4FveZLHPjO6FvuWTsYMqFqbARehHbXKfZQ5aNCe9j0kfa74TBfN6eeHy
+\restrict tpYAQc4cNHdAtT5OBczZWX4G7LsodbkdDNd1Lgce2JIFfyQvdTShEzGnHdbdGTN
 
 -- Dumped from database version 17.12
 -- Dumped by pg_dump version 17.12
@@ -46,6 +46,63 @@ begin
   end if;
   new.duration_min := round(extract(epoch from (new.ends_at - new.starts_at)) / 60);
   return new;
+end $$;
+
+
+--
+-- Name: appt_stage_advance(uuid); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.appt_stage_advance(p_stage uuid) RETURNS jsonb
+    LANGUAGE plpgsql
+    SET search_path TO 'public'
+    AS $$
+declare s public.appointment_stages; nx public.appointment_stages; n timestamptz := now();
+begin
+  select * into s from public.appointment_stages where id = p_stage for update;
+  if not found then raise exception 'Етап не знайдено'; end if;
+  if s.status = 'done' then raise exception 'Етап уже завершено'; end if;
+  if s.status = 'planned' then
+    if exists (select 1 from public.appointment_stages where appointment_id = s.appointment_id and seq < s.seq and status <> 'done') then
+      raise exception 'Спершу завершіть попередні етапи';
+    end if;
+    update public.appointment_stages set status = 'in_progress', started_at = n where id = s.id;
+    update public.appointments set status = 'in_progress' where id = s.appointment_id and status in ('new', 'confirmed', 'waiting');
+    return jsonb_build_object('action', 'started');
+  end if;
+  update public.appointment_stages set status = 'done', finished_at = n where id = s.id;
+  select * into nx from public.appointment_stages where appointment_id = s.appointment_id and seq > s.seq order by seq limit 1;
+  if found then
+    update public.appointment_stages set status = 'in_progress', started_at = n where id = nx.id;
+    insert into public.timeline (client_id, kind, text, created_by)
+      select a.client_id, 'visit', 'Авто переведено: ' || coalesce(b1.name, 'без боксу') || ' → ' || coalesce(b2.name, 'без боксу'), auth.uid()
+        from public.appointments a
+        left join public.boxes b1 on b1.id = s.box_id
+        left join public.boxes b2 on b2.id = nx.box_id
+       where a.id = s.appointment_id and a.client_id is not null;
+    return jsonb_build_object('action', 'moved', 'to', nx.id);
+  end if;
+  update public.appointments set status = 'done' where id = s.appointment_id;
+  return jsonb_build_object('action', 'finished');
+end $$;
+
+
+--
+-- Name: appt_sync_from_stages(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.appt_sync_from_stages() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+declare a uuid := coalesce(new.appointment_id, old.appointment_id);
+begin
+  update public.appointments p
+     set starts_at = s.mn, ends_at = s.mx, box_id = c.box_id, master_id = c.master_id
+    from (select min(starts_at) as mn, max(ends_at) as mx from public.appointment_stages where appointment_id = a) s,
+         lateral (select box_id, master_id from public.appointment_stages where appointment_id = a
+                   order by (status = 'done'), seq * case when status = 'done' then -1 else 1 end limit 1) c
+   where p.id = a and s.mn is not null;
+  return null;
 end $$;
 
 
@@ -188,6 +245,29 @@ CREATE TABLE public.appointment_items (
     price numeric DEFAULT 0 NOT NULL,
     currency text DEFAULT 'UAH'::text NOT NULL,
     qty numeric DEFAULT 1 NOT NULL
+);
+
+
+--
+-- Name: appointment_stages; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.appointment_stages (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    appointment_id uuid NOT NULL,
+    seq integer NOT NULL,
+    kind text NOT NULL,
+    box_id bigint,
+    master_id bigint,
+    starts_at timestamp with time zone NOT NULL,
+    ends_at timestamp with time zone NOT NULL,
+    status text DEFAULT 'planned'::text NOT NULL,
+    started_at timestamp with time zone,
+    finished_at timestamp with time zone,
+    items text,
+    CONSTRAINT appointment_stages_kind_check CHECK ((kind = ANY (ARRAY['wet'::text, 'dry'::text, 'outdoor'::text]))),
+    CONSTRAINT appointment_stages_status_check CHECK ((status = ANY (ARRAY['planned'::text, 'in_progress'::text, 'done'::text]))),
+    CONSTRAINT appointment_stages_time_chk CHECK ((ends_at > starts_at))
 );
 
 
@@ -709,6 +789,9 @@ CREATE TABLE public.services (
     active boolean DEFAULT true NOT NULL,
     sort integer DEFAULT 0 NOT NULL,
     work_minutes integer,
+    box_kind text,
+    after_gap_min integer DEFAULT 0 NOT NULL,
+    CONSTRAINT services_box_kind_check CHECK (((box_kind IS NULL) OR (box_kind = ANY (ARRAY['wet'::text, 'dry'::text, 'outdoor'::text])))),
     CONSTRAINT services_currency_check CHECK ((currency = ANY (ARRAY['UAH'::text, 'USD'::text])))
 );
 
@@ -735,6 +818,7 @@ CREATE TABLE public.settings (
     id integer DEFAULT 1 NOT NULL,
     hourly_cost_uah numeric DEFAULT 0 NOT NULL,
     usd_rate numeric,
+    transfer_min integer DEFAULT 20 NOT NULL,
     CONSTRAINT settings_id_check CHECK ((id = 1))
 );
 
@@ -891,6 +975,22 @@ ALTER TABLE ONLY public.ad_spend
 
 ALTER TABLE ONLY public.appointment_items
     ADD CONSTRAINT appointment_items_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: appointment_stages appointment_stages_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.appointment_stages
+    ADD CONSTRAINT appointment_stages_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: appointment_stages appointment_stages_seq_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.appointment_stages
+    ADD CONSTRAINT appointment_stages_seq_key UNIQUE (appointment_id, seq);
 
 
 --
@@ -1216,6 +1316,34 @@ CREATE INDEX appt_items_appt_idx ON public.appointment_items USING btree (appoin
 
 
 --
+-- Name: appt_stages_appt_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX appt_stages_appt_idx ON public.appointment_stages USING btree (appointment_id);
+
+
+--
+-- Name: appt_stages_box_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX appt_stages_box_idx ON public.appointment_stages USING btree (box_id);
+
+
+--
+-- Name: appt_stages_master_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX appt_stages_master_idx ON public.appointment_stages USING btree (master_id);
+
+
+--
+-- Name: appt_stages_starts_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX appt_stages_starts_idx ON public.appointment_stages USING btree (starts_at);
+
+
+--
 -- Name: cars_client_idx; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -1298,6 +1426,13 @@ CREATE TRIGGER appt_fill_end BEFORE INSERT OR UPDATE ON public.appointments FOR 
 
 
 --
+-- Name: appointment_stages appt_sync_from_stages; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER appt_sync_from_stages AFTER INSERT OR DELETE OR UPDATE ON public.appointment_stages FOR EACH ROW EXECUTE FUNCTION public.appt_sync_from_stages();
+
+
+--
 -- Name: leads lead_created; Type: TRIGGER; Schema: public; Owner: -
 --
 
@@ -1318,6 +1453,30 @@ ALTER TABLE ONLY public.appointment_items
 
 ALTER TABLE ONLY public.appointment_items
     ADD CONSTRAINT appointment_items_service_id_fkey FOREIGN KEY (service_id) REFERENCES public.services(id);
+
+
+--
+-- Name: appointment_stages appointment_stages_appointment_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.appointment_stages
+    ADD CONSTRAINT appointment_stages_appointment_id_fkey FOREIGN KEY (appointment_id) REFERENCES public.appointments(id) ON DELETE CASCADE;
+
+
+--
+-- Name: appointment_stages appointment_stages_box_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.appointment_stages
+    ADD CONSTRAINT appointment_stages_box_id_fkey FOREIGN KEY (box_id) REFERENCES public.boxes(id) ON DELETE SET NULL;
+
+
+--
+-- Name: appointment_stages appointment_stages_master_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.appointment_stages
+    ADD CONSTRAINT appointment_stages_master_id_fkey FOREIGN KEY (master_id) REFERENCES public.masters(id) ON DELETE SET NULL;
 
 
 --
@@ -1589,6 +1748,12 @@ ALTER TABLE public.ad_spend ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.appointment_items ENABLE ROW LEVEL SECURITY;
 
 --
+-- Name: appointment_stages; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.appointment_stages ENABLE ROW LEVEL SECURITY;
+
+--
 -- Name: appointments; Type: ROW SECURITY; Schema: public; Owner: -
 --
 
@@ -1760,6 +1925,13 @@ CREATE POLICY "лише команда" ON public.appointment_items TO authentic
 
 
 --
+-- Name: appointment_stages лише команда; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY "лише команда" ON public.appointment_stages TO authenticated USING (public.is_staff()) WITH CHECK (public.is_staff());
+
+
+--
 -- Name: appointments лише команда; Type: POLICY; Schema: public; Owner: -
 --
 
@@ -1924,5 +2096,5 @@ CREATE POLICY "лише команда" ON public.timeline TO authenticated USIN
 -- PostgreSQL database dump complete
 --
 
-\unrestrict uHgmg3W4FveZLHPjO6FvuWTsYMqFqbARehHbXKfZQ5aNCe9j0kfa74TBfN6eeHy
+\unrestrict tpYAQc4cNHdAtT5OBczZWX4G7LsodbkdDNd1Lgce2JIFfyQvdTShEzGnHdbdGTN
 
