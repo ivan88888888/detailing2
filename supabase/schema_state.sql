@@ -2,7 +2,7 @@
 -- PostgreSQL database dump
 --
 
-\restrict 8T5WexN8jjxmUz0c5zZX9rrBz3vh3yePnYsozpSdLNLd78ccFsqwSMimpo7l09t
+\restrict z1p8NjXFf0mu0pduFcv5PLAWrVUVrES7OrviHzmjXx2AlpdLkpkffKMBR0lLPcE
 
 -- Dumped from database version 17.12
 -- Dumped by pg_dump version 17.12
@@ -747,6 +747,22 @@ CREATE TABLE public.orders (
 
 
 --
+-- Name: service_class_prices; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.service_class_prices (
+    service_id bigint NOT NULL,
+    car_class text NOT NULL,
+    price_from numeric,
+    work_minutes integer,
+    duration_text text,
+    CONSTRAINT service_class_prices_car_class_check CHECK ((car_class = ANY (ARRAY['Кросовер'::text, 'Позашляховик'::text]))),
+    CONSTRAINT service_class_prices_price_from_check CHECK (((price_from IS NULL) OR (price_from >= (0)::numeric))),
+    CONSTRAINT service_class_prices_work_minutes_check CHECK (((work_minutes IS NULL) OR (work_minutes >= 0)))
+);
+
+
+--
 -- Name: service_norms; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -791,6 +807,8 @@ CREATE TABLE public.services (
     work_minutes integer,
     box_kind text,
     after_gap_min integer DEFAULT 0 NOT NULL,
+    variant text,
+    image_path text,
     CONSTRAINT services_box_kind_check CHECK (((box_kind IS NULL) OR (box_kind = ANY (ARRAY['wet'::text, 'dry'::text, 'outdoor'::text])))),
     CONSTRAINT services_currency_check CHECK ((currency = ANY (ARRAY['UAH'::text, 'USD'::text])))
 );
@@ -819,6 +837,9 @@ CREATE TABLE public.settings (
     hourly_cost_uah numeric DEFAULT 0 NOT NULL,
     usd_rate numeric,
     transfer_min integer DEFAULT 20 NOT NULL,
+    class_coef_cross numeric DEFAULT 1 NOT NULL,
+    class_coef_suv numeric DEFAULT 1 NOT NULL,
+    CONSTRAINT settings_class_coef_check CHECK (((class_coef_cross > (0)::numeric) AND (class_coef_suv > (0)::numeric))),
     CONSTRAINT settings_id_check CHECK ((id = 1))
 );
 
@@ -1207,6 +1228,14 @@ ALTER TABLE ONLY public.order_photos
 
 ALTER TABLE ONLY public.orders
     ADD CONSTRAINT orders_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: service_class_prices service_class_prices_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.service_class_prices
+    ADD CONSTRAINT service_class_prices_pkey PRIMARY KEY (service_id, car_class);
 
 
 --
@@ -1680,6 +1709,14 @@ ALTER TABLE ONLY public.orders
 
 
 --
+-- Name: service_class_prices service_class_prices_service_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.service_class_prices
+    ADD CONSTRAINT service_class_prices_service_id_fkey FOREIGN KEY (service_id) REFERENCES public.services(id) ON DELETE CASCADE;
+
+
+--
 -- Name: service_norms service_norms_material_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -1860,6 +1897,12 @@ ALTER TABLE public.order_photos ENABLE ROW LEVEL SECURITY;
 --
 
 ALTER TABLE public.orders ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: service_class_prices; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.service_class_prices ENABLE ROW LEVEL SECURITY;
 
 --
 -- Name: service_norms; Type: ROW SECURITY; Schema: public; Owner: -
@@ -2051,6 +2094,13 @@ CREATE POLICY "лише команда" ON public.orders TO authenticated USING 
 
 
 --
+-- Name: service_class_prices лише команда; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY "лише команда" ON public.service_class_prices TO authenticated USING (public.is_staff()) WITH CHECK (public.is_staff());
+
+
+--
 -- Name: service_norms лише команда; Type: POLICY; Schema: public; Owner: -
 --
 
@@ -2096,5 +2146,5 @@ CREATE POLICY "лише команда" ON public.timeline TO authenticated USIN
 -- PostgreSQL database dump complete
 --
 
-\unrestrict 8T5WexN8jjxmUz0c5zZX9rrBz3vh3yePnYsozpSdLNLd78ccFsqwSMimpo7l09t
+\unrestrict z1p8NjXFf0mu0pduFcv5PLAWrVUVrES7OrviHzmjXx2AlpdLkpkffKMBR0lLPcE
 
