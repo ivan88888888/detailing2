@@ -392,10 +392,11 @@
       }
 
       #view[data-view="price"] #list {
-        display: grid;
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-        gap: 1.5rem;
-        align-items: start;
+        display: block;
+      }
+
+      #view[data-view="price"] #list>section+section {
+        margin-top: 1.5rem;
       }
 
       #view[data-view="stats"] #st {
@@ -656,6 +657,96 @@
       #mod:has(#sf2),
       .app-toggle {
         transition: none;
+      }
+    }
+
+    /* Друк прайсу для клієнта: A4 портрет, 4 колонки */
+    @media print {
+      @page pp {
+        size: A4 portrait;
+        margin: 14mm;
+      }
+
+      #print-area.pp {
+        page: pp;
+        font-family: Montserrat, system-ui, sans-serif;
+        font-size: 11pt;
+      }
+
+      #print-area.pp h1 {
+        margin: 0;
+        font-size: 22pt;
+        font-weight: 800;
+      }
+
+      #print-area.pp .sub {
+        margin: 2px 0 10px;
+        color: #444;
+      }
+
+      #print-area.pp table {
+        width: 100%;
+        table-layout: fixed;
+        margin-top: 6px;
+      }
+
+      #print-area.pp td,
+      #print-area.pp th {
+        font-size: 10pt;
+        white-space: normal;
+        overflow-wrap: anywhere;
+      }
+
+      #print-area.pp th,
+      #print-area.pp td {
+        border: 0;
+        border-bottom: .5pt solid #bbb;
+        padding: 4px 6px;
+        vertical-align: top;
+      }
+
+      #print-area.pp thead {
+        display: table-header-group;
+      }
+
+      #print-area.pp thead th {
+        background: none;
+        border-bottom: 1.5pt solid #000;
+        font-size: 9pt;
+      }
+
+      #print-area.pp tr.g th {
+        background: #eee;
+        padding-top: 8px;
+        font-size: 11pt;
+        border-bottom: .5pt solid #999;
+      }
+
+      #print-area.pp tr {
+        break-inside: avoid;
+      }
+
+      #print-area.pp tr.g {
+        break-after: avoid;
+      }
+
+      #print-area.pp .v {
+        color: #444;
+      }
+
+      #print-area.pp .n,
+      #print-area.pp .t {
+        white-space: normal;
+      }
+
+      #print-area.pp .n {
+        text-align: right;
+      }
+
+      #print-area.pp .foot {
+        margin-top: 10px;
+        font-size: 9pt;
+        color: #444;
       }
     }
 
@@ -929,6 +1020,7 @@
       stock: ico('<path d="M21 8l-9-5-9 5v8l9 5 9-5zM3 8l9 5 9-5M12 13v8"/>'),
       price: ico('<path d="M12 2H2v10l9.3 9.3a2.4 2.4 0 0 0 3.4 0l6.6-6.6a2.4 2.4 0 0 0 0-3.4z"/><path d="M7 7h.01"/>'),
       stats: ico('<path d="M3 3v18h18M8 17v-4M13 17V7M18 17V9"/>'),
+      reports: ico('<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6M8 13h8M8 17h5"/>'),
       loyalty: ico('<rect x="3" y="8" width="18" height="4" rx="1"/><path d="M12 8v13M5 12v9h14v-9M7.5 8a2.5 2.5 0 0 1 0-5C11 3 12 8 12 8s1-5 4.5-5a2.5 2.5 0 0 1 0 5"/>'),
       out: ico('<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/>')
     };
@@ -957,15 +1049,16 @@
         ['today', 'Сьогодні', ICO.today],
         ['leads', 'Ліди', ICO.leads],
         ['chat', 'Чати', ICO.chat],
+        ['price', 'Прайс', ICO.price],
         ['cal', 'Записи', ICO.cal],
-        ['clients', 'Клієнти', ICO.clients],
-        ['orders', 'Замовлення', ICO.orders]
+        ['orders', 'Замовлення', ICO.orders],
+        ['clients', 'Клієнти', ICO.clients]
       ];
       const extraTabs = [
+        ['loyalty', 'Лояльність', ICO.loyalty],
         ['stock', 'Склад', ICO.stock],
-        ['price', 'Прайс', ICO.price],
-        ['stats', 'Аналітика', ICO.stats],
-        ['loyalty', 'Лояльність', ICO.loyalty]
+        ['reports', 'Звіти', ICO.reports],
+        ['stats', 'Аналітика', ICO.stats]
       ];
       const isExtraActive = extraTabs.some(([k]) => k === tab);
       const title = [...mainTabs, ...extraTabs].find(([k]) => k === tab)[1];
@@ -1018,7 +1111,7 @@
       document.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { closeMore(); tab = b.dataset.tab; try { localStorage.setItem(TAB_KEY, tab); } catch (e) { } render(); });
       unreadBadge();
       $('out').onclick = async () => { closeMore(); await sb.auth.signOut(); login(); };
-      ({ today: viewToday, leads: viewLeads, chat: viewChat, clients: viewClients, cal: viewCal, orders: viewOrders, price: viewPrice, stock: viewStock, stats: viewStats, loyalty: viewLoyalty })[tab]();
+      ({ today: viewToday, leads: viewLeads, chat: viewChat, clients: viewClients, cal: viewCal, orders: viewOrders, price: viewPrice, reports: viewReports, stock: viewStock, stats: viewStats, loyalty: viewLoyalty })[tab]();
     }
     function modal(html, opts = {}) {
       closeModal(); const d = document.createElement('div'); d.id = 'mod';
@@ -1042,13 +1135,26 @@
     /* ===== Ліди ===== */
     /* Шапка розділу: на ПК пошук і кругла «+» біля правого краю верхньої панелі, на телефоні — у самому розділі */
     const SQ = { leads: '', orders: '', stock: '', price: '' };
+    /* Випадаюче меню під «+» (лише для розділів, що передали o.menu) */
+    function pageMenu(btn, items) {
+      const old = $('pmenu'); if (old) return old._off();
+      const r = btn.getBoundingClientRect(), m = document.createElement('div'); m.id = 'pmenu'; m.setAttribute('role', 'menu');
+      m.className = 'fixed z-[60] min-w-[14rem] rounded-2xl border border-ink/15 bg-white p-1.5 shadow-2xl'; m.style.top = (r.bottom + 6) + 'px'; m.style.right = Math.max(8, innerWidth - r.right) + 'px';
+      m.innerHTML = items.map((x, i) => `<button type="button" role="menuitem" data-mi="${i}" class="flex w-full items-center rounded-xl px-4 py-3 text-left text-sm font-semibold hover:bg-canvas">${esc(x.label)}</button>`).join('');
+      const off = () => { m.remove(); document.removeEventListener('pointerdown', out, true); document.removeEventListener('keydown', key, true); };
+      const out = e => { if (!m.contains(e.target) && !btn.contains(e.target)) off(); }, key = e => { if (e.key === 'Escape') { e.stopPropagation(); off(); } };
+      m._off = off; m.onclick = e => { const b = e.target.closest('[data-mi]'); if (!b) return; off(); items[+b.dataset.mi].fn(); };
+      document.body.append(m); document.addEventListener('pointerdown', out, true); document.addEventListener('keydown', key, true); m.querySelector('button').focus();
+    }
     function pageTools(o, rest) {
       const search = cls => `<label class="relative block ${cls}"><span class="sr-only">Пошук</span><svg class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-mist" width="16" height="16" ${svgAttr}><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg><input data-pq type="search" value="${esc(o.value)}" placeholder="${esc(o.ph)}" autocomplete="off" class="h-10 w-full rounded-xl border border-ink/25 bg-white pl-9 pr-3 text-sm placeholder:text-mist/80 focus:border-accent focus:outline-none"></label>`;
       const add = o.add ? `<button type="button" data-padd aria-label="${esc(o.label)}" title="${esc(o.label)}" class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-accent text-ink transition hover:brightness-110"><svg width="20" height="20" ${svgAttr}><path d="M12 5v14M5 12h14"/></svg></button>` : '';
-      $('view').innerHTML = `<div class="flex items-center justify-between gap-3 lg:hidden"><h1 class="text-2xl font-extrabold">${o.title}</h1>${add}</div><div class="mt-3 lg:hidden">${search('w-full')}</div>${rest}`;
+      const extra = (o.tools || []).map(x => `<button type="button" data-ptool="${x.k}" aria-label="${esc(x.label)}" title="${esc(x.label)}" class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-ink/25 bg-white text-ink transition hover:bg-canvas"><svg width="20" height="20" ${svgAttr}>${x.icon}</svg></button>`).join(''), grp = extra ? `<div class="flex items-center gap-2">${extra}${add}</div>` : add;
+      $('view').innerHTML = `<div class="flex items-center justify-between gap-3 lg:hidden"><h1 class="text-2xl font-extrabold">${o.title}</h1>${grp}</div><div class="mt-3 lg:hidden">${search('w-full')}</div>${rest}`;
       const inner = document.querySelector('.app-top-inner');
-      if (inner) { inner.querySelectorAll('[data-ptools]').forEach(x => x.remove()); inner.insertAdjacentHTML('beforeend', `<div data-ptools class="flex items-center gap-3">${search('w-64 xl:w-80')}${add}</div>`); }
-      document.querySelectorAll('[data-padd]').forEach(b => b.onclick = o.add || null);
+      if (inner) { inner.querySelectorAll('[data-ptools]').forEach(x => x.remove()); inner.insertAdjacentHTML('beforeend', `<div data-ptools class="flex items-center gap-3">${search('w-64 xl:w-80')}${grp}</div>`); }
+      document.querySelectorAll('[data-padd]').forEach(b => b.onclick = o.menu ? () => pageMenu(b, o.menu) : (o.add || null));
+      document.querySelectorAll('[data-ptool]').forEach(b => b.onclick = () => { const x = (o.tools || []).find(y => y.k === b.dataset.ptool); if (x) x.fn(); });
       let t; document.querySelectorAll('[data-pq]').forEach(inp => inp.oninput = e => {
         const v = e.target.value; document.querySelectorAll('[data-pq]').forEach(x => { if (x !== inp) x.value = v; });
         clearTimeout(t); t = setTimeout(() => o.onSearch(v.trim()), 200);
@@ -1520,35 +1626,258 @@ ${sec('Згоди')}${chk('cp', 'Клієнт дав згоду на оброб�
       $('nf2').onsubmit = async e => { e.preventDefault(); await sb.from('timeline').insert({ client_id: id, kind: 'note', text: e.target.t.value.trim(), created_by: me.id }); openClient(id); };
     }
 
+    /* ===== Звіти (новий розділ, поки порожній) ===== */
+    function viewReports() {
+      $('view').innerHTML = '<h1 class="text-2xl font-extrabold lg:hidden">Звіти</h1><p class="mt-4 rounded-2xl bg-card p-5 text-mist lg:mt-0">Розділ «Звіти» поки порожній. Скажіть, які звіти потрібні, і я їх додам.</p>';
+    }
+
     /* ===== Прайс ===== */
     let services = [];
     async function loadServices() { const { data } = await sb.from('services').select('*').order('sort'); services = data || []; return services; }
+    /* Назва / «Якість-варіант». Якщо міграцію price_profitability.sql ще не виконано, варіант береться зі скобок у назві */
+    const SV_CLS = ['Седан', 'Кросовер', 'Позашляховик'], SV_LOW = 30;
+    /* Порядок блоків: Мийка, Хімчистка, Полірування, Обклеювання, Додаткові послуги; решта в кінці */
+    const SV_CATS = [/мийк/i, /хімчист/i, /полір/i, /обкле|плівк|антигравій/i, /додатк/i];
+    const svCatRank = c => { const i = SV_CATS.findIndex(r => r.test(c)); return i < 0 ? SV_CATS.length : i; };
+    const svCatSort = en => en.map((e, i) => [e, i]).sort((a, b) => svCatRank(a[0][0]) - svCatRank(b[0][0]) || a[1] - b[1]).map(x => x[0]);
+    const svHasNew = () => !services.length || 'variant' in services[0];
+    const svSplit = n => { const m = String(n || '').match(/^(.*\S)\s*\(([^()]*)\)\s*$/); return m ? { name: m[1].trim(), variant: m[2].trim() } : { name: String(n || '').trim(), variant: '' }; };
+    const svBase = s => 'variant' in s ? s.name : svSplit(s.name).name;
+    const svVar = s => 'variant' in s ? (s.variant || '') : svSplit(s.name).variant;
+    /* Повна назва для запису/замовлення: «Назва (варіант)», як було до розділення */
+    const svFull = s => 'variant' in s && s.variant ? `${s.name} (${s.variant})` : s.name;
+    const svN = n => Math.round(n).toLocaleString('uk-UA');
+    const svMinTxt = m => { m = Math.round(m); if (!(m > 0)) return ''; const h = Math.floor(m / 60), r = m % 60; return (h ? h + ' год' : '') + (h && r ? ' ' : '') + (r ? r + ' хв' : ''); };
+    const svParseDur = v => { const t = String(v || '').toLowerCase().replace(/,/g, '.'), num = x => parseFloat(x) || 0, h = t.match(/(\d+(?:\.\d+)?)(?:\s*[-–—]\s*(\d+(?:\.\d+)?))?\s*(?:год|h)/), m = t.match(/(\d+)(?:\s*[-–—]\s*(\d+))?\s*(?:хв|min)/); return Math.round((h ? Math.max(num(h[1]), num(h[2])) * 60 : 0) + (m ? Math.max(num(m[1]), num(m[2])) : 0)); };
+
+    /* Дані для собівартості: норми, середня ціна матеріалів, вартість години, курс $, коефіцієнти класів, власні ціни класів */
+    const SV = { nm: {}, mat: {}, hourly: 0, usd: 0, k: { 'Кросовер': 1, 'Позашляховик': 1 }, cp: {} };
+    async function loadSvData() {
+      const [n, m, c, p] = await Promise.all([sb.from('service_norms').select('service_id,material_id,qty'), sb.from('v_stock').select('id,avg_cost'), sb.from('settings').select('*').eq('id', 1).maybeSingle(), sb.from('service_class_prices').select('*')]);
+      SV.nm = {}; (n.data || []).forEach(x => (SV.nm[x.service_id] = SV.nm[x.service_id] || []).push(x));
+      SV.mat = Object.fromEntries((m.data || []).map(x => [x.id, +x.avg_cost || 0]));
+      const cfg = c.data || {}; SV.hourly = +cfg.hourly_cost_uah || 0; SV.usd = +cfg.usd_rate || 0;
+      SV.k = { 'Кросовер': +cfg.class_coef_cross || 1, 'Позашляховик': +cfg.class_coef_suv || 1 };
+      SV.cp = {}; (p.data || []).forEach(x => SV.cp[x.service_id + '|' + x.car_class] = x);
+    }
+    const svK = cls => SV.k[cls] || 1, svOv = (s, cls) => SV.cp[s.id + '|' + cls];
+    const svSame = (s, cls) => cls === 'Седан' || (!svOv(s, cls) && svK(cls) === 1);
+    /* Ціна для класу: власна, інакше базова × коефіцієнт (UAH до 10 грн, $ до 1) */
+    const svPrice = (s, cls) => { if (s.price_from == null) return null; const o = svOv(s, cls); if (o && o.price_from != null) return +o.price_from; const v = +s.price_from * svK(cls); return cls === 'Седан' || svK(cls) === 1 ? v : s.currency === 'USD' ? Math.round(v) : Math.round(v / 10) * 10; };
+    const svWork = (s, cls) => { const o = svOv(s, cls); if (o && o.work_minutes != null) return +o.work_minutes; return s.work_minutes == null ? 0 : +s.work_minutes * svK(cls); };
+    const svDur = (s, cls) => { const o = svOv(s, cls); if (o) { const m = svParseDur(o.duration_text); if (m) return m; if (o.work_minutes != null) return +o.work_minutes; } const b = svParseDur(s.duration_text) || +s.work_minutes || 0; return Math.round(b * svK(cls) / 5) * 5; };
+    const svTimeTxt = (s, cls) => { const o = svOv(s, cls); if (o && o.duration_text) return o.duration_text; if (svSame(s, cls)) return s.duration_text || svMinTxt(s.work_minutes); return svMinTxt(svDur(s, cls)) || s.duration_text || ''; };
+    const svPriceTxt = (s, cls) => { const u = s.currency === 'USD' ? ' $' : ' грн'; if (svSame(s, cls)) return s.price_text || (s.price_from != null ? 'від ' + svN(+s.price_from) + u : ''); const p = svPrice(s, cls); return p == null ? (s.price_text || '') : 'від ' + svN(p) + u; };
+    const svCost = (s, cls) => { const mat = (SV.nm[s.id] || []).reduce((a, x) => a + (+x.qty || 0) * (SV.mat[x.material_id] || 0), 0) * svK(cls), w = svWork(s, cls), lab = w / 60 * SV.hourly; return { mat, lab, total: mat + lab, norms: (SV.nm[s.id] || []).length, work: w }; };
+    const svMargin = (s, cls) => { const p = svPrice(s, cls), r = s.currency === 'USD' ? SV.usd : 1; if (!(p > 0) || !r) return null; const rev = p * r, c = svCost(s, cls); return { rev, cost: c, m: rev - c.total, pct: (rev - c.total) / rev * 100 }; };
+    const svMarCls = p => p < 0 ? 'text-red-700' : p < SV_LOW ? 'text-accent-ink' : 'text-emerald-700';
+
+    /* Фото послуг (приватне сховище service-images) */
+    const SV_IMG = {};
+    async function svImgs(paths) {
+      const need = [...new Set(paths.filter(p => p && !SV_IMG[p]))]; if (!need.length) return;
+      try { const { data } = await sb.storage.from('service-images').createSignedUrls(need, 3600); (data || []).forEach(x => { if (x.signedUrl) SV_IMG[x.path] = x.signedUrl; }); } catch (e) { }
+    }
+    const svThumb = s => SV_IMG[s.image_path]
+      ? `<img src="${esc(SV_IMG[s.image_path])}" data-zoom="${esc(SV_IMG[s.image_path])}" data-cap="${esc(svFull(s))}" alt="" loading="lazy" class="h-10 w-10 cursor-zoom-in rounded-lg bg-canvas object-cover">`
+      : `<span class="flex h-10 w-10 items-center justify-center rounded-lg bg-canvas text-sm font-bold text-mist" aria-hidden="true">${esc(String(svBase(s) || '?').trim().charAt(0).toUpperCase())}</span>`;
+
+    const PRC = { cls: 'Седан' };
+    const SV_ICO_PRINT = '<path d="M6 9V2h12v7"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/>';
+    const SV_ICO_CALC = '<rect x="4" y="2" width="16" height="20" rx="2"/><path d="M8 6h8M16 14v4M16 10h.01M12 10h.01M8 10h.01M12 14h.01M8 14h.01M12 18h.01M8 18h.01"/>';
+
+    const svMarCell = (s, cls) => {
+      const g = svMargin(s, cls), c = g ? g.cost : svCost(s, cls), w = [];
+      if (!c.norms) w.push('немає норм'); if (!c.work) w.push('немає хв');
+      const warn = w.length ? `<span class="mt-0.5 block text-xs font-semibold text-accent-ink">${w.join(', ')}</span>` : '';
+      if (!g) return `<span class="text-mist">${s.currency === 'USD' && !SV.usd ? 'немає курсу $' : '—'}</span>${warn}`;
+      return `<span class="font-semibold ${svMarCls(g.pct)}">${g.m < 0 ? '−' : '+'}${svN(Math.abs(g.m))} грн · ${Math.round(g.pct)}%</span>${warn}`;
+    };
+    const svCostCell = (s, cls) => { const c = svCost(s, cls); return c.total > 0 ? `<span title="Матеріали ${svN(c.mat)} грн + робота ${svN(c.lab)} грн">${svN(c.total)} грн</span>` : '<span class="text-mist">—</span>'; };
+    const svSummary = (a, cls) => { const ms = a.map(s => svMargin(s, cls)).filter(Boolean), nn = a.filter(s => !svCost(s, cls).norms).length; return `Послуг: ${a.length} · середня маржа: ${ms.length ? Math.round(ms.reduce((x, g) => x + g.pct, 0) / ms.length) + '%' : '—'} · без норм: ${nn}`; };
+
     async function viewPrice() {
       let redraw = () => { };
-      pageTools({ title: 'Прайс', ph: 'Пошук послуги', value: SQ.price, add: () => editService(null), label: 'Нова послуга', onSearch: v => { SQ.price = v; redraw(); } }, '<div id="list" class="mt-4 space-y-5 lg:mt-0"></div>'); await loadServices();
-      const draw = () => { const sq = SQ.price.toLowerCase(), by = {}; services.filter(s => !sq || [s.name, s.category, s.price_text].join(' ').toLowerCase().includes(sq)).forEach(s => (by[s.category] = by[s.category] || []).push(s));
-      $('list').innerHTML = Object.entries(by).map(([c, a]) => `<section><h2 class="mb-2 font-bold text-mist">${esc(c)}</h2><div class="space-y-1">${a.map(s => `<button data-s="${s.id}" class="flex w-full items-start justify-between gap-3 rounded-xl bg-card px-4 py-3 text-left text-sm ${s.active ? '' : 'opacity-60'}"><span class="min-w-0 flex-1 break-words">${esc(s.name)}</span><span class="max-w-[52%] shrink-0 text-right break-words text-mist">${esc(s.price_text || '')}${s.return_interval_days ? '<br>повернення ' + s.return_interval_days + ' дн.' : ''}</span></button>`).join('')}</div></section>`).join('') || '<p class="text-mist">Нічого не знайдено.</p>';
-      document.querySelectorAll('[data-s]').forEach(b => b.onclick = () => editService(services.find(x => x.id == b.dataset.s))); };
-      redraw = draw; draw();
+      pageTools({
+        title: 'Прайс', ph: 'Пошук послуги', value: SQ.price, add: () => editService(null), label: 'Нова послуга',
+        tools: [{ k: 'print', label: 'Друк прайсу для клієнта', icon: SV_ICO_PRINT, fn: printPrice }, { k: 'calc', label: 'Калькулятор прорахунку', icon: SV_ICO_CALC, fn: () => openPriceCalc() }],
+        onSearch: v => { SQ.price = v; redraw(); }
+      }, '<div id="pcls" class="mt-4 lg:mt-0"></div><div id="list" class="mt-2 space-y-6"></div>');
+      await Promise.all([loadServices(), loadSvData()]); await svImgs(services.map(s => s.image_path));
+      const th = (t, cls = '') => `<th scope="col" class="whitespace-nowrap border-b border-r border-ink/15 bg-[#F0F1F3] px-3 py-2.5 text-left text-xs font-bold text-mist ${cls}">${t}</th>`;
+      const bar = () => { $('pcls').innerHTML = `<div class="mb-4 flex flex-wrap items-center gap-2"><span class="text-sm text-mist">Клас авто для ціни, часу й собівартості:</span>${SV_CLS.map(c => `<button type="button" data-pc="${c}" aria-pressed="${PRC.cls === c}" class="rounded-full border px-4 py-2 text-sm ${PRC.cls === c ? 'border-accent bg-accent font-bold text-ink' : 'border-ink/25 text-mist'}">${c}</button>`).join('')}<button type="button" id="pckf" class="ml-auto text-sm text-mist underline">Коефіцієнти класів</button></div>`; $('pckf').onclick = classCoefs; document.querySelectorAll('[data-pc]').forEach(b => b.onclick = () => { PRC.cls = b.dataset.pc; bar(); draw(); }); };
+      const draw = () => {
+        const sq = SQ.price.toLowerCase(), cls = PRC.cls, by = {};
+        services.filter(s => !sq || [svFull(s), s.category, s.price_text].join(' ').toLowerCase().includes(sq)).forEach(s => (by[s.category] = by[s.category] || []).push(s));
+        const row = s => `<tr data-s="${s.id}" tabindex="0" class="group cursor-pointer ${s.active ? '' : 'opacity-60'}">
+  <td class="sticky left-0 z-[5] w-14 min-w-[56px] border-b border-r border-ink/10 bg-white p-2 group-hover:bg-[#F7F7F8]">${svThumb(s)}</td>
+  <td class="sticky left-14 z-[5] min-w-[16rem] border-b border-r border-ink/10 bg-white px-3 py-2 shadow-[1px_0_0_#E3E4E6] group-hover:bg-[#F7F7F8]"><span class="font-semibold">${esc(svBase(s))}</span>${s.active ? '' : '<span class="ml-2 text-xs text-mist">вимкнено</span>'}</td>
+  <td class="min-w-[10rem] border-b border-r border-ink/10 px-3 py-2 text-mist">${esc(svVar(s)) || '—'}</td>
+  <td class="whitespace-nowrap border-b border-r border-ink/10 px-3 py-2">${esc(svTimeTxt(s, cls)) || '<span class="text-mist">—</span>'}</td>
+  <td class="whitespace-nowrap border-b border-r border-ink/10 px-3 py-2 tabular-nums">${esc(svPriceTxt(s, cls)) || '<span class="text-mist">—</span>'}${s.return_interval_days ? `<span class="block text-xs text-mist">повернення ${s.return_interval_days} дн.</span>` : ''}</td>
+  <td class="whitespace-nowrap border-b border-r border-ink/10 px-3 py-2 tabular-nums">${svCostCell(s, cls)}</td>
+  <td class="whitespace-nowrap border-b border-ink/10 px-3 py-2 tabular-nums">${svMarCell(s, cls)}</td></tr>`;
+        const card = s => `<div data-s="${s.id}" role="button" tabindex="0" class="block w-full rounded-2xl bg-card p-3 text-left ${s.active ? '' : 'opacity-60'}"><div class="flex items-start gap-3">${svThumb(s)}<div class="min-w-0 flex-1"><div class="break-words font-semibold">${esc(svBase(s))}</div>${svVar(s) ? `<div class="text-xs text-mist">${esc(svVar(s))}</div>` : ''}</div><div class="shrink-0 text-right text-sm tabular-nums">${esc(svPriceTxt(s, cls))}</div></div><div class="mt-2 flex flex-wrap items-baseline gap-x-4 gap-y-1 text-xs text-mist"><span>Час: ${esc(svTimeTxt(s, cls)) || '—'}</span><span>Собівартість: ${svCostCell(s, cls)}</span><span>Маржа: ${svMarCell(s, cls)}</span></div></div>`;
+        $('list').innerHTML = svCatSort(Object.entries(by)).map(([c, a]) => `<section><h2 class="mb-2 font-bold text-mist">${esc(c)}</h2>
+<div class="hidden overflow-x-auto rounded-xl border border-ink/15 bg-white lg:block"><table class="w-full min-w-[64rem] border-separate border-spacing-0 text-sm"><thead><tr>${th('Фото', 'sticky left-0 z-10 w-14')}${th('Назва', 'sticky left-14 z-10 shadow-[1px_0_0_#D5D7DB]')}${th('Якість / варіант')}${th('Час')}${th('Ціна від')}${th('Собівартість')}<th scope="col" class="whitespace-nowrap border-b border-ink/15 bg-[#F0F1F3] px-3 py-2.5 text-left text-xs font-bold text-mist">Маржа</th></tr></thead><tbody>${a.map(row).join('')}</tbody><tfoot><tr><td colspan="7" class="bg-[#F0F1F3] px-3 py-2.5 text-sm font-semibold"><div class="sticky left-3 inline-block">${svSummary(a, cls)}</div></td></tr></tfoot></table></div>
+<div class="space-y-2 lg:hidden">${a.map(card).join('')}</div><p class="mt-2 text-sm font-semibold lg:hidden">${svSummary(a, cls)}</p></section>`).join('') || '<p class="text-mist">Нічого не знайдено.</p>';
+      };
+      const open = e => { const t = e.target.closest('[data-s]'); if (t) editService(services.find(x => x.id == t.dataset.s)); };
+      $('list').onclick = open; $('list').onkeydown = e => { if (e.key === 'Enter' && e.target.matches('[data-s]')) open(e); };
+      redraw = draw; bar(); draw();
     }
+
+    /* Друк прайсу для клієнта: A4, лише 4 колонки, без собівартості й маржі */
+    async function printPrice() {
+      if (!services.length) await loadServices();
+      const by = {}; services.filter(s => s.active).forEach(s => (by[s.category] = by[s.category] || []).push(s));
+      const rows = svCatSort(Object.entries(by)).map(([c, a]) => `<tr class="g"><th colspan="4">${esc(c)}</th></tr>` + a.map(s => `<tr><td>${esc(svBase(s))}${svVar(s) ? ` <span class="v">(${esc(svVar(s))})</span>` : ''}</td><td>${esc(s.category)}</td><td class="t">${esc(s.duration_text || svMinTxt(s.work_minutes)) || '—'}</td><td class="n">${esc(svPriceTxt(s, 'Седан')) || '—'}</td></tr>`).join('')).join('');
+      let p = $('print-area'); if (p) p.remove();
+      p = document.createElement('div'); p.id = 'print-area'; p.className = 'pp';
+      p.innerHTML = `<h1>Detailing Family IF</h1><p class="sub">Прайс на послуги · ${new Date().toLocaleDateString('uk-UA')}</p><table><colgroup><col style="width:40%"><col style="width:16%"><col style="width:21%"><col style="width:23%"></colgroup><thead><tr><th>Назва послуги</th><th>Категорія</th><th>Час</th><th class="n">Ціна від</th></tr></thead><tbody>${rows}</tbody></table><p class="foot">Ціни вказані «від». Остаточну вартість підтвердить адміністратор після огляду авто.</p>`;
+      document.body.appendChild(p); window.print();
+    }
+
+    /* Коефіцієнти класів (множник для послуг без власної ціни/часу для класу) */
+    async function classCoefs() {
+      await loadSvData();
+      modal(`<div class="flex justify-between"><h2 class="text-xl font-bold">Коефіцієнти класів авто</h2><button id="x" class="text-2xl leading-none text-mist" aria-label="Закрити">&times;</button></div>
+<p class="mt-1 text-xs text-mist">Множник для ціни, часу, роботи й матеріалів, якщо для послуги не задано власних значень класу. 1 = без змін. Седан — базовий клас.</p>
+<form id="kf" class="mt-3 grid gap-3"><label class="text-sm text-mist">Кросовер<input name="c" type="number" step="0.01" min="0.5" required value="${SV.k['Кросовер']}" class="${INP} mt-1"></label><label class="text-sm text-mist">Позашляховик<input name="u" type="number" step="0.01" min="0.5" required value="${SV.k['Позашляховик']}" class="${INP} mt-1"></label><button class="${BTN}">Зберегти</button><p id="msg" class="text-sm"></p></form>`);
+      $('x').onclick = closeModal;
+      $('kf').onsubmit = async e => { e.preventDefault(); const f = e.target, { error } = await sb.from('settings').update({ class_coef_cross: +f.c.value, class_coef_suv: +f.u.value }).eq('id', 1); error ? $('msg').textContent = 'Помилка: ' + error.message + ' (виконайте price_profitability.sql)' : (closeModal(), tab === 'price' && viewPrice()); };
+    }
+
     function editService(s) {
       s = s || { active: true, currency: 'UAH' };
+      const hasNew = svHasNew(), cpRows = s.id ? SV_CLS.slice(1).map(c => ({ c, o: SV.cp[s.id + '|' + c] || {} })) : [], lbl = 'text-xs text-mist';
       modal(`<h2 class="mb-3 text-xl font-bold">${s.id ? 'Послуга' : 'Нова послуга'}</h2><form id="sf" class="grid gap-3">
   <input name="category" list="cats" required placeholder="Категорія" value="${esc(s.category)}" class="${INP}"><datalist id="cats">${[...new Set(services.map(x => x.category))].map(c => `<option value="${esc(c)}">`).join('')}</datalist>
   <input name="name" required placeholder="Назва" value="${esc(s.name)}" class="${INP}">
+  ${hasNew ? `<input name="variant" placeholder="Якість / варіант (текст у дужках після назви)" value="${esc(s.variant)}" class="${INP}">` : '<p class="text-xs text-accent-ink">Щоб працювали поля «Якість / варіант» і фото, виконайте price_profitability.sql.</p>'}
   <div class="grid grid-cols-2 gap-2"><input name="price" type="number" step="any" min="0" placeholder="Ціна від" value="${esc(s.price_from)}" class="${INP}"><select name="cur" class="${INP}"><option value="UAH" ${s.currency === 'UAH' ? 'selected' : ''}>грн</option><option value="USD" ${s.currency === 'USD' ? 'selected' : ''}>$</option></select></div>
   <input name="ptext" placeholder="Як показувати ціну (напр. від 700 грн)" value="${esc(s.price_text)}" class="${INP}"><input name="dur" placeholder="Орієнтовний час" value="${esc(s.duration_text)}" class="${INP}"><label class="text-sm text-mist">Робочий час майстра, хв (для собівартості)<input name="wm" type="number" min="0" class="${INP} mt-1" value="${esc(s.work_minutes)}"></label>
   <label class="text-sm text-mist">Інтервал повернення, днів<input name="ret" type="number" min="1" class="${INP} mt-1" value="${esc(s.return_interval_days)}"></label>
   <label class="text-sm text-mist">Де виконується (для автопланування боксів)<select name="bk" class="${INP} mt-1"><option value="">Без боксу (не створює етап)</option><option value="wet" ${s.box_kind === 'wet' ? 'selected' : ''}>Вологий бокс</option><option value="dry" ${s.box_kind === 'dry' ? 'selected' : ''}>Сухий бокс</option><option value="outdoor" ${s.box_kind === 'outdoor' ? 'selected' : ''}>На території</option></select></label>
   <label class="text-sm text-mist">Витримка після послуги, хв (авто стоїть, майстер вільний)<input name="ag" type="number" min="0" class="${INP} mt-1" value="${esc(s.after_gap_min || 0)}"></label>
+  ${hasNew ? `<div class="text-sm text-mist">Фото<span class="mt-1 flex items-center gap-3">${SV_IMG[s.image_path] ? `<img src="${esc(SV_IMG[s.image_path])}" alt="" class="h-12 w-12 rounded-lg object-cover">` : ''}<input name="img" type="file" accept="image/*" class="min-w-0 flex-1 text-sm"></span></div>${s.image_path ? '<label class="flex gap-3 text-sm"><input name="rmimg" type="checkbox" class="h-5 w-5 accent-accent">Видалити поточне фото</label>' : ''}` : ''}
+  ${cpRows.length ? `<div class="rounded-xl bg-canvas p-3"><p class="text-sm font-semibold">Власні значення для класу</p><p class="text-xs text-mist">Порожньо = базове значення × коефіцієнт класу.</p>${cpRows.map(({ c, o }, i) => `<div class="mt-2"><span class="text-sm">${c}</span><div class="mt-1 grid grid-cols-3 gap-2"><label class="${lbl}">Ціна від<input name="cp${i}p" type="number" step="any" min="0" value="${esc(o.price_from)}" class="${INP} !px-2 !py-1.5 !text-sm"></label><label class="${lbl}">Хв<input name="cp${i}m" type="number" min="0" value="${esc(o.work_minutes)}" class="${INP} !px-2 !py-1.5 !text-sm"></label><label class="${lbl}">Час (текст)<input name="cp${i}t" value="${esc(o.duration_text)}" class="${INP} !px-2 !py-1.5 !text-sm"></label></div></div>`).join('')}</div>` : ''}
   <label class="flex gap-3 text-sm"><input name="act" type="checkbox" class="h-5 w-5 accent-accent" ${s.active ? 'checked' : ''}>Показувати в замовленнях</label><button class="${BTN}">Зберегти</button>${s.id ? `<button type="button" id="nm2" class="${BTN2}">Норми витрат матеріалів</button>` : ''}<p id="msg" class="text-sm"></p></form>`);
       if ($('nm2')) $('nm2').onclick = () => openNorms(s);
-      $('sf').onsubmit = async e => {
-        e.preventDefault(); const f = e.target;
-        const row = { category: f.category.value.trim(), name: f.name.value.trim(), price_from: f.price.value || null, currency: f.cur.value, price_text: f.ptext.value || null, duration_text: f.dur.value || null, work_minutes: f.wm.value || null, return_interval_days: f.ret.value || null, box_kind: f.bk.value || null, after_gap_min: +f.ag.value || 0, active: f.act.checked };
-        const { error } = s.id ? await sb.from('services').update(row).eq('id', s.id) : await sb.from('services').insert({ ...row, sort: 1000 });
-        error ? $('msg').textContent = 'Помилка: ' + error.message : (closeModal(), viewPrice());
+      const f = $('sf');
+      /* «Назва (варіант)» → назва окремо, варіант окремо */
+      f.elements.name.onblur = () => { if (!hasNew || f.elements.variant.value.trim()) return; const sp = svSplit(f.elements.name.value); if (sp.variant) { f.elements.name.value = sp.name; f.elements.variant.value = sp.variant; } };
+      f.onsubmit = async e => {
+        e.preventDefault(); const q = f.elements; f.elements.name.onblur && f.elements.name.onblur();
+        const row = { category: q.category.value.trim(), name: q.name.value.trim(), price_from: q.price.value || null, currency: q.cur.value, price_text: q.ptext.value || null, duration_text: q.dur.value || null, work_minutes: q.wm.value || null, return_interval_days: q.ret.value || null, box_kind: q.bk.value || null, after_gap_min: +q.ag.value || 0, active: q.act.checked };
+        if (hasNew) row.variant = q.variant.value.trim() || null;
+        try {
+          const r = s.id ? await sb.from('services').update(row).eq('id', s.id) : await sb.from('services').insert({ ...row, sort: 1000 }).select('id').single();
+          if (r.error) throw r.error; const id = s.id || r.data.id;
+          if (hasNew && q.img && q.img.files[0]) {
+            const blob = await shrink(q.img.files[0], 1200), path = `services/${id}/${crypto.randomUUID()}.jpg`, up = await sb.storage.from('service-images').upload(path, blob, { contentType: 'image/jpeg' }); if (up.error) throw up.error;
+            const u = await sb.from('services').update({ image_path: path }).eq('id', id); if (u.error) { await sb.storage.from('service-images').remove([path]); throw u.error; }
+            if (s.image_path) sb.storage.from('service-images').remove([s.image_path]);
+          } else if (hasNew && q.rmimg && q.rmimg.checked && s.image_path) { await sb.from('services').update({ image_path: null }).eq('id', id); sb.storage.from('service-images').remove([s.image_path]); }
+          for (const [i, { c }] of cpRows.entries()) {
+            const p = q['cp' + i + 'p'].value, m = q['cp' + i + 'm'].value, t = q['cp' + i + 't'].value.trim();
+            const r2 = p === '' && m === '' && !t ? await sb.from('service_class_prices').delete().eq('service_id', id).eq('car_class', c) : await sb.from('service_class_prices').upsert({ service_id: id, car_class: c, price_from: p === '' ? null : +p, work_minutes: m === '' ? null : +m, duration_text: t || null }, { onConflict: 'service_id,car_class' });
+            if (r2.error) throw r2.error;
+          }
+          closeModal(); viewPrice();
+        } catch (err) { $('msg').textContent = 'Помилка: ' + (err.message || err) + (/variant|image_path|service_class_prices/.test(String(err.message)) ? ' (виконайте price_profitability.sql)' : ''); }
       };
+    }
+
+    /* ===== Калькулятор прорахунку: усі послуги прайсу в одному місці ===== */
+    async function openPriceCalc() {
+      if (!services.length) await loadServices(); await loadSvData();
+      const act = services.filter(s => s.active), st = { cls: 'Седан', chosen: new Map(), k: 1, disc: 0, pct: false, rate: SV.usd || 0, q: '', fold: new Set(), R: null };
+      const box = modal(`<div class="flex shrink-0 items-center justify-between border-b border-ink/10 px-5 py-3"><h2 class="text-2xl font-bold">Калькулятор прорахунку</h2><button type="button" id="pcx" aria-label="Закрити" class="h-11 w-11 text-3xl leading-none text-mist">×</button></div>
+<div class="min-h-0 flex-1 overflow-y-auto p-5"><div class="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,26rem)] lg:items-start">
+<div class="grid content-start gap-4">
+  <form id="pcf" autocomplete="off" class="grid gap-3"><h3 class="font-bold">Авто</h3><div class="grid grid-cols-2 gap-3">${carPickerHtml()}</div>
+    <select name="cls" aria-label="Клас авто" class="${INP}">${SV_CLS.map(c => `<option>${c}</option>`).join('')}</select><p id="pch" class="text-xs text-mist"></p></form>
+  <div><h3 class="mb-2 font-bold">Послуги</h3><input id="pcq" type="search" placeholder="Пошук послуги" class="${INP}"><div id="pcl" class="mt-2 max-h-[46dvh] overflow-y-auto overscroll-contain rounded-xl border border-ink/15 bg-white"></div></div>
+</div>
+<div class="grid content-start gap-4">
+  <div><h3 class="mb-2 font-bold">Обрані послуги</h3><div id="pcs" class="grid gap-2"></div></div>
+  <div class="grid gap-3 rounded-xl bg-canvas p-3 text-sm">
+    <div><span class="text-mist">Коефіцієнт складності (ціна, час і матеріали)</span><div class="mt-1 flex flex-wrap items-center gap-2">${[1, 1.15, 1.3, 1.5].map(k => `<button type="button" data-k="${k}" class="rounded-full border px-3 py-1.5">×${k}</button>`).join('')}<input id="pck" type="number" step="0.05" min="0.5" value="1" aria-label="Коефіцієнт складності" class="${INP} !w-24 !px-2 !py-1.5 !text-sm"></div></div>
+    <div class="grid grid-cols-[1fr_auto] items-end gap-2"><label class="text-mist">Знижка<input id="pcd" type="number" min="0" step="any" inputmode="decimal" placeholder="0" class="${INP} mt-1 !py-2"></label><button type="button" id="pcdu" aria-label="Одиниця знижки" class="rounded-xl border border-ink/25 px-4 py-2 font-semibold">грн</button></div>
+    <label id="pcrw" class="hidden text-mist">Курс $, грн<input id="pcrt" type="number" min="0" step="any" inputmode="decimal" value="${st.rate || ''}" class="${INP} mt-1 !py-2"></label>
+  </div>
+  <div id="pcr"></div>
+  <details id="pca" class="rounded-xl border border-ink/15 bg-white"><summary class="cursor-pointer px-4 py-3 text-sm font-semibold">Для адміністратора: матеріали, робота, маржа</summary><div id="pcab" class="border-t border-ink/10 p-4 text-sm"></div></details>
+</div></div></div>
+<div class="shrink-0 border-t border-ink/10 p-4"><div class="grid gap-2 sm:grid-cols-3"><button type="button" id="pcc" class="${BTN2}">Копіювати для месенджера</button><button type="button" id="pcap" class="${BTN2}">Створити запис</button><button type="button" id="pcor" class="${BTN}">Створити замовлення</button></div><p id="pcm" role="status" class="mt-2 text-sm text-mist"></p></div>`,
+        { wrapClass: 'fixed inset-0 z-30 flex justify-center bg-black/40', boxClass: 'flex h-[100dvh] w-full flex-col bg-card pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] lg:w-[min(72rem,94vw)]' });
+      const f = $('pcf'), cur = s => s.currency === 'USD' ? ' $' : ' грн';
+      const unitOf = c => { const p = svPrice(c.s, st.cls); if (p == null) return null; const v = p * st.k; return c.s.currency === 'USD' ? Math.round(v * 100) / 100 : Math.round(v); };
+      const compute = () => {
+        const R = { rows: [], sub: 0, usdSub: 0, mins: 0, noMin: 0, noPrice: 0, mat: 0, lab: 0, noNorm: 0, noWork: 0, needRate: false, hasUsd: false };
+        st.chosen.forEach(c => {
+          const s = c.s, u = c.price != null ? c.price : unitOf(c), cost = svCost(s, st.cls), mins = svDur(s, st.cls) * st.k, sum = u == null ? null : u * c.qty;
+          if (s.currency === 'USD') R.hasUsd = true;
+          if (sum == null) R.noPrice++; else if (s.currency === 'USD') { R.usdSub += sum; if (st.rate) R.sub += sum * st.rate; else R.needRate = true; } else R.sub += sum;
+          R.mins += mins * c.qty; if (!mins) R.noMin++;
+          R.mat += cost.mat * st.k * c.qty; R.lab += cost.lab * st.k * c.qty; if (!cost.norms) R.noNorm++; if (!cost.work) R.noWork++;
+          R.rows.push({ c, s, u, sum, cost, mins });
+        });
+        R.disc = st.pct ? R.sub * Math.min(100, st.disc) / 100 : Math.min(st.disc, R.sub);
+        R.total = Math.max(0, R.sub - R.disc); R.cost = R.mat + R.lab; R.margin = R.total - R.cost; R.pct = R.total > 0 ? R.margin / R.total * 100 : null;
+        return R;
+      };
+      const totalTxt = R => { const p = []; if (R.total > 0 || !R.usdSub || st.rate) p.push(svN(R.total) + ' грн'); if (R.usdSub && !st.rate) p.push(svN(R.usdSub) + ' $'); return p.join(' + '); };
+      const drawList = () => {
+        const q = st.q.trim().toLowerCase(), g = new Map(), top = $('pcl').scrollTop;
+        act.filter(s => !q || (svFull(s) + ' ' + s.category).toLowerCase().includes(q)).forEach(s => { if (!g.has(s.category)) g.set(s.category, []); g.get(s.category).push(s); });
+        $('pcl').innerHTML = svCatSort([...g]).map(([c, a]) => { const shut = !q && st.fold.has(c); return `<button type="button" data-cat="${esc(c)}" aria-expanded="${!shut}" class="flex w-full items-center gap-2 bg-canvas px-3 py-2 text-left font-bold"><span aria-hidden="true" class="w-4 text-mist">${shut ? '▸' : '▾'}</span>${esc(c)}</button>` + (shut ? '' : a.map(s => { const on = st.chosen.has(String(s.id)), t = svTimeTxt(s, st.cls); return `<button type="button" data-sv="${s.id}" aria-pressed="${on}" class="flex min-h-[2.75rem] w-full items-center gap-3 border-t border-ink/10 px-3 py-2 text-left text-sm hover:bg-canvas ${on ? 'bg-accent/10' : ''}"><span aria-hidden="true" class="flex h-5 w-5 shrink-0 items-center justify-center rounded border ${on ? 'border-accent bg-accent text-ink' : 'border-ink/30'}">${on ? '✓' : ''}</span><span class="min-w-0 flex-1 break-words">${esc(svBase(s))}${svVar(s) ? `<span class="block text-xs text-mist">${esc(svVar(s))}</span>` : ''}</span><span class="shrink-0 text-right text-xs text-mist">${esc(svPriceTxt(s, st.cls))}${t ? `<br>${esc(t)}` : ''}</span></button>`; }).join('')); }).join('') || '<p class="p-4 text-sm text-mist">Нічого не знайдено.</p>';
+        $('pcl').scrollTop = top;
+      };
+      const drawSel = () => {
+        $('pcs').innerHTML = st.chosen.size ? [...st.chosen.values()].map(c => { const u = unitOf(c), id = c.s.id; return `<div class="rounded-xl bg-canvas p-3 text-sm"><div class="flex items-start justify-between gap-2"><span class="min-w-0 break-words font-semibold">${esc(svFull(c.s))}</span><button type="button" data-rm="${id}" aria-label="Прибрати: ${esc(svFull(c.s))}" class="-mr-1 -mt-1 h-8 w-8 shrink-0 text-xl text-mist">×</button></div><div class="mt-2 grid grid-cols-[4.5rem_1fr_auto] items-end gap-2"><label class="text-xs text-mist">К-сть<input type="number" min="1" step="1" inputmode="numeric" data-q="${id}" value="${c.qty}" class="${INP} !px-2 !py-1.5 !text-sm"></label><label class="text-xs text-mist">Ціна за од.,${cur(c.s)}<input type="number" min="0" step="any" inputmode="decimal" data-p="${id}" value="${c.price ?? ''}" placeholder="${u ?? 'за оглядом'}" class="${INP} !px-2 !py-1.5 !text-sm"></label><span class="pb-2 font-bold tabular-nums" data-sum="${id}"></span></div></div>`; }).join('') : '<p class="rounded-xl bg-canvas p-3 text-sm text-mist">Оберіть послуги зі списку.</p>';
+      };
+      const drawRes = () => {
+        const R = st.R = compute(), has = st.chosen.size, sg = n => (n < 0 ? '−' : '+') + svN(Math.abs(n));
+        R.rows.forEach(r => { const n = box.querySelector(`[data-sum="${r.s.id}"]`); if (n) n.textContent = r.sum == null ? 'за оглядом' : svN(r.sum) + cur(r.s); });
+        $('pcrw').classList.toggle('hidden', !R.hasUsd);
+        const notes = [R.noPrice ? `Позицій без ціни: ${R.noPrice}, їхня вартість уточнюється після огляду.` : '', R.noMin ? `Для ${R.noMin} поз. не вказано час, тож реальний час може бути більшим.` : '', R.needRate ? 'Вкажіть курс $, щоб додати доларові послуги до суми в гривнях.' : '', R.usdSub && st.rate ? `У сумі ${svN(R.usdSub)} $ за курсом ${st.rate}.` : ''].filter(Boolean);
+        $('pcr').innerHTML = has ? `<div class="rounded-2xl border-2 border-accent bg-white p-5"><p class="text-sm font-semibold text-mist">Вартість для клієнта</p><p class="mt-1 break-words text-4xl font-extrabold tabular-nums sm:text-5xl">${esc(totalTxt(R))}</p>${R.disc ? `<p class="mt-1 text-sm text-mist">з урахуванням знижки −${svN(R.disc)} грн</p>` : ''}<p class="mt-4 text-sm font-semibold text-mist">Орієнтовний час виконання</p><p class="text-2xl font-bold">від ${esc(svMinTxt(R.mins)) || '—'}</p>${notes.map(n => `<p class="mt-2 text-xs text-mist">${esc(n)}</p>`).join('')}</div>` : '';
+        const warn = [R.noNorm ? `без норм: ${R.noNorm}` : '', R.noWork ? `без хв майстра: ${R.noWork}` : '', R.noPrice ? `без ціни: ${R.noPrice}` : ''].filter(Boolean);
+        $('pcab').innerHTML = has ? `<div class="grid gap-1"><div class="flex justify-between"><span class="text-mist">Матеріали</span><b>${svN(R.mat)} грн</b></div><div class="flex justify-between"><span class="text-mist">Робота майстра</span><b>${svN(R.lab)} грн</b></div><div class="flex justify-between"><span class="text-mist">Собівартість</span><b>${svN(R.cost)} грн</b></div><div class="flex justify-between"><span class="text-mist">Маржа до знижки</span><b class="${R.sub > 0 ? svMarCls((R.sub - R.cost) / R.sub * 100) : ''}">${sg(R.sub - R.cost)} грн${R.sub > 0 ? ' · ' + Math.round((R.sub - R.cost) / R.sub * 100) + '%' : ''}</b></div><div class="flex justify-between text-base"><span class="font-semibold">Маржа після знижки</span><b class="${R.pct == null ? '' : svMarCls(R.pct)}">${sg(R.margin)} грн${R.pct == null ? '' : ' · ' + Math.round(R.pct) + '%'}</b></div></div>${warn.length ? `<p class="mt-2 text-xs font-semibold text-accent-ink">Маржа неточна: ${warn.join(', ')}.</p>` : ''}<div class="mt-3 grid gap-1 border-t border-ink/10 pt-3 text-xs">${R.rows.map(r => { const rev = r.sum == null ? null : r.sum * (r.s.currency === 'USD' ? st.rate : 1), cs = r.cost.total * st.k * r.c.qty, m = rev == null || (r.s.currency === 'USD' && !st.rate) ? null : rev - cs; return `<div class="flex justify-between gap-2"><span class="min-w-0 break-words">${esc(svFull(r.s))}</span><span class="shrink-0 tabular-nums ${m == null ? 'text-mist' : svMarCls(rev > 0 ? m / rev * 100 : -1)}">${m == null ? '—' : sg(m) + ' грн · ' + (rev > 0 ? Math.round(m / rev * 100) + '%' : '—')}</span></div>`; }).join('')}</div>` : '<p class="text-mist">Оберіть послуги, щоб побачити маржу.</p>';
+      };
+      const all = () => { drawList(); drawSel(); drawRes(); };
+      const hint = () => { const sel = f.elements.cls, c = carClass(f.elements.brand.value, f.elements.model.value); $('pch').textContent = c ? (sel.dataset.auto === '1' ? `Клас визначено автоматично: ${c}.` : sel.value === c ? `Клас: ${c}.` : `Клас змінено вручну (за базою: ${c}).`) : (f.elements.model.value.trim() ? 'Моделі немає в базі: оберіть клас вручну.' : 'Оберіть марку й модель або клас вручну. Без вибору рахуємо як Седан.'); };
+      bindCarPicker(f); f.elements.cls.dataset.auto = '1'; f.onsubmit = e => e.preventDefault();
+      /* Клас підставляється програмно (без події), тому звіряємо після кожної дії у формі */
+      const syncCls = () => { const v = f.elements.cls.value; if (v !== st.cls) { st.cls = v; all(); } hint(); };
+      ['input', 'change', 'click', 'focusout'].forEach(ev => f.addEventListener(ev, () => setTimeout(syncCls, 0))); hint();
+      $('pcx').onclick = closeModal;
+      $('pcq').oninput = e => { st.q = e.target.value; drawList(); };
+      $('pcl').onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.cat !== undefined) { st.fold.has(b.dataset.cat) ? st.fold.delete(b.dataset.cat) : st.fold.add(b.dataset.cat); drawList(); } else if (b.dataset.sv !== undefined) { const id = b.dataset.sv; st.chosen.has(id) ? st.chosen.delete(id) : st.chosen.set(id, { s: act.find(x => String(x.id) === id), qty: 1, price: null }); all(); } };
+      $('pcs').oninput = e => { const t = e.target, id = t.dataset.q !== undefined ? t.dataset.q : t.dataset.p, c = id !== undefined && st.chosen.get(id); if (!c) return; if (t.dataset.q !== undefined) c.qty = Math.max(1, Math.floor(+t.value) || 1); else c.price = t.value === '' ? null : Math.max(0, +t.value); drawRes(); };
+      $('pcs').onclick = e => { const b = e.target.closest('[data-rm]'); if (b) { st.chosen.delete(b.dataset.rm); all(); } };
+      const syncK = () => box.querySelectorAll('[data-k]').forEach(b => { const on = +b.dataset.k === st.k; b.className = 'rounded-full border px-3 py-1.5 ' + (on ? 'border-accent bg-accent font-bold text-ink' : 'border-ink/25 text-mist'); }); syncK();
+      box.querySelectorAll('[data-k]').forEach(b => b.onclick = () => { st.k = +b.dataset.k; $('pck').value = st.k; syncK(); all(); });
+      $('pck').oninput = e => { st.k = Math.max(0.1, +e.target.value || 1); syncK(); all(); };
+      $('pcd').oninput = e => { st.disc = Math.max(0, +e.target.value || 0); drawRes(); };
+      $('pcdu').onclick = e => { st.pct = !st.pct; e.currentTarget.textContent = st.pct ? '%' : 'грн'; drawRes(); };
+      $('pcrt').oninput = e => { st.rate = Math.max(0, +e.target.value || 0); drawRes(); };
+      const msg = t => $('pcm').textContent = t;
+      const carTxt = () => [f.elements.brand.value.trim(), f.elements.model.value.trim()].filter(Boolean).join(' ');
+      const preset = () => { const R = compute(), car = carTxt(); return { cls: st.cls, car, k: st.k, disc: Math.round(R.disc), rate: st.rate, hasUsd: R.hasUsd, note: [car ? `Авто: ${car} (${st.cls})` : `Клас авто: ${st.cls}`, st.k !== 1 ? `Коефіцієнт складності ×${st.k}` : '', 'Розраховано в калькуляторі прайсу'].filter(Boolean).join('\n'), items: R.rows.map(r => ({ id: r.s.id, qty: r.c.qty, price: r.u, work: Math.round(svWork(r.s, st.cls) * st.k), time: svMinTxt(r.mins) })) }; };
+      $('pcc').onclick = async () => {
+        if (!st.chosen.size) return msg('Спочатку оберіть послуги.'); const R = compute(), car = carTxt(), L = ['Detailing Family IF', '', car ? `Авто: ${car} (${st.cls.toLowerCase()})` : `Клас авто: ${st.cls.toLowerCase()}`, '', 'Послуги:'];
+        R.rows.forEach(r => L.push(`• ${svFull(r.s)}${r.c.qty > 1 ? ' × ' + r.c.qty : ''} — ${r.sum == null ? 'вартість після огляду' : svN(r.sum) + cur(r.s)}`)); L.push('');
+        if (R.mins) L.push(`Орієнтовний час: від ${svMinTxt(R.mins)}`); if (R.disc) L.push(`Знижка: −${svN(R.disc)} грн`);
+        L.push(`Орієнтовна вартість: ${totalTxt(R)}`, '', 'Ціни вказані «від». Остаточну вартість підтвердимо після огляду авто.');
+        const t = L.join('\n'); let ok = false; try { await navigator.clipboard.writeText(t); ok = true; } catch (e) { const ta = document.createElement('textarea'); ta.value = t; ta.style.cssText = 'position:fixed;opacity:0'; box.append(ta); ta.select(); try { ok = document.execCommand('copy'); } catch (e2) { } ta.remove(); }
+        msg(ok ? 'Текст скопійовано. Вставте його в месенджер.' : 'Не вдалося скопіювати. Спробуйте ще раз.');
+      };
+      $('pcap').onclick = () => { if (!st.chosen.size) return msg('Спочатку оберіть послуги.'); const p = preset(); closeModal(); newAppt(p); };
+      $('pcor').onclick = () => { if (!st.chosen.size) return msg('Спочатку оберіть послуги.'); const p = preset(); closeModal(); newOrder(null, p); };
+      all();
     }
 
     /* ===== Замовлення ===== */
@@ -1569,9 +1898,9 @@ ${sec('Згоди')}${chk('cp', 'Клієнт дав згоду на оброб�
       document.querySelectorAll('[data-o]').forEach(b => b.onclick = () => openOrder(b.dataset.o)); };
       redraw = draw; draw();
     }
-    function newOrder(cid) {
+    function newOrder(cid, pre) {
       modal(`<h2 class="mb-3 text-xl font-bold">Нове замовлення</h2><div class="grid gap-3"><input id="cs" type="search" placeholder="Пошук клієнта: ім'я або телефон" class="${INP} ${cid ? 'hidden' : ''}"><select id="cl" size="${cid ? 1 : 4}" class="${INP}"></select>
-  <select id="ca" class="${INP}"><option value="">Авто</option></select><textarea id="in" rows="2" placeholder="Стан авто при отриманні" class="${INP}"></textarea><button id="go" class="${BTN}">Створити</button><p id="msg" class="text-sm"></p></div>`);
+  <select id="ca" class="${INP}"><option value="">Авто</option></select><textarea id="in" rows="2" placeholder="Стан авто при отриманні" class="${INP}">${esc(pre ? pre.note : '')}</textarea><button id="go" class="${BTN}">Створити</button><p id="msg" class="text-sm"></p></div>`);
       const pick = async () => { const { data } = await sb.from('cars').select('*').eq('client_id', $('cl').value); $('ca').innerHTML = '<option value="">Авто</option>' + (data || []).map(a => `<option value="${a.id}">${esc([a.model, a.plate].filter(Boolean).join(' · '))}</option>`).join(''); };
       const fill = async () => {
         const s = $('cs').value.trim().replace(/[,()%]/g, ' '); let r = sb.from('clients').select('id,name,phone').order('created_at', { ascending: false }).limit(20);
@@ -1581,8 +1910,14 @@ ${sec('Згоди')}${chk('cp', 'Клієнт дав згоду на оброб�
       let t; $('cs').oninput = () => { clearTimeout(t); t = setTimeout(fill, 250); }; $('cl').onchange = pick; fill();
       $('go').onclick = async () => {
         if (!$('cl').value) return $('msg').textContent = 'Оберіть клієнта.';
-        const { data, error } = await sb.from('orders').insert({ client_id: $('cl').value, car_id: $('ca').value || null, intake_notes: $('in').value || null }).select().single();
-        if (error) return $('msg').textContent = 'Помилка: ' + error.message; closeModal(); openOrder(data.id);
+        const ex = pre ? { discount_uah: pre.disc || 0, material_factor: pre.k || 1, usd_rate: pre.hasUsd && pre.rate ? pre.rate : null } : {};
+        const { data, error } = await sb.from('orders').insert({ client_id: $('cl').value, car_id: $('ca').value || null, intake_notes: $('in').value || null, ...ex }).select().single();
+        if (error) return $('msg').textContent = 'Помилка: ' + error.message;
+        if (pre) {
+          const rows = pre.items.filter(i => i.price != null).map(i => { const s = services.find(x => x.id == i.id); return s && { order_id: data.id, service_id: s.id, name: svFull(s), price: i.price, currency: s.currency, qty: i.qty }; }).filter(Boolean);
+          if (rows.length) { const ie = await sb.from('order_items').insert(rows); if (ie.error) alert('Замовлення створено, але послуги не збереглися: ' + ie.error.message); }
+        }
+        closeModal(); openOrder(data.id);
       };
     }
     async function openOrder(id) {
@@ -1593,7 +1928,7 @@ ${sec('Згоди')}${chk('cp', 'Клієнт дав згоду на оброб�
       if (!LS) await loadLoyalty(); const bal = (await clientBonus(od.client_id)).balance, maxB = Math.floor(Math.max(0, Math.min(bal, t.total * (+LS.max_pay_share_percent) / 100)));
       modal(`<div class="flex justify-between"><div><h2 class="text-xl font-bold">${esc(od.clients.name)}</h2><p class="text-sm text-mist">${esc(od.cars ? [od.cars.model, od.cars.plate].filter(Boolean).join(' · ') : 'авто не вказано')} · ${OS[od.status]}</p></div><button id="x" class="text-2xl leading-none text-mist" aria-label="Закрити">&times;</button></div>
   <div class="dk-cols"><div><h3 class="mt-4 font-bold">Послуги</h3><div class="mt-2 space-y-1 text-sm">${items.map(i => `<div class="flex items-center justify-between gap-2 rounded-xl bg-canvas px-3 py-2"><span>${esc(i.name)} × ${i.qty}</span><span class="shrink-0">${i.price} ${i.currency === 'USD' ? '$' : 'грн'}<button data-rm="${i.id}" class="ml-2 text-mist" aria-label="Видалити">&times;</button></span></div>`).join('') || '<span class="text-mist">Поки порожньо</span>'}</div>
-  <form id="af" class="mt-3 grid grid-cols-[1fr_5rem] gap-2"><select id="sv" class="${INP} col-span-2"><option value="">Додати послугу…</option>${services.filter(s => s.active).map(s => `<option value="${s.id}">${esc(s.category)}: ${esc(s.name)}</option>`).join('')}</select><input id="pr" type="number" step="any" min="0" placeholder="Ціна" class="${INP}"><input id="qt" type="number" step="any" min="0.1" value="1" class="${INP}"><button class="${BTN2} col-span-2">Додати</button></form>
+  <form id="af" class="mt-3 grid grid-cols-[1fr_5rem] gap-2"><select id="sv" class="${INP} col-span-2"><option value="">Додати послугу…</option>${services.filter(s => s.active).map(s => `<option value="${s.id}">${esc(s.category)}: ${esc(svFull(s))}</option>`).join('')}</select><input id="pr" type="number" step="any" min="0" placeholder="Ціна" class="${INP}"><input id="qt" type="number" step="any" min="0.1" value="1" class="${INP}"><button class="${BTN2} col-span-2">Додати</button></form>
   <h3 class="mt-5 font-bold">Фото</h3><div id="ph" class="mt-2 space-y-3"></div>
   </div><div><div class="mt-4 rounded-xl bg-canvas p-3"><label class="flex gap-3 text-sm"><input id="sh" type="checkbox" class="mt-0.5 h-5 w-5 accent-accent" ${od.share_status ? 'checked' : ''}>Показувати клієнту статус і фото за посиланням</label><button id="lk" type="button" class="${BTN2} mt-3 w-full text-sm ${od.share_status ? '' : 'hidden'}">Поділитися посиланням</button></div>
   <div class="mt-4 grid gap-3"><div class="grid grid-cols-2 gap-2"><label class="text-sm text-mist">Знижка, грн<input id="ds" type="number" min="0" class="${INP} mt-1" value="${od.discount_uah || 0}"></label><label class="text-sm text-mist">Коеф. витрат матеріалів<input id="mf" type="number" step="any" min="0" class="${INP} mt-1" value="${od.material_factor ?? 1}"></label>${hasUsd ? `<label class="text-sm text-mist">Курс $, грн<input id="rt" type="number" step="any" min="0" class="${INP} mt-1" value="${od.usd_rate || ''}"></label>` : ''}</div>
@@ -1616,7 +1951,7 @@ ${sec('Згоди')}${chk('cp', 'Клієнт дав згоду на оброб�
       $('sv').onchange = e => { const s = services.find(x => x.id == e.target.value); $('pr').value = s && s.price_from != null ? s.price_from : ''; };
       $('af').onsubmit = async e => {
         e.preventDefault(); const s = services.find(x => x.id == $('sv').value); if (!s || $('pr').value === '') return;
-        await sb.from('order_items').insert({ order_id: id, service_id: s.id, name: s.name, price: +$('pr').value, currency: s.currency, qty: +$('qt').value || 1 }); await save(); openOrder(id);
+        await sb.from('order_items').insert({ order_id: id, service_id: s.id, name: svFull(s), price: +$('pr').value, currency: s.currency, qty: +$('qt').value || 1 }); await save(); openOrder(id);
       };
       document.querySelectorAll('[data-rm]').forEach(b => b.onclick = async () => { await sb.from('order_items').delete().eq('id', b.dataset.rm); await save(); openOrder(id); });
       if ($('nx')) $('nx').onclick = async () => {
@@ -2816,7 +3151,7 @@ ${compact ? '' : `<div class="break-words text-mist">${esc(apCar(x))}</div>${apS
       return { stages, warns };
     }
 
-    function newAppt() {
+    function newAppt(pre) {
       const d0 = new Date(cdate); d0.setHours(10, 0, 0, 0); const loc = new Date(d0 - d0.getTimezoneOffset() * 6e4).toISOString().slice(0, 16);
       const box = modal(`<div id="ap-main" class="flex min-h-0 flex-1 flex-col">
   <div class="flex shrink-0 items-center justify-between border-b border-ink/10 px-5 py-3"><h2 class="text-2xl font-bold">Новий запис</h2><button type="button" id="x" aria-label="Закрити" class="h-11 w-11 text-3xl leading-none text-mist">×</button></div>
@@ -2837,6 +3172,7 @@ ${compact ? '' : `<div class="break-words text-mist">${esc(apCar(x))}</div>${apS
 <div id="ap-client" class="hidden min-h-0 flex-1 overflow-y-auto p-5"></div>`, { wrapClass: 'fixed inset-0 z-30 flex justify-center bg-black/40', boxClass: 'flex h-[100dvh] w-full flex-col bg-card pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] lg:w-1/2' });
       const pick = async () => { const { data } = await sb.from('cars').select('*').eq('client_id', $('cl').value); $('ca').innerHTML = '<option value="">Авто</option>' + (data || []).map(a => `<option value="${a.id}">${esc([a.model, a.plate].filter(Boolean).join(' · '))}</option>`).join(''); };
       $('x').onclick = closeModal;
+      if (pre) $('nt').value = pre.note || '';
       dtPicker($('st'));
       const uah = n => Math.round(n || 0).toLocaleString('uk-UA') + ' ₴';
       let bal = 0, disc = 0, bonus = 0, usd = 0, costs = null, applied = { disc: 0, bonus: 0 };
@@ -2945,8 +3281,8 @@ ${compact ? '' : `<div class="break-words text-mist">${esc(apCar(x))}</div>${apS
       const price = v => v.price_text || (v.price_from != null ? (+v.price_from).toLocaleString('uk-UA') + (v.currency === 'USD' ? ' $' : ' грн') : '');
       const drawSv = () => {
         const q = svq.value.trim().toLowerCase(), groups = new Map(CATS.map(([n]) => [n, []])), top = svl.scrollTop;
-        svcs.filter(v => String(v.name).toLowerCase().includes(q)).forEach(v => { const m = CATS.find(([, re]) => re.test(v.category)), n = m ? m[0] : (v.category || 'Інше'); if (!groups.has(n)) groups.set(n, []); groups.get(n).push(v); });
-        svl.innerHTML = [...groups].filter(([, a]) => a.length).map(([n, a]) => { const shut = !q && folded.has(n); return `<button type="button" data-cat="${esc(n)}" aria-expanded="${!shut}" class="flex w-full items-center gap-2 px-3 pt-3 pb-1 text-left text-lg font-bold"><span aria-hidden="true" class="w-4 text-mist">${shut ? '▸' : '▾'}</span>${esc(n)}</button>` + (shut ? '' : a.map(v => { const on = chosen.has(String(v.id)); return `<button type="button" data-sv="${esc(v.id)}" aria-pressed="${on}" class="flex min-h-[2.75rem] w-full items-center gap-3 py-2 pl-3 pr-4 text-left text-sm hover:bg-canvas ${on ? 'bg-accent/10' : ''}"><span aria-hidden="true" class="w-4 shrink-0 font-bold text-accent-ink">${on ? '✓' : ''}</span><span class="min-w-0 flex-1 break-words">${esc(v.name)}</span><span class="max-w-[45%] shrink-0 text-right">${esc(price(v))}<span class="block text-xs text-mist">${esc(v.duration_text || '')}</span></span></button>`; }).join('')); }).join('')
+        svcs.filter(v => svFull(v).toLowerCase().includes(q)).forEach(v => { const m = CATS.find(([, re]) => re.test(v.category)), n = m ? m[0] : (v.category || 'Інше'); if (!groups.has(n)) groups.set(n, []); groups.get(n).push(v); });
+        svl.innerHTML = [...groups].filter(([, a]) => a.length).map(([n, a]) => { const shut = !q && folded.has(n); return `<button type="button" data-cat="${esc(n)}" aria-expanded="${!shut}" class="flex w-full items-center gap-2 px-3 pt-3 pb-1 text-left text-lg font-bold"><span aria-hidden="true" class="w-4 text-mist">${shut ? '▸' : '▾'}</span>${esc(n)}</button>` + (shut ? '' : a.map(v => { const on = chosen.has(String(v.id)); return `<button type="button" data-sv="${esc(v.id)}" aria-pressed="${on}" class="flex min-h-[2.75rem] w-full items-center gap-3 py-2 pl-3 pr-4 text-left text-sm hover:bg-canvas ${on ? 'bg-accent/10' : ''}"><span aria-hidden="true" class="w-4 shrink-0 font-bold text-accent-ink">${on ? '✓' : ''}</span><span class="min-w-0 flex-1 break-words">${esc(svFull(v))}</span><span class="max-w-[45%] shrink-0 text-right">${esc(price(v))}<span class="block text-xs text-mist">${esc(v.duration_text || '')}</span></span></button>`; }).join('')); }).join('')
           || `<p class="px-4 py-3 text-sm text-mist">${svState || 'Такої послуги немає в прайсі.'}</p>`;
         svl.scrollTop = top;
       };
@@ -2970,8 +3306,8 @@ ${compact ? '' : `<div class="break-words text-mist">${esc(apCar(x))}</div>${apS
         const el = $('svt'); el.classList.toggle('hidden', !chosen.size); if (!chosen.size) { disc = 0; bonus = 0; return; }
         const edit = (id, val, label) => `<input id="${id}" type="number" min="0" inputmode="numeric" value="${val || ''}" placeholder="0" aria-label="${label}" class="w-24 rounded-lg border border-ink/30 px-2 py-1 text-right">`;
         el.innerHTML = `<div class="${COLS} hidden border-b border-ink/10 font-semibold sm:!grid"><span>Найменування</span><span class="text-right">Ціна, ₴</span><span class="text-center">К-сть</span><span class="text-right">Сума, ₴</span><span class="text-right">Час</span></div>`
-          + [...chosen].map(([id, v]) => `<div class="${COLS} border-b border-ink/10"><div class="col-span-4 flex min-w-0 items-center gap-2 sm:col-span-1"><span aria-hidden="true">🧽</span><span class="min-w-0 flex-1 break-words">${esc(v.name)}</span><button type="button" data-rm="${esc(id)}" aria-label="Прибрати: ${esc(v.name)}" class="h-9 w-7 shrink-0 text-xl text-mist">×</button></div>
-<div class="sm:text-right">${cap('Ціна, ₴')}${rate(v) ? num(unit(v)) : num(+v.price_from || 0) + ' $'}</div><label class="whitespace-nowrap sm:text-center">${cap('К-сть')}<input type="number" min="1" step="1" inputmode="numeric" data-q="${esc(id)}" value="${v.qty}" aria-label="Кількість: ${esc(v.name)}" class="w-12 rounded-lg border border-ink/30 px-1 py-1 text-center"> од</label>
+          + [...chosen].map(([id, v]) => `<div class="${COLS} border-b border-ink/10"><div class="col-span-4 flex min-w-0 items-center gap-2 sm:col-span-1"><span aria-hidden="true">🧽</span><span class="min-w-0 flex-1 break-words">${esc(svFull(v))}</span><button type="button" data-rm="${esc(id)}" aria-label="Прибрати: ${esc(svFull(v))}" class="h-9 w-7 shrink-0 text-xl text-mist">×</button></div>
+<div class="sm:text-right">${cap('Ціна, ₴')}${rate(v) ? num(unit(v)) : num(+v.price_from || 0) + ' $'}</div><label class="whitespace-nowrap sm:text-center">${cap('К-сть')}<input type="number" min="1" step="1" inputmode="numeric" data-q="${esc(id)}" value="${v.qty}" aria-label="Кількість: ${esc(svFull(v))}" class="w-12 rounded-lg border border-ink/30 px-1 py-1 text-center"> од</label>
 <div class="sm:text-right">${cap('Сума, ₴')}<span data-sum="${esc(id)}"></span></div><div class="text-right text-mist">${cap('Час')}${esc(v.duration_text || '—')}</div></div>`).join('')
           + line('Проміжний підсумок', 't-sub') + line('<button type="button" id="dbtn" class="text-accent-ink underline">Загальна знижка</button>', 't-disc')
           + `<div id="dwrap" class="${disc ? '' : 'hidden'} flex justify-end px-3 py-1">${edit('din', disc, 'Знижка, грн')}</div>`
@@ -3030,6 +3366,8 @@ ${compact ? '' : `<div class="break-words text-mist">${esc(apCar(x))}</div>${apS
       sb.from('services').select('*').order('sort').then(({ data, error }) => {
         svcs = (data || []).filter(v => v.active); svState = error ? 'Не вдалося завантажити прайс. Відкрийте вікно ще раз.' : svcs.length ? '' : 'У прайсі ще немає активних послуг.';
         if (box.isConnected && !svl.classList.contains('hidden')) drawSv();
+        /* Послуги з калькулятора прайсу: ціна, час і знижка вже пораховані */
+        if (box.isConnected && pre) { const p = pre; pre = null; p.items.forEach(it => { const v = svcs.find(x => String(x.id) === String(it.id)); if (v) chosen.set(String(v.id), { ...v, price_from: it.price, work_minutes: it.work, duration_text: it.time || v.duration_text, qty: it.qty }); }); disc = p.disc || 0; if (p.rate && !usd) usd = p.rate; drawItems(); drawSv(); }
       });
 
       /* ===== Автоплан: етапи по боксах (вологий → сухий) за вибраними послугами ===== */
@@ -3049,7 +3387,7 @@ ${cl.length ? `<p class="mt-1 text-xs font-semibold text-accent-ink">Зайня�
       };
       const replan = async () => {
         const my = ++planSeq;
-        const svs = [...chosen.values()].filter(v => v.box_kind).map(v => ({ name: v.name + (v.qty > 1 ? ' ×' + v.qty : ''), box_kind: v.box_kind, minutes: (durMin(v) || 60) * v.qty, gap: +v.after_gap_min || 0 }));
+        const svs = [...chosen.values()].filter(v => v.box_kind).map(v => ({ name: svFull(v) + (v.qty > 1 ? ' ×' + v.qty : ''), box_kind: v.box_kind, minutes: (durMin(v) || 60) * v.qty, gap: +v.after_gap_min || 0 }));
         if ($('kd').value !== 'work' || !$('st').value || !svs.length) { planSt = []; return drawPlan(); }
         const start = new Date($('st').value);
         try { if (!AP.loaded) await apLoad(); planBusy = await apBusy(start, new Date(+start + 72 * 36e5)); } catch (e) { planBusy = []; }
@@ -3071,7 +3409,7 @@ ${cl.length ? `<p class="mt-1 text-xs font-semibold text-accent-ink">Зайня�
         const { data: ap, error } = await sb.from('appointments').insert({ client_id: $('cl').value, car_id: $('ca').value || null, kind: $('kd').value, starts_at: planSt.length ? planSt[0].starts_at : new Date($('st').value).toISOString(), duration_min: planSt.length ? Math.round((+new Date(planSt[planSt.length - 1].ends_at) - +new Date(planSt[0].starts_at)) / 6e4) : (+$('du').value || null), master_id: planSt.length ? planSt[0].master_id : ($('as').value ? +$('as').value : null), notes: [$('nt').value, chosen.size && applied.disc ? `Знижка: ${applied.disc} грн` : '', chosen.size && applied.bonus ? `Списати бонуси: ${applied.bonus} грн` : ''].filter(Boolean).join('\n') || null }).select('id').single();
         if (error) return $('msg').textContent = 'Помилка: ' + error.message;
         if (chosen.size) {
-          const { error: ie } = await sb.from('appointment_items').insert([...chosen.values()].map(v => ({ appointment_id: ap.id, name: v.name, price: +v.price_from || 0, currency: v.currency || 'UAH', qty: v.qty })));
+          const { error: ie } = await sb.from('appointment_items').insert([...chosen.values()].map(v => ({ appointment_id: ap.id, name: svFull(v), price: +v.price_from || 0, currency: v.currency || 'UAH', qty: v.qty })));
           if (ie) { $('go').disabled = true; render(); return $('msg').textContent = 'Запис створено, але послуги не збереглися: ' + ie.message; }
         }
         if (planSt.length) {
