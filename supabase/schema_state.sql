@@ -2,7 +2,7 @@
 -- PostgreSQL database dump
 --
 
-\restrict uPkyfUHyPeMCnLqJzTrvumZZhF4WEHYxr3FOC5xLrEZ08Y12I9geksjj1zTW7wz
+\restrict JA5fBSYujKNFQHjPiOciWnNIR6gfmSkWhEVCZwyvcnMTpsNvVGnBhQKBa6lvL9R
 
 -- Dumped from database version 17.12
 -- Dumped by pg_dump version 17.12
@@ -46,6 +46,33 @@ begin
   end if;
   new.duration_min := round(extract(epoch from (new.ends_at - new.starts_at)) / 60);
   return new;
+end $$;
+
+
+--
+-- Name: appt_reschedule(uuid, jsonb); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.appt_reschedule(p_appointment uuid, p_stages jsonb) RETURNS void
+    LANGUAGE plpgsql
+    SET search_path TO 'public'
+    AS $$
+declare n int;
+begin
+  perform 1 from public.appointments
+    where id = p_appointment and status not in ('cancelled', 'no_show', 'done') for update;
+  if not found then
+    raise exception 'Запис не знайдено, скасований, завершений або з неявкою';
+  end if;
+  update public.appointment_stages s
+     set starts_at = v.starts_at, ends_at = v.ends_at, box_id = v.box_id, master_id = v.master_id
+    from jsonb_to_recordset(p_stages)
+         as v(id uuid, starts_at timestamptz, ends_at timestamptz, box_id bigint, master_id bigint)
+   where s.id = v.id and s.appointment_id = p_appointment and s.status <> 'done';
+  get diagnostics n = row_count;
+  if n <> jsonb_array_length(p_stages) then
+    raise exception 'Етапи змінилися, відкрийте запис ще раз';
+  end if;
 end $$;
 
 
@@ -2215,5 +2242,5 @@ CREATE POLICY "лише команда" ON public.timeline TO authenticated USIN
 -- PostgreSQL database dump complete
 --
 
-\unrestrict uPkyfUHyPeMCnLqJzTrvumZZhF4WEHYxr3FOC5xLrEZ08Y12I9geksjj1zTW7wz
+\unrestrict JA5fBSYujKNFQHjPiOciWnNIR6gfmSkWhEVCZwyvcnMTpsNvVGnBhQKBa6lvL9R
 
