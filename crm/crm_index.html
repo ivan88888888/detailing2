@@ -3084,10 +3084,29 @@ ${compact ? '' : `<div class="break-words text-mist">${esc(apCar(x))}</div>${apS
       await apRender();                                                // запис в базі підлаштувався під етапи (тригер), тому перезавантажуємо
       apFlash('Етап перенесено');
     }
+    /* Тиждень/Місяць: запис з етапами зсуваємо цілком (усі етапи на ту саму різницю) */
+    async function kbShiftStages(x, target) {
+      const st = x.appointment_stages, first = new Date(Math.min(...st.map(t => +new Date(t.starts_at))));
+      if (iso(first) === target) return;
+      if (st.some(t => t.status !== 'planned')) return apFlash('Роботу вже розпочато, такий запис не переноситься');
+      const n = new Date(target + 'T00:00'); n.setHours(first.getHours(), first.getMinutes(), 0, 0);
+      const d = n - first, moved = st.map(t => ({ ...t, starts_at: new Date(+new Date(t.starts_at) + d).toISOString(), ends_at: new Date(+new Date(t.ends_at) + d).toISOString() }));
+      try {
+        const busy = (await apBusy(n, new Date(Math.max(...moved.map(t => +new Date(t.ends_at)))))).filter(b => b.aid !== x.id);
+        const clash = [...new Set(moved.flatMap(t => apClash(t, busy)))];
+        if (clash.length && !confirm(`Зайнято: ${clash.map(b => `${b.who} ${hm(b.starts_at)}–${hm(b.ends_at)}`).join('; ')}.\nПеренести все одно?`)) return;
+      } catch (e) { return apFlash('Не вдалося перевірити зайнятість: ' + e.message); }
+      const { error } = await sb.rpc('appt_shift', { p_appointment: x.id, p_start: n.toISOString() });
+      if (error) return apFlash('Не вдалося перенести: ' + error.message);
+      if (x.client_id) await sb.from('timeline').insert({ client_id: x.client_id, kind: 'visit', text: `${KIND[x.kind]} перенесено на ${fmt(n.toISOString())}`, created_by: me.id });
+      await apRender();
+      apFlash('Запис і всі етапи перенесено');
+    }
     async function kbDrop(id, target) {
       const owner = AP.rows.find(r => (r.appointment_stages || []).some(t => t.id === id));
       if (owner) return kbDropStage(owner, owner.appointment_stages.find(t => t.id === id), target);
       const x = AP.rows.find(r => r.id === id); if (!x) return;
+      if (AP.kb.horizon !== 'day' && (x.appointment_stages || []).length) return kbShiftStages(x, target);
       let patch;
       if (AP.kb.horizon === 'day') {
         const f = AP.kb.lane === 'box' ? 'box_id' : 'master_id', v = target === '' ? null : +target;
@@ -3194,12 +3213,12 @@ ${compact ? '' : `<div class="break-words text-mist">${esc(apCar(x))}</div>${apS
     const PLAN_ORDER = ['wet', 'dry', 'outdoor'], PLAN_KIND = { wet: 'Вологий бокс', dry: 'Сухий бокс', outdoor: 'На території' };
     async function apBusy(from, to) {                                 // що вже займає бокси й майстрів у проміжку
       const [a, b] = await Promise.all([
-        sb.from('appointment_stages').select('id,box_id,master_id,starts_at,ends_at,status,appointments(status,clients(name))').lt('starts_at', to.toISOString()).gt('ends_at', from.toISOString()),
+        sb.from('appointment_stages').select('id,appointment_id,box_id,master_id,starts_at,ends_at,status,appointments(status,clients(name))').lt('starts_at', to.toISOString()).gt('ends_at', from.toISOString()),
         sb.from('appointments').select('id,box_id,master_id,starts_at,ends_at,status,clients(name),appointment_stages(id)').lt('starts_at', to.toISOString()).gt('ends_at', from.toISOString())]);
       if (a.error) throw a.error; if (b.error) throw b.error;
       const live = st => !['cancelled', 'no_show', 'done'].includes(st);
-      return [...a.data.filter(t => t.status !== 'done' && t.appointments && live(t.appointments.status)).map(t => ({ box_id: t.box_id, master_id: t.master_id, starts_at: t.starts_at, ends_at: t.ends_at, who: (t.appointments.clients && t.appointments.clients.name) || '—' })),
-        ...b.data.filter(p => !(p.appointment_stages || []).length && live(p.status) && (p.box_id || p.master_id)).map(p => ({ box_id: p.box_id, master_id: p.master_id, starts_at: p.starts_at, ends_at: p.ends_at || p.starts_at, who: (p.clients && p.clients.name) || '—' }))];
+      return [...a.data.filter(t => t.status !== 'done' && t.appointments && live(t.appointments.status)).map(t => ({ aid: t.appointment_id, box_id: t.box_id, master_id: t.master_id, starts_at: t.starts_at, ends_at: t.ends_at, who: (t.appointments.clients && t.appointments.clients.name) || '—' })),
+        ...b.data.filter(p => !(p.appointment_stages || []).length && live(p.status) && (p.box_id || p.master_id)).map(p => ({ aid: p.id, box_id: p.box_id, master_id: p.master_id, starts_at: p.starts_at, ends_at: p.ends_at || p.starts_at, who: (p.clients && p.clients.name) || '—' }))];
     }
     const apClash = (t, busy) => busy.filter(b => +new Date(b.starts_at) < +new Date(t.ends_at) && +new Date(b.ends_at) > +new Date(t.starts_at) && ((t.box_id && b.box_id === t.box_id) || (t.master_id && b.master_id === t.master_id)));
     /* svs: [{name, box_kind, minutes, gap}], o: {masterId, busy, transfer} → етапи по боксах. Між боксами: перенесення (або витримка, якщо вона довша) */
