@@ -2,7 +2,7 @@
 -- PostgreSQL database dump
 --
 
-\restrict z1p8NjXFf0mu0pduFcv5PLAWrVUVrES7OrviHzmjXx2AlpdLkpkffKMBR0lLPcE
+\restrict Hw83g5HxFdqZffuXELRqc0cT4fEhtAqEGDCThwLnGoOc0plpPr0wZNJSyQtgcoc
 
 -- Dumped from database version 17.12
 -- Dumped by pg_dump version 17.12
@@ -461,6 +461,21 @@ ALTER TABLE public.equipment ALTER COLUMN id ADD GENERATED ALWAYS AS IDENTITY (
     NO MINVALUE
     NO MAXVALUE
     CACHE 1
+);
+
+
+--
+-- Name: equipment_inventories; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.equipment_inventories (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    started_at timestamp with time zone DEFAULT now() NOT NULL,
+    finished_at timestamp with time zone,
+    status text DEFAULT 'open'::text NOT NULL,
+    lines jsonb DEFAULT '[]'::jsonb NOT NULL,
+    created_by uuid,
+    CONSTRAINT equipment_inventories_status_check CHECK ((status = ANY (ARRAY['open'::text, 'done'::text])))
 );
 
 
@@ -1103,6 +1118,14 @@ ALTER TABLE ONLY public.conversations
 
 
 --
+-- Name: equipment_inventories equipment_inventories_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.equipment_inventories
+    ADD CONSTRAINT equipment_inventories_pkey PRIMARY KEY (id);
+
+
+--
 -- Name: equipment equipment_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -1384,6 +1407,13 @@ CREATE INDEX cars_client_idx ON public.cars USING btree (client_id);
 --
 
 CREATE UNIQUE INDEX equipment_inv_number_key ON public.equipment USING btree (inv_number) WHERE (inv_number IS NOT NULL);
+
+
+--
+-- Name: equipment_inventories_one_open; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX equipment_inventories_one_open ON public.equipment_inventories USING btree (status) WHERE (status = 'open'::text);
 
 
 --
@@ -1833,6 +1863,23 @@ ALTER TABLE public.conversations ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.equipment ENABLE ROW LEVEL SECURITY;
 
 --
+-- Name: equipment_inventories; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.equipment_inventories ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: equipment_inventories equipment_inventories_staff; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY equipment_inventories_staff ON public.equipment_inventories TO authenticated USING ((EXISTS ( SELECT 1
+   FROM public.staff s
+  WHERE (s.user_id = auth.uid())))) WITH CHECK ((EXISTS ( SELECT 1
+   FROM public.staff s
+  WHERE (s.user_id = auth.uid()))));
+
+
+--
 -- Name: integration_tokens; Type: ROW SECURITY; Schema: public; Owner: -
 --
 
@@ -2146,5 +2193,5 @@ CREATE POLICY "лише команда" ON public.timeline TO authenticated USIN
 -- PostgreSQL database dump complete
 --
 
-\unrestrict z1p8NjXFf0mu0pduFcv5PLAWrVUVrES7OrviHzmjXx2AlpdLkpkffKMBR0lLPcE
+\unrestrict Hw83g5HxFdqZffuXELRqc0cT4fEhtAqEGDCThwLnGoOc0plpPr0wZNJSyQtgcoc
 
