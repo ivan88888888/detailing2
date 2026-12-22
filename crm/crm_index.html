@@ -1120,6 +1120,11 @@
       d.addEventListener('click', e => { if (e.target === d) closeModal(); }); document.body.appendChild(d); return d;
     }
     const closeModal = () => { const m = $('mod'); if (m) m.remove(); };
+    /* Вікно форми на всю висоту, як «Новий запис»: шапка закріплена, прокручується тільки форма */
+    function formModal(title, body) {
+      return modal(`<div class="flex shrink-0 items-center justify-between gap-3 border-b border-ink/10 px-5 py-3"><h2 class="min-w-0 break-words text-2xl font-bold">${title}</h2><button type="button" id="x" aria-label="Закрити" class="h-11 w-11 shrink-0 text-3xl leading-none text-mist">×</button></div><div class="min-h-0 flex-1 overflow-y-auto overscroll-contain p-5">${body}</div>`,
+        { wrapClass: 'fixed inset-0 z-30 flex justify-center bg-black/40', boxClass: 'flex h-[100dvh] w-full flex-col bg-card pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] lg:w-1/2' });
+    }
     document.addEventListener('keydown', e => {
       if (e.key === 'Escape') {
         closeModal();
@@ -1173,8 +1178,7 @@
       redraw = draw; draw();
     }
     function newLead() {
-      modal(`<div class="flex justify-between"><h2 class="text-xl font-bold">Нова заявка</h2><button type="button" id="x" class="text-2xl leading-none text-mist" aria-label="Закрити">&times;</button></div>
-  <form id="lf" class="mt-3 grid gap-3"><input name="name" required placeholder="Ім'я" class="${INP}">
+      formModal('Нова заявка', `<form id="lf" class="grid gap-3"><input name="name" required placeholder="Ім'я" class="${INP}">
   <div class="grid grid-cols-[8rem_1fr] gap-2"><select name="method" aria-label="Спосіб зв'язку" class="${INP}"><option value="phone">Телефон</option><option value="telegram">Telegram</option><option value="viber">Viber</option></select><input name="contact" required value="+380" placeholder="+380… або @нік" class="${INP}"></div>
   <input name="service" placeholder="Яка послуга цікавить" class="${INP}"><input name="car" placeholder="Авто" class="${INP}"><textarea name="comment" rows="2" placeholder="Коментар" class="${INP}"></textarea>
   <button class="${BTN}">Створити</button><p id="msg" role="alert" class="text-sm"></p></form>`);
@@ -1581,7 +1585,7 @@ ${sec('Згоди')}${chk('cp', 'Клієнт дав згоду на оброб�
       return c;
     }
     function newClient() {
-      modal(`<div class="flex justify-between"><h2 class="mb-3 text-xl font-bold">Новий клієнт</h2><button type="button" id="x" class="text-2xl leading-none text-mist" aria-label="Закрити">&times;</button></div><form id="nf" class="grid gap-3">${clientFormHtml()}</form>`);
+      formModal('Новий клієнт', `<form id="nf" class="grid gap-3">${clientFormHtml()}</form>`);
       $('x').onclick = closeModal; bindClientForm($('nf'));
       $('nf').onsubmit = async e => { e.preventDefault(); const c = await saveClientForm(e.target); if (!c) return; closeModal(); if (tab === 'clients' && CT.reload) CT.reload(); openClient(c.id); };
     }
@@ -1751,7 +1755,7 @@ ${sec('Згоди')}${chk('cp', 'Клієнт дав згоду на оброб�
     function editService(s) {
       s = s || { active: true, currency: 'UAH' };
       const hasNew = svHasNew(), cpRows = s.id ? SV_CLS.slice(1).map(c => ({ c, o: SV.cp[s.id + '|' + c] || {} })) : [], lbl = 'text-xs text-mist';
-      modal(`<h2 class="mb-3 text-xl font-bold">${s.id ? 'Послуга' : 'Нова послуга'}</h2><form id="sf" class="grid gap-3">
+      formModal(`${s.id ? 'Послуга' : 'Нова послуга'}`, `<form id="sf" class="grid gap-3">
   <input name="category" list="cats" required placeholder="Категорія" value="${esc(s.category)}" class="${INP}"><datalist id="cats">${[...new Set(services.map(x => x.category))].map(c => `<option value="${esc(c)}">`).join('')}</datalist>
   <input name="name" required placeholder="Назва" value="${esc(s.name)}" class="${INP}">
   ${hasNew ? `<input name="variant" placeholder="Якість / варіант (текст у дужках після назви)" value="${esc(s.variant)}" class="${INP}">` : '<p class="text-xs text-accent-ink">Щоб працювали поля «Якість / варіант» і фото, виконайте price_profitability.sql.</p>'}
@@ -1763,6 +1767,7 @@ ${sec('Згоди')}${chk('cp', 'Клієнт дав згоду на оброб�
   ${hasNew ? `<div class="text-sm text-mist">Фото<span class="mt-1 flex items-center gap-3">${SV_IMG[s.image_path] ? `<img src="${esc(SV_IMG[s.image_path])}" alt="" class="h-12 w-12 rounded-lg object-cover">` : ''}<input name="img" type="file" accept="image/*" class="min-w-0 flex-1 text-sm"></span></div>${s.image_path ? '<label class="flex gap-3 text-sm"><input name="rmimg" type="checkbox" class="h-5 w-5 accent-accent">Видалити поточне фото</label>' : ''}` : ''}
   ${cpRows.length ? `<div class="rounded-xl bg-canvas p-3"><p class="text-sm font-semibold">Власні значення для класу</p><p class="text-xs text-mist">Порожньо = базове значення × коефіцієнт класу.</p>${cpRows.map(({ c, o }, i) => `<div class="mt-2"><span class="text-sm">${c}</span><div class="mt-1 grid grid-cols-3 gap-2"><label class="${lbl}">Ціна від<input name="cp${i}p" type="number" step="any" min="0" value="${esc(o.price_from)}" class="${INP} !px-2 !py-1.5 !text-sm"></label><label class="${lbl}">Хв<input name="cp${i}m" type="number" min="0" value="${esc(o.work_minutes)}" class="${INP} !px-2 !py-1.5 !text-sm"></label><label class="${lbl}">Час (текст)<input name="cp${i}t" value="${esc(o.duration_text)}" class="${INP} !px-2 !py-1.5 !text-sm"></label></div></div>`).join('')}</div>` : ''}
   <label class="flex gap-3 text-sm"><input name="act" type="checkbox" class="h-5 w-5 accent-accent" ${s.active ? 'checked' : ''}>Показувати в замовленнях</label><button class="${BTN}">Зберегти</button>${s.id ? `<button type="button" id="nm2" class="${BTN2}">Норми витрат матеріалів</button>` : ''}<p id="msg" class="text-sm"></p></form>`);
+      $('x').onclick = closeModal;
       if ($('nm2')) $('nm2').onclick = () => openNorms(s);
       const f = $('sf');
       /* «Назва (варіант)» → назва окремо, варіант окремо */
@@ -2182,8 +2187,7 @@ ${sec('Згоди')}${chk('cp', 'Клієнт дав згоду на оброб�
     }
     async function openMaterial(m) {
       const mv = m ? (await sb.from('stock_moves').select('*').eq('material_id', m.id).order('created_at', { ascending: false }).limit(15)).data || [] : [];
-      modal(`<div class="flex justify-between"><h2 class="text-xl font-bold">${m ? esc(m.name) : 'Новий матеріал'}</h2><button id="x" class="text-2xl leading-none text-mist" aria-label="Закрити">&times;</button></div>
-  <form id="mf" class="mt-3 grid gap-3">${stF('Назва', `<input name="name" required value="${esc(m && m.name)}" class="${INP} mt-1">`)}
+      formModal(`${m ? esc(m.name) : 'Новий матеріал'}`, `<form id="mf" class="grid gap-3">${stF('Назва', `<input name="name" required value="${esc(m && m.name)}" class="${INP} mt-1">`)}
   <div class="grid grid-cols-2 gap-2">${stF('Артикул / штрихкод', `<input name="sku" value="${esc(m && m.sku)}" class="${INP} mt-1">`)}${stF('Категорія', `<input name="cat" list="matcats" value="${esc(m && m.category)}" class="${INP} mt-1">`)}</div><datalist id="matcats">${MAT_CATS.map(c => `<option value="${esc(c)}">`).join('')}</datalist>
   <div class="grid grid-cols-2 gap-2">${stF('Бренд', `<input name="brand" value="${esc(m && m.brand)}" class="${INP} mt-1">`)}${stF('Постачальник', `<input name="sup" value="${esc(m && m.supplier)}" class="${INP} mt-1">`)}</div>
   <div class="grid grid-cols-2 gap-2">${stF('Колір', `<input name="color" value="${esc(m && m.color)}" class="${INP} mt-1">`)}${stF('Термін придатності', `<input name="exp" type="date" value="${esc(m && m.expires_at)}" class="${INP} mt-1">`)}</div>
@@ -2224,8 +2228,7 @@ ${sec('Згоди')}${chk('cp', 'Клієнт дав згоду на оброб�
       const [bx, ms] = await Promise.all([sb.from('boxes').select('id,name,active').order('sort'), sb.from('masters').select('id,name,active').order('sort')]);
       const opts = (r, v) => '<option value="">—</option>' + (r.data || []).map(x => `<option value="${x.id}" ${v == x.id ? 'selected' : ''}>${esc(x.name)}${x.active ? '' : ' (неактивний)'}</option>`).join('');
       const L = (t, inner) => `<label class="text-sm text-mist">${t}${inner}</label>`, I = (n, extra = '') => `<input name="${n}" ${extra} class="${INP} mt-1">`;
-      modal(`<div class="flex justify-between"><h2 class="text-xl font-bold">${e ? esc(e.name) : 'Прихід обладнання'}</h2><button id="x" class="text-2xl leading-none text-mist" aria-label="Закрити">&times;</button></div>
-  <form id="ef" class="mt-3 grid gap-3">${L('Назва', I('name', `required value="${esc(e && e.name)}"`))}
+      formModal(`${e ? esc(e.name) : 'Прихід обладнання'}`, `<form id="ef" class="grid gap-3">${L('Назва', I('name', `required value="${esc(e && e.name)}"`))}
   <div class="grid grid-cols-2 gap-2">${L('Інвентарний номер', I('inv', `value="${esc(e && e.inv_number)}"`))}${L('Серійний номер', I('ser', `value="${esc(e && e.serial_number)}"`))}</div>
   <div class="grid grid-cols-2 gap-2">${L('Категорія', I('cat', `list="eqcats" value="${esc(e && e.category)}"`))}${L('Постачальник', I('sup', `value="${esc(e && e.supplier)}"`))}</div>
   <datalist id="eqcats">${EQ_CATS.map(c => `<option value="${esc(c)}">`).join('')}</datalist>
