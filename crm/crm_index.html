@@ -2789,8 +2789,8 @@ ${sec('Згоди')}${chk('cp', 'Клієнт дав згоду на оброб�
       const { error } = await sb.from('appointments').update({ status: st }).eq('id', id);
       if (error) { sel.disabled = false; sel.value = prev; return apFlash('Не вдалося змінити статус: ' + error.message); }
       x.status = st;
-      if (x.client_id) await sb.from('timeline').insert({ client_id: x.client_id, kind: 'visit', text: `${KIND[x.kind]} ${fmt(x.starts_at)}: ${AS[st]}`, created_by: me.id });
-      apFlash(`Статус змінено: ${AS[st]}`); apRows();
+      const te = x.client_id ? (await sb.from('timeline').insert({ client_id: x.client_id, kind: 'visit', text: `${KIND[x.kind]} ${fmt(x.starts_at)}: ${AS[st]}`, created_by: me.id })).error : null;
+      apFlash(te ? 'Статус змінено, але історію клієнта не оновлено: ' + te.message : `Статус змінено: ${AS[st]}`); apRows();
     }
 
     const apStSel = x => `<select data-st="${x.id}" aria-label="Статус: ${esc(x.clients && x.clients.name)}" class="rounded-lg border px-2 py-1.5 text-xs font-semibold ${apStCls(x.status)}">${AP_ST.map(s => `<option value="${s}" ${x.status === s ? 'selected' : ''}>${AS[s]}</option>`).join('')}</select>`;
@@ -3098,9 +3098,9 @@ ${compact ? '' : `<div class="break-words text-mist">${esc(apCar(x))}</div>${apS
       } catch (e) { return apFlash('Не вдалося перевірити зайнятість: ' + e.message); }
       const { error } = await sb.rpc('appt_shift', { p_appointment: x.id, p_start: n.toISOString() });
       if (error) return apFlash('Не вдалося перенести: ' + error.message);
-      if (x.client_id) await sb.from('timeline').insert({ client_id: x.client_id, kind: 'visit', text: `${KIND[x.kind]} перенесено на ${fmt(n.toISOString())}`, created_by: me.id });
+      const te = x.client_id ? (await sb.from('timeline').insert({ client_id: x.client_id, kind: 'visit', text: `${KIND[x.kind]} перенесено на ${fmt(n.toISOString())}`, created_by: me.id })).error : null;
       await apRender();
-      apFlash('Запис і всі етапи перенесено');
+      apFlash(te ? 'Запис перенесено, але історію клієнта не оновлено: ' + te.message : 'Запис і всі етапи перенесено');
     }
     async function kbDrop(id, target) {
       const owner = AP.rows.find(r => (r.appointment_stages || []).some(t => t.id === id));
@@ -3118,23 +3118,85 @@ ${compact ? '' : `<div class="break-words text-mist">${esc(apCar(x))}</div>${apS
       }
       const { error } = await sb.from('appointments').update(patch).eq('id', id);
       if (error) return apFlash('Не вдалося перенести: ' + error.message);
+      let te = null;
       if (patch.starts_at) {
         x.starts_at = patch.starts_at; x.ends_at = patch.ends_at; x.duration_min = Math.round((+new Date(x.ends_at) - +new Date(x.starts_at)) / 6e4);
-        if (x.client_id) await sb.from('timeline').insert({ client_id: x.client_id, kind: 'visit', text: `${KIND[x.kind]} перенесено на ${fmt(x.starts_at)}`, created_by: me.id });
+        if (x.client_id) te = (await sb.from('timeline').insert({ client_id: x.client_id, kind: 'visit', text: `${KIND[x.kind]} перенесено на ${fmt(x.starts_at)}`, created_by: me.id })).error;
       } else if ('box_id' in patch) { x.box_id = patch.box_id; x.boxes = AP.boxes.find(b => b.id === patch.box_id) || null; }
       else { x.master_id = patch.master_id; x.masters = AP.masters.find(m => m.id === patch.master_id) || null; }
-      apFlash('Запис оновлено'); apRows();
+      apFlash(te ? 'Запис оновлено, але історію клієнта не оновлено: ' + te.message : 'Запис оновлено'); apRows();
+    }
+
+    /* ===== «Перенести»: час, тривалість, бокс і майстер кожного етапу ===== */
+    async function apMove(x) {
+      const [st, bx, ms] = await Promise.all([
+        sb.from('appointment_stages').select('*').eq('appointment_id', x.id).order('seq'),
+        sb.from('boxes').select('id,name').order('name'), sb.from('masters').select('id,name').order('name')]);
+      const err = st.error || bx.error || ms.error; if (err) return alert('Не вдалося відкрити: ' + err.message);
+      const staged = st.data.length > 0;
+      const rows = staged ? st.data : [{ id: x.id, box_id: x.box_id, master_id: x.master_id, starts_at: x.starts_at, ends_at: x.ends_at || new Date(+new Date(x.starts_at) + (x.duration_min || 60) * 6e4).toISOString(), status: 'planned' }];
+      const local = d => iso(d) + 'T' + hm(d), mins = t => Math.round((new Date(t.ends_at) - new Date(t.starts_at)) / 6e4);
+      const opts = (l, v) => `<option value="">не призначено</option>` + l.map(o => `<option value="${o.id}" ${o.id === v ? 'selected' : ''}>${esc(o.name)}</option>`).join('');
+      modal(`<div class="flex justify-between"><h2 class="text-xl font-bold">Перенести запис</h2><button type="button" id="x" class="text-2xl leading-none text-mist" aria-label="Закрити">&times;</button></div><p class="text-sm text-mist">${esc((x.clients && x.clients.name) || '—')}</p>
+${rows.map((t, i) => `<fieldset data-row="${i}" ${t.status === 'done' ? 'disabled' : ''} class="mt-3 grid grid-cols-2 gap-2 rounded-xl border border-ink/15 bg-white p-3 ${t.status === 'done' ? 'opacity-60' : ''}">${staged ? `<b class="col-span-2 text-sm">Етап ${i + 1}${t.items ? ' · ' + esc(t.items) : ''}${t.status === 'done' ? ' · завершено' : ''}</b>` : ''}
+<label class="col-span-2 text-xs text-mist">Початок<input type="datetime-local" data-f="s" value="${local(t.starts_at)}" class="${INP}"></label>
+<label class="col-span-2 text-xs text-mist">Тривалість, хв<input type="number" min="5" step="5" data-f="d" value="${mins(t)}" class="${INP}"></label>
+<label class="text-xs text-mist">Бокс<select data-f="b" class="${INP}">${opts(bx.data, t.box_id)}</select></label>
+<label class="text-xs text-mist">Майстер<select data-f="m" class="${INP}">${opts(ms.data, t.master_id)}</select></label></fieldset>`).join('')}
+<button type="button" id="mvs" class="${BTN} mt-4 w-full">Зберегти</button>`);
+      $('x').onclick = closeModal;
+      const inp = (i, f) => document.querySelector(`[data-row="${i}"] [data-f="${f}"]`);
+      const first = rows.findIndex(t => t.status !== 'done');
+      if (first < 0) { $('mvs').disabled = true; return; }
+      let prev = +new Date(inp(first, 's').value);              // зсув першого етапу тягне наступні
+      inp(first, 's').onchange = e => {
+        const now = +new Date(e.target.value); if (!now) return;
+        rows.forEach((t, i) => { if (i > first && t.status !== 'done') inp(i, 's').value = local(+new Date(inp(i, 's').value) + now - prev); });
+        prev = now;
+      };
+      $('mvs').onclick = async () => {
+        const out = [];
+        for (let i = 0; i < rows.length; i++) {
+          if (rows[i].status === 'done') continue;
+          const a = new Date(inp(i, 's').value), d = +inp(i, 'd').value;
+          if (isNaN(a) || !(d >= 5)) return alert('Перевірте початок і тривалість (від 5 хв)');
+          out.push({ id: rows[i].id, starts_at: a.toISOString(), ends_at: new Date(+a + d * 6e4).toISOString(), box_id: +inp(i, 'b').value || null, master_id: +inp(i, 'm').value || null });
+        }
+        const from = new Date(Math.min(...out.map(t => +new Date(t.starts_at)))), to = new Date(Math.max(...out.map(t => +new Date(t.ends_at))));
+        const btn = $('mvs'); btn.disabled = true;
+        const stop = m => { btn.disabled = false; if (m) alert(m); };
+        if (out.some((t, i) => i && new Date(t.starts_at) < new Date(out[i - 1].ends_at)) && !confirm('Етапи накладаються один на одного. Зберегти все одно?')) return stop();
+        try {
+          const busy = (await apBusy(from, to)).filter(b => b.aid !== x.id);
+          const clash = [...new Set(out.flatMap(t => apClash(t, busy)))];
+          if (clash.length && !confirm(`Зайнято: ${clash.map(b => `${b.who} ${hm(b.starts_at)}–${hm(b.ends_at)}`).join('; ')}.\nЗберегти все одно?`)) return stop();
+        } catch (e) { return stop('Не вдалося перевірити зайнятість: ' + e.message); }
+        const { id, ...one } = out[0];
+        const { error } = staged ? await sb.rpc('appt_reschedule', { p_appointment: x.id, p_stages: out })
+          : await sb.from('appointments').update({ ...one, duration_min: Math.round((new Date(one.ends_at) - new Date(one.starts_at)) / 6e4) }).eq('id', x.id);
+        if (error) return stop('Не вдалося перенести: ' + error.message);
+        if (x.client_id) {
+          const { error: te } = await sb.from('timeline').insert({ client_id: x.client_id, kind: 'visit', text: `${KIND[x.kind]} перенесено на ${fmt(from.toISOString())}`, created_by: me.id });
+          if (te) alert('Запис перенесено, але історію клієнта не оновлено: ' + te.message);
+        }
+        closeModal(); render();
+      };
     }
 
     function openAppt(x) {
       modal(`<div class="flex justify-between"><div><h2 class="text-xl font-bold">${esc(x.clients && x.clients.name)}</h2><p class="text-sm text-mist">${KIND[x.kind]} · ${fmt(x.starts_at)}${x.cars ? ' · ' + esc(x.cars.model) : ''} · ${AS[x.status]}</p></div><button id="x" class="text-2xl leading-none text-mist" aria-label="Закрити">&times;</button></div>
   <div class="mt-3 flex flex-wrap gap-2">${links(x.clients || {}, '')}</div>${x.notes ? `<p class="mt-3 text-sm">${esc(x.notes)}</p>` : ''}
   <div id="stg" class="mt-4"></div>
-  <div class="mt-4 grid gap-2">${['done', 'cancelled', 'no_show'].map(k => `<button data-s="${k}" class="${BTN2}">${AS[k]}</button>`).join('')}<button id="mo" class="${BTN}">Створити замовлення</button></div>`);
+  <div class="mt-4 grid gap-2">${['done', 'cancelled', 'no_show'].includes(x.status) ? '' : `<button type="button" id="mv" class="${BTN2}">Перенести</button>`}${['done', 'cancelled', 'no_show'].map(k => `<button data-s="${k}" class="${BTN2}">${AS[k]}</button>`).join('')}<button id="mo" class="${BTN}">Створити замовлення</button></div>`);
       $('x').onclick = closeModal; $('mo').onclick = () => { closeModal(); newOrder(x.client_id); };
+      if ($('mv')) $('mv').onclick = () => apMove(x);
       document.querySelectorAll('[data-s]').forEach(b => b.onclick = async () => {
-        await sb.from('appointments').update({ status: b.dataset.s }).eq('id', x.id);
-        await sb.from('timeline').insert({ client_id: x.client_id, kind: 'visit', text: `${KIND[x.kind]} ${fmt(x.starts_at)}: ${AS[b.dataset.s]}`, created_by: me.id }); closeModal(); render();
+        b.disabled = true;
+        const { error } = await sb.from('appointments').update({ status: b.dataset.s }).eq('id', x.id);
+        if (error) { b.disabled = false; return alert('Не вдалося змінити статус: ' + error.message); }
+        const { error: te } = await sb.from('timeline').insert({ client_id: x.client_id, kind: 'visit', text: `${KIND[x.kind]} ${fmt(x.starts_at)}: ${AS[b.dataset.s]}`, created_by: me.id });
+        if (te && x.client_id) alert('Статус змінено, але запис в історію клієнта не додано: ' + te.message);
+        closeModal(); render();
       });
       /* Етапи по боксах: старт, завершення з переходом у наступний бокс (одна дія в базі) */
       const SS = { planned: 'Заплановано', in_progress: 'В роботі', done: 'Завершено' };
