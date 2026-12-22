@@ -2,7 +2,7 @@
 -- PostgreSQL database dump
 --
 
-\restrict Hw83g5HxFdqZffuXELRqc0cT4fEhtAqEGDCThwLnGoOc0plpPr0wZNJSyQtgcoc
+\restrict aYDWM7FWyRSd95HciUtvamWLcKYrALdNqPGx5ifibb1P8tqi74jfNSOL6k1S17j
 
 -- Dumped from database version 17.12
 -- Dumped by pg_dump version 17.12
@@ -46,6 +46,28 @@ begin
   end if;
   new.duration_min := round(extract(epoch from (new.ends_at - new.starts_at)) / 60);
   return new;
+end $$;
+
+
+--
+-- Name: appt_shift(uuid, timestamp with time zone); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.appt_shift(p_appointment uuid, p_start timestamp with time zone) RETURNS void
+    LANGUAGE plpgsql
+    SET search_path TO 'public'
+    AS $$
+declare d interval;
+begin
+  perform 1 from public.appointment_stages where appointment_id = p_appointment for update;
+  if exists (select 1 from public.appointment_stages where appointment_id = p_appointment and status <> 'planned') then
+    raise exception 'Роботу вже розпочато, такий запис не переноситься';
+  end if;
+  select p_start - min(starts_at) into d from public.appointment_stages where appointment_id = p_appointment;
+  if d is null then raise exception 'У запису немає етапів'; end if;
+  update public.appointment_stages
+     set starts_at = starts_at + d, ends_at = ends_at + d
+   where appointment_id = p_appointment;
 end $$;
 
 
@@ -2193,5 +2215,5 @@ CREATE POLICY "лише команда" ON public.timeline TO authenticated USIN
 -- PostgreSQL database dump complete
 --
 
-\unrestrict Hw83g5HxFdqZffuXELRqc0cT4fEhtAqEGDCThwLnGoOc0plpPr0wZNJSyQtgcoc
+\unrestrict aYDWM7FWyRSd95HciUtvamWLcKYrALdNqPGx5ifibb1P8tqi74jfNSOL6k1S17j
 
