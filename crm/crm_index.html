@@ -2094,20 +2094,30 @@ ${sec('Згоди')}${chk('cp', 'Клієнт дав згоду на оброб�
       const tail = [m => m._l.actual_qty == null ? '' : stN(m._l.actual_qty, 3), m => { if (m._l.actual_qty == null) return ''; const d = Math.round((+m._l.actual_qty - +m._l.book_qty) * 1000) / 1000; return (d > 0 ? '+' : '') + stN(d, 3); }];
       printDoc(`${stPrintHead('Інвентаризація матеріалів', 'станом на ' + stDate(s.started_at))}<p>«Залишок» за обліком. «Факт» вносьте в тих самих одиницях, що й «Залишок»; «К-сть» рахується в упаковках і для факту не потрібна.</p><table><thead>${stPrintHeadRow(keys, { bal: 'Залишок (облік)' }, ['Факт', 'Різниця'])}</thead><tbody>${stPrintBody(keys, items, tail)}</tbody></table>${stSig('Відповідальний', 'Перевірив')}`);
     }
-    function printEquipment(rows) {
-      const g = stGroups(rows), hasCat = g.some(x => x.k); let n = 0, sum = 0;
+    /* Обладнання: блоки за напрямом (з категорії, а якщо її немає — з префікса інв. №), всередині — за інв. № */
+    const EQ_GROUPS = [['Мийка', /мийк/i, 'MYK'], ['Хімчистка', /хімчист/i, 'CLN'], ['Полірування', /полір/i, 'POL'], ['Обклеювання', /обкле|плівк/i, 'WRP']];
+    const EQ_OTHER = 'Загальне обладнання';
+    const eqGroupName = e => { const c = (e.category || '').trim(), p = String(e.inv_number || '').trim().toUpperCase().split('-')[0]; const g = c ? EQ_GROUPS.find(x => x[1].test(c)) : EQ_GROUPS.find(x => x[2] === p); return g ? g[0] : c || EQ_OTHER; };
+    const eqGroups = rows => {
+      const rank = k => { const i = EQ_GROUPS.findIndex(x => x[0] === k); return i >= 0 ? i : k === EQ_OTHER ? EQ_GROUPS.length + 1 : EQ_GROUPS.length; };
+      const cmp = (a, b) => (!a.inv_number - !b.inv_number) || String(a.inv_number || '').localeCompare(String(b.inv_number || ''), 'uk', { numeric: true }) || String(a.name).localeCompare(String(b.name), 'uk');
+      const m = new Map(); rows.forEach(e => { const k = eqGroupName(e); if (!m.has(k)) m.set(k, []); m.get(k).push(e); });
+      return [...m].sort((a, b) => rank(a[0]) - rank(b[0]) || a[0].localeCompare(b[0], 'uk')).map(([k, r]) => ({ k, rows: r.sort(cmp) }));
+    };
+    function printEquipment(rows, date = new Date()) {
+      const g = eqGroups(rows), hasCat = g.some(x => x.k); let n = 0, sum = 0;
       const body = g.map(x => (hasCat ? `<tr class="g"><th colspan="9">${esc(x.k || 'Без категорії')}</th></tr>` : '') + x.rows.map(e => {
         sum += +e.cost_uah || 0;
-        return `<tr class="fill"><td class="n">${++n}</td><td>${esc(e.name)}</td><td>${esc(e.inv_number)}</td><td>${esc(e.serial_number)}</td><td>${esc(e.boxes && e.boxes.name)}</td><td>${esc(e.masters && e.masters.name)}</td><td class="n">${stN(e.cost_uah)}</td><td>${EQ_ST[e.status]}</td><td></td></tr>`;
+        return `<tr class="fill"><td class="n">${++n}</td><td>${esc(e.name)}</td><td>${esc(e.inv_number)}</td><td>${esc(e.serial_number)}</td><td>${esc(e.boxes && e.boxes.name)}</td><td>${esc(e.masters && e.masters.name)}</td><td class="n">${stN(e.cost_uah)}</td><td>${EQ_ST[e.status]}</td><td>${e.found === true ? 'Є' : e.found === false ? 'Немає' : ''}${e.remark ? ' · ' + esc(e.remark) : ''}</td></tr>`;
       }).join('')).join('');
-      printDoc(`${stPrintHead('Інвентаризація обладнання', 'станом на ' + stDate(new Date()))}<table><thead><tr><th>№</th><th>Назва</th><th>Інв. №</th><th>Сер. №</th><th>Розташування</th><th>Відповідальний</th><th class="n">Вартість, грн</th><th>Статус</th><th style="width:22mm">Наявність</th></tr></thead><tbody>${body}<tr><th colspan="6" class="n">Разом</th><th class="n">${stN(sum)}</th><th colspan="2"></th></tr></tbody></table>${stSig('Відповідальний', 'Перевірив')}`);
+      printDoc(`${stPrintHead('Інвентаризація обладнання', 'станом на ' + stDate(date))}<table><thead><tr><th>№</th><th>Назва</th><th>Інв. №</th><th>Сер. №</th><th>Розташування</th><th>Відповідальний</th><th class="n">Вартість, грн</th><th>Статус</th><th style="width:22mm">Наявність</th></tr></thead><tbody>${body}<tr><th colspan="6" class="n">Разом</th><th class="n">${stN(sum)}</th><th colspan="2"></th></tr></tbody></table>${stSig('Відповідальний', 'Перевірив')}`);
     }
 
     async function viewStock() {
       let redraw = () => { };
       const eq = stockTab === 'eq';
       pageTools({ title: 'Склад', ph: eq ? 'Пошук обладнання' : 'Пошук: назва, артикул, бренд, постачальник', value: SQ.stock, add: () => eq ? openEquipment(null) : openMaterial(null), label: eq ? 'Прихід обладнання' : 'Новий матеріал', onSearch: v => { SQ.stock = v; redraw(); } },
-        `<div class="mb-4 mt-4 flex flex-wrap items-center gap-2 lg:mt-0">${[['mat', 'Матеріали'], ['eq', 'Обладнання']].map(([k, l]) => `<button data-st="${k}" class="rounded-full border px-4 py-2 text-sm ${stockTab === k ? 'border-accent bg-accent font-bold text-ink' : 'border-ink/25 text-mist'}">${l}</button>`).join('')}<span class="flex-1"></span>${eq ? `<button id="s-prn" type="button" aria-label="Друк" title="Друк" class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-ink/25 bg-white text-ink transition hover:bg-canvas"><svg width="20" height="20" ${svgAttr}>${SV_ICO_PRINT}</svg></button>` : `<button id="s-inv" class="${SBTN}">Інвентаризація</button>`}</div><div id="sum" class="mb-4"></div><div id="list"></div>`);
+        `<div class="mb-4 mt-4 flex flex-wrap items-center gap-2 lg:mt-0">${[['mat', 'Матеріали'], ['eq', 'Обладнання']].map(([k, l]) => `<button data-st="${k}" class="rounded-full border px-4 py-2 text-sm ${stockTab === k ? 'border-accent bg-accent font-bold text-ink' : 'border-ink/25 text-mist'}">${l}</button>`).join('')}<span class="flex-1"></span>${eq ? `<button id="s-eqinv" class="${SBTN}">Інвентаризація</button>` : `<button id="s-inv" class="${SBTN}">Інвентаризація</button>`}</div><div id="sum" class="mb-4"></div><div id="list"></div>`);
       document.querySelectorAll('[data-st]').forEach(b => b.onclick = () => { stockTab = b.dataset.st; SQ.stock = ''; stockLow = false; stockExp = false; stockSort = { k: null, dir: 1 }; viewStock(); });
       if (eq) return viewEquipment(f => { redraw = f; });
       $('s-inv').onclick = openInventoryMenu;
@@ -2161,13 +2171,13 @@ ${sec('Згоди')}${chk('cp', 'Клієнт дав згоду на оброб�
       const draw = () => {
         const sq = SQ.stock.toLowerCase(); shown = data.filter(e => !sq || [e.name, e.inv_number, e.serial_number, e.category, e.supplier].join(' ').toLowerCase().includes(sq));
         $('sum').innerHTML = `<div class="grid grid-cols-2 gap-2 sm:grid-cols-4">${stTile('Одиниць', live.length)}${stTile('Вартість', stN(live.reduce((n, e) => n + (+e.cost_uah || 0), 0), 0) + ' грн')}${stTile('У ремонті', nRep, nRep)}${stTile('Гарантія спливає за 30 днів', nSoon, nSoon)}</div>`;
-        const g = stGroups(shown), hasCat = g.some(x => x.k);
+        const g = eqGroups(shown), hasCat = g.some(x => x.k);
         const tr = e => { const exp = e.warranty_until && e.warranty_until < today && e.status !== 'written_off';
           return `<tr data-e="${e.id}" class="cursor-pointer border-t border-ink/10 hover:bg-canvas ${e.status === 'written_off' ? 'opacity-60' : ''}"><td class="px-3 py-2"><button type="button" class="text-left font-semibold">${esc(e.name)}</button></td><td class="px-3 py-2 text-mist">${esc(e.inv_number)}</td><td class="px-3 py-2">${esc(e.boxes && e.boxes.name)}</td><td class="hidden px-3 py-2 md:table-cell">${esc(e.masters && e.masters.name)}</td><td class="hidden px-3 py-2 md:table-cell">${stDate(e.purchased_at)}</td><td class="px-3 py-2 text-right tabular-nums">${stN(e.cost_uah)}</td><td class="px-3 py-2 ${exp ? 'font-bold text-accent-ink' : ''}">${stDate(e.warranty_until)}</td><td class="px-3 py-2">${e.status === 'repair' ? stChip(EQ_ST.repair, 'bg-accent/15 text-accent-ink') : `<span class="text-mist">${EQ_ST[e.status]}</span>`}</td></tr>`; };
         $('list').innerHTML = shown.length ? `<div class="overflow-x-auto rounded-2xl bg-card"><table class="w-full text-sm"><thead><tr class="text-xs text-mist">${stTh('Назва', 'text-left')}${stTh('Інв. №', 'text-left')}${stTh('Розташування', 'text-left')}${stTh('Відповідальний', 'hidden text-left md:table-cell')}${stTh('Придбано', 'hidden text-left md:table-cell')}${stTh('Вартість, грн', 'text-right')}${stTh('Гарантія до', 'text-left')}${stTh('Статус', 'text-left')}</tr></thead><tbody>${g.map(x => (hasCat ? `<tr class="bg-canvas"><th colspan="8" class="px-3 py-2 text-left text-xs font-bold uppercase tracking-wide text-mist">${esc(x.k || 'Без категорії')} · ${x.rows.length}</th></tr>` : '') + x.rows.map(tr).join('')).join('')}</tbody></table></div>`
           : `<p class="text-mist">${data.length ? 'Нічого не знайдено.' : 'Обладнання ще не додано. Натисніть «+», щоб оформити прихід.'}</p>`;
         document.querySelectorAll('[data-e]').forEach(b => b.onclick = () => openEquipment(data.find(x => x.id == b.dataset.e))); };
-      $('s-prn').onclick = () => printEquipment(shown.filter(e => e.status !== 'written_off'));
+      $('s-eqinv').onclick = () => openEqInventoryMenu(data.filter(e => e.status !== 'written_off'));
       setRedraw(draw); draw();
     }
     async function openMaterial(m) {
@@ -2290,6 +2300,65 @@ ${sec('Згоди')}${chk('cp', 'Клієнт дав згоду на оброб�
         error ? $('msg').textContent = 'Помилка: ' + error.message : (closeModal(), render());
       };
     }
+    /* Інвентаризація обладнання: знімок списку → відмітки «Є / Немає» → завершення. Потрібен equipment_inventory.sql */
+    const eqHead = t => `<div class="flex justify-between"><h2 class="text-xl font-bold">${t}</h2><button id="x" class="text-2xl leading-none text-mist" aria-label="Закрити">&times;</button></div>`;
+    const eqPrintBtn = `<button id="i-prn" type="button" aria-label="Друк аркуша" title="Друк аркуша" class="ml-auto flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-ink/25 bg-white text-ink transition hover:bg-canvas"><svg width="20" height="20" ${svgAttr}>${SV_ICO_PRINT}</svg></button>`;
+    async function openEqInventoryMenu(items) {
+      const { data: ss, error } = await sb.from('equipment_inventories').select('*').order('started_at', { ascending: false }).limit(10);
+      if (error) {
+        modal(`${eqHead('Інвентаризація обладнання')}<p class="mt-3 text-sm">Помилка: ${esc(error.message)} (чи виконано equipment_inventory.sql?)</p><div class="mt-3 flex">${eqPrintBtn}</div>`);
+        $('x').onclick = closeModal; $('i-prn').onclick = () => printEquipment(items); return;
+      }
+      const open = ss.find(x => x.status === 'open'); if (open) return openEqInventory(open);
+      modal(`${eqHead('Інвентаризація обладнання')}
+  <p class="mt-2 text-sm text-mist">Система зафіксує поточний список обладнання. Роздрукуйте аркуш, перевірте наявність і відмітьте кожну позицію.</p>
+  <button id="i-new" class="${BTN} mt-3">Почати інвентаризацію</button><p id="msg" class="mt-2 text-sm"></p>
+  ${ss.length ? `<h3 class="mt-5 font-bold">Попередні</h3><div class="mt-2 space-y-1">${ss.map(x => `<button type="button" data-s="${x.id}" class="flex w-full justify-between gap-3 rounded-xl bg-canvas px-3 py-2 text-sm"><span>${stDate(x.started_at)}</span><span class="text-mist">завершено ${stDate(x.finished_at)}</span></button>`).join('')}</div>` : ''}`);
+      $('x').onclick = closeModal;
+      document.querySelectorAll('[data-s]').forEach(b => b.onclick = () => openEqInventory(ss.find(x => x.id == b.dataset.s)));
+      $('i-new').onclick = async () => {
+        $('i-new').disabled = true;
+        const lines = items.map(e => ({ id: e.id, name: e.name, category: e.category, inv_number: e.inv_number, serial_number: e.serial_number, cost_uah: e.cost_uah, status: e.status, boxes: e.boxes, masters: e.masters, found: null, remark: '' }));
+        const r = await sb.from('equipment_inventories').insert({ lines, created_by: me.id }).select().single();
+        if (r.error) { $('i-new').disabled = false; return $('msg').textContent = 'Помилка: ' + r.error.message; }
+        openEqInventory(r.data);
+      };
+    }
+    function openEqInventory(s) {
+      const lines = s.lines, open = s.status === 'open';
+      const mark = (i, v, t) => { const on = lines[i].found === v; return `<button type="button" data-f="${i}" data-v="${v}" aria-pressed="${on}" ${open ? '' : 'disabled'} class="rounded-lg border px-3 py-1.5 text-sm font-semibold ${on ? (v ? 'border-accent bg-accent text-ink' : 'border-ink bg-ink text-white') : 'border-ink/25 bg-white text-mist'}">${t}</button>`; };
+      const body = eqGroups(lines).map(g => stGroupRow(4, g.k, g.rows.length) + g.rows.map(l => { const i = lines.indexOf(l); return `<tr><td class="border-b border-ink/10 px-3 py-2 font-semibold">${esc(l.name)}</td><td class="whitespace-nowrap border-b border-ink/10 px-3 py-2 text-mist">${esc(l.inv_number)}</td><td class="border-b border-ink/10 px-3 py-2"><div class="flex gap-1">${mark(i, true, 'Є')}${mark(i, false, 'Немає')}</div></td><td class="border-b border-ink/10 px-3 py-2"><input data-n="${i}" value="${esc(l.remark)}" ${open ? '' : 'disabled'} aria-label="Примітка: ${esc(l.name)}" class="w-full min-w-[10rem] rounded-lg border border-ink/30 bg-white px-2 py-1.5"></td></tr>`; }).join('')).join('');
+      const th = t => `<th scope="col" class="${STH}">${t}</th>`;
+      modal(`${eqHead(`Інвентаризація обладнання від ${stDate(s.started_at)}${open ? '' : ' (завершено)'}`)}
+  <p id="ip" class="mt-1 text-sm text-mist"></p>
+  <div class="mt-3 flex flex-wrap gap-2">${open ? `<button id="i-fin" class="${BTN}">Завершити</button><button id="i-del" class="${SBTN}">Скасувати інвентаризацію</button>` : ''}${eqPrintBtn}</div>
+  <div class="mt-3 max-h-[60dvh] overflow-auto rounded-2xl bg-card"><table class="w-full border-separate border-spacing-0 text-sm"><thead><tr>${th('Назва')}${th('Інв. №')}${th('Наявність')}${th('Примітка')}</tr></thead><tbody>${body || '<tr><td colspan="4" class="px-3 py-3 text-mist">Обладнання немає.</td></tr>'}</tbody></table></div><p id="msg" class="mt-2 text-sm"></p>`, { boxClass: 'mx-auto my-4 max-w-5xl rounded-2xl bg-card p-5' });
+      $('x').onclick = closeModal;
+      $('i-prn').onclick = () => printEquipment(lines, s.started_at);
+      const prog = () => { $('ip').textContent = `Перевірено ${lines.filter(l => l.found != null).length} з ${lines.length}. Відсутні: ${lines.filter(l => l.found === false).length}.` + (open ? ' Внесене зберігається автоматично.' : ''); }; prog();
+      if (!open) return;
+      let saving = Promise.resolve(true);
+      const save = () => saving = saving.then(async () => { const { error } = await sb.from('equipment_inventories').update({ lines }).eq('id', s.id); const m = $('msg'); if (m) m.textContent = error ? 'Не збережено: ' + error.message : ''; return !error; });
+      document.querySelectorAll('[data-f]').forEach(b => b.onclick = () => {
+        const l = lines[+b.dataset.f], v = b.dataset.v === 'true'; l.found = l.found === v ? null : v;
+        document.querySelectorAll(`[data-f="${b.dataset.f}"]`).forEach(x => { const t = x.dataset.v === 'true', on = l.found === t; x.setAttribute('aria-pressed', on); x.className = 'rounded-lg border px-3 py-1.5 text-sm font-semibold ' + (on ? (t ? 'border-accent bg-accent text-ink' : 'border-ink bg-ink text-white') : 'border-ink/25 bg-white text-mist'); });
+        prog(); save();
+      });
+      document.querySelectorAll('[data-n]').forEach(inp => { inp.oninput = () => { lines[+inp.dataset.n].remark = inp.value.trim(); }; inp.onchange = save; });
+      $('i-fin').onclick = async () => {
+        const todo = lines.filter(l => l.found == null).length, miss = lines.filter(l => l.found === false).length;
+        if (!confirm(`Завершити інвентаризацію?\nВідсутні: ${miss}.${todo ? `\nНеперевірено позицій: ${todo}.` : ''}`)) return;
+        if (!(await save())) return;
+        const { error } = await sb.from('equipment_inventories').update({ status: 'done', finished_at: new Date().toISOString() }).eq('id', s.id);
+        error ? $('msg').textContent = 'Помилка: ' + error.message : (closeModal(), render());
+      };
+      $('i-del').onclick = async () => {
+        if (!confirm('Скасувати інвентаризацію? Відмітки буде видалено.')) return;
+        const { error } = await sb.from('equipment_inventories').delete().eq('id', s.id);
+        error ? $('msg').textContent = 'Помилка: ' + error.message : (closeModal(), render());
+      };
+    }
+
     async function openNorms(s) {
       const [n, m] = await Promise.all([sb.from('service_norms').select('*, materials(name,unit)').eq('service_id', s.id), sb.from('materials').select('*').eq('active', true).order('name')]);
       modal(`<div class="flex justify-between"><h2 class="text-lg font-bold">Норми: ${esc(s.name)}</h2><button id="x" class="text-2xl leading-none text-mist" aria-label="Закрити">&times;</button></div>
