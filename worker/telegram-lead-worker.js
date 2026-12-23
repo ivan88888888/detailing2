@@ -163,7 +163,38 @@ const rpc = (env, name, args) => fetch(sbU(env, '/rest/v1/rpc/' + name), { metho
 function msgText(m) {
   return m.text || m.caption || (m.photo ? '[фото]' : m.voice ? '[голосове]' : m.video ? '[відео]' : m.video_note ? '[відеоповідомлення]' : m.sticker ? '[стікер]' : m.document ? '[файл]' : m.contact ? '[контакт]' : m.location ? '[локація]' : '[повідомлення]');
 }
-async function handleTelegram(request, env) {
+// Фото співрозмовника: копіюємо в Storage (bucket avatars). Помилка тут не повинна зривати прийом повідомлень.
+async function saveAvatar(env, channel, externalId, getSourceUrl) {
+  try {
+    const q = '/rest/v1/conversations?channel=eq.' + channel + '&external_id=eq.' + encodeURIComponent(externalId);
+    const r = await fetch(sbU(env, q + '&select=id,avatar_url&limit=1'), { headers: sbH(env) });
+    const cv = r.ok ? (await r.json())[0] : null;
+    if (!cv || cv.avatar_url) return;
+    const src = await getSourceUrl();
+    if (!src) return;
+    const img = await fetch(src);
+    if (!img.ok) return;
+    const name = crypto.randomUUID() + '.jpg';
+    const up = await fetch(sbU(env, '/storage/v1/object/avatars/' + name), {
+      method: 'POST',
+      headers: { apikey: env.SUPABASE_SERVICE_KEY, Authorization: 'Bearer ' + env.SUPABASE_SERVICE_KEY, 'Content-Type': 'image/jpeg' },
+      body: await img.arrayBuffer(),
+    });
+    if (!up.ok) return console.error('avatar upload', up.status);
+    await fetch(sbU(env, '/rest/v1/conversations?id=eq.' + cv.id), {
+      method: 'PATCH', headers: sbH(env),
+      body: JSON.stringify({ avatar_url: sbU(env, '/storage/v1/object/public/avatars/' + name) }),
+    });
+  } catch (e) { console.error('avatar failed', e && e.name); }
+}
+async function tgPhotoUrl(env, chatId) {
+  const chat = await tgApi(env, 'getChat', { chat_id: chatId });
+  const id = chat.ok && chat.result.photo && chat.result.photo.small_file_id;
+  if (!id) return null;
+  const f = await tgApi(env, 'getFile', { file_id: id });
+  return f.ok ? 'https://api.telegram.org/file/bot' + env.BOT_TOKEN + '/' + f.result.file_path : null;
+}
+async function handleTelegram(request, env, ctx) {
   if (
     request.method !== 'POST' ||
     !env.TG_WEBHOOK_SECRET ||
@@ -195,6 +226,7 @@ async function handleTelegram(request, env) {
         const errText = await res.text().catch(() => '');
         throw new Error('rpc ' + res.status + ': ' + errText);
       }
+      if (env.BOT_TOKEN && ctx) ctx.waitUntil(saveAvatar(env, 'telegram', String(chat.id), () => tgPhotoUrl(env, chat.id)));
     }
   } catch (e) {
     const msg = e && e.message ? e.message : String(e);
@@ -304,7 +336,7 @@ async function hmacHex(secret, body) {
 }
 const safeEq = (a, b) => a.length === b.length && [...a].reduce((x, c, i) => x | (c.charCodeAt(0) ^ b.charCodeAt(i)), 0) === 0;
 async function igToken(env) { const r = await (await fetch(sbU(env, '/rest/v1/integration_tokens?channel=eq.instagram&select=token,account_id,updated_at'), { headers: sbH(env) })).json(); return Array.isArray(r) && r[0] ? r[0] : null; }
-async function handleInstagram(request, env) {
+async function handleInstagram(request, env, ctx) {
   const u = new URL(request.url);
   if (request.method === 'GET') {
     return u.searchParams.get('hub.mode') === 'subscribe' && env.IG_VERIFY_TOKEN && u.searchParams.get('hub.verify_token') === env.IG_VERIFY_TOKEN ? new Response(u.searchParams.get('hub.challenge')) : new Response('forbidden', { status: 403 });
@@ -318,8 +350,8 @@ async function handleInstagram(request, env) {
     for (const en of d.entry || []) for (const ev of en.messaging || []) {
       const m = ev.message; if (!m || m.is_deleted || !ev.sender || !ev.recipient) continue;
       const echo = !!m.is_echo || String(ev.sender.id) === String(en.id), peer = String(echo ? ev.recipient.id : ev.sender.id);
-      let name = null, username = null;
-      if (!echo && tok) { const p = await fetch(IG_API + '/' + peer + '?fields=name,username', { headers: { Authorization: 'Bearer ' + tok.token } }); if (p.ok) { const j = await p.json(); name = j.name || null; username = j.username || null; } }
+      let name = null, username = null, pic = null;
+      if (!echo && tok) { const p = await fetch(IG_API + '/' + peer + '?fields=name,username,profile_pic', { headers: { Authorization: 'Bearer ' + tok.token } }); if (p.ok) { const j = await p.json(); name = j.name || null; username = j.username || null; pic = j.profile_pic || null; } }
       const a = m.attachments && m.attachments[0], kinds = { image: 'фото', audio: 'голосове', video: 'відео' };
       const text = m.text || (a ? '[' + (kinds[a.type] || 'вкладення') + ']' : '[повідомлення]');
       if (echo) {
@@ -337,6 +369,7 @@ async function handleInstagram(request, env) {
       const res = await rpc(env, 'inbox_add_message', { p_channel: 'instagram', p_external_id: peer, p_name: name, p_username: username, p_direction: echo ? 'out' : 'in',
         p_text: clip(text, 4000), p_ext_msg_id: String(m.mid), p_conn: null, p_at: new Date(+ev.timestamp || Date.now()).toISOString() });
       if (!res.ok) throw new Error('rpc');
+      if (pic && ctx) { const src = pic; ctx.waitUntil(saveAvatar(env, 'instagram', peer, () => src)); }
     }
   } catch (e) { return new Response('error', { status: 500 }); }
   return new Response('ok');
@@ -381,8 +414,8 @@ export default {
 
   async fetch(request, env, ctx) {
     const path = new URL(request.url).pathname;
-    if (path === '/tg-webhook') return handleTelegram(request, env);
-    if (path === '/ig-webhook') return handleInstagram(request, env);
+    if (path === '/tg-webhook') return handleTelegram(request, env, ctx);
+    if (path === '/ig-webhook') return handleInstagram(request, env, ctx);
     if (path === '/tg-send' || path === '/chat-send') {
       const sCors = sendCorsHeaders(request.headers.get('Origin'));
       if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: sCors });
