@@ -580,39 +580,22 @@
         flex: none;
         align-items: center;
         justify-content: center;
-        position: fixed;
-        top: 14px;
-        left: calc(var(--nav-w) - 36px);
         width: 28px;
         height: 28px;
+        margin-right: -.5rem;
+        margin-left: -.375rem;
         border-radius: .5rem;
-        color: #C9CBD0;
-        transition: left .25s ease, top .25s ease;
-      }
-
-      .app-toggle svg {
-        width: 14px;
-        height: 14px;
-      }
-
-      .app-toggle:hover {
-        background: rgba(255, 255, 255, .10);
-        color: #FFFFFF;
-      }
-
-      html.nav-collapsed .app-toggle {
-        top: 14px;
-        left: .25rem;
         color: #55585F;
       }
 
-      html.nav-collapsed .app-toggle:hover {
-        background: #F0F1F3;
-        color: #17181B;
+      .app-toggle svg {
+        width: 20px;
+        height: 20px;
       }
 
-      html.nav-collapsed .app-top {
-        padding-left: calc(var(--pad-l) + 2rem);
+      .app-toggle:hover {
+        background: #F0F1F3;
+        color: #17181B;
       }
 
       .app-toggle:focus-visible {
@@ -1091,7 +1074,7 @@
       const title = [...mainTabs, ...extraTabs].find(([k]) => k === tab)[1];
 
       app.innerHTML = `<header class="app-top hidden lg:flex">
-    <button id="nav-toggle" type="button" class="app-toggle"><svg width="20" height="20" ${svgAttr}><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18"/></svg></button>
+    <button id="nav-toggle" type="button" class="app-toggle"><svg width="20" height="20" ${svgAttr}><rect x="3" y="4" width="18" height="16" rx="4"/><path d="M9 8v8"/></svg></button>
     <div class="app-top-inner"><span class="app-title">${title}</span>${tab === 'today' ? `<span class="app-date">${headDate().trim()}</span>` : ''}</div>
   </header>
   <main class="mx-auto min-h-dvh max-w-3xl bg-canvas px-4 pb-28 pt-4"><div id="view"></div></main>
@@ -2106,8 +2089,8 @@ ${sec('Згоди')}${chk('cp', 'Клієнт дав згоду на оброб�
     const stThumb = m => STK_IMG[m.image_path] ? `<img src="${esc(STK_IMG[m.image_path])}" alt="" loading="lazy" class="h-10 w-10 rounded-lg bg-canvas object-cover">`
       : `<span class="flex h-10 w-10 items-center justify-center rounded-lg bg-canvas text-sm font-bold text-mist" aria-hidden="true">${esc(String(m.name || '?').trim().charAt(0).toUpperCase())}</span>`;
     const stState = m => +m.balance < 0 ? 'minus' : +m.balance === 0 ? 'zero' : (+m.min_stock > 0 && +m.balance <= +m.min_stock) ? 'low' : 'ok';
-    const ST_DOT = { ok: 'bg-emerald-500', low: 'bg-accent', zero: 'bg-red-600', minus: 'bg-ink' };
-    const ST_CHIP = { low: ['низький', 'bg-accent/15 text-accent-ink'], zero: ['нуль', 'bg-red-100 text-red-800'], minus: ['мінус', 'bg-ink text-white'] };
+    const ST_ROW = { low: 'bg-amber-100', zero: 'bg-red-100', minus: 'bg-red-100' };   // підсвітка рядка: мін. залишок / закінчилися
+    const ST_CHIP = { minus: ['мінус', 'bg-ink text-white'] };
     const stExpDays = d => d ? Math.round((Date.parse(d) - Date.parse(stLocal(Date.now()))) / 864e5) : null;
     const stExp = d => { const n = stExpDays(d); return n == null ? '' : n < 0 ? 'over' : n <= 14 ? 'd14' : n <= 30 ? 'd30' : ''; };
     const stQty = m => +m.pack_size > 0 ? +m.balance / +m.pack_size : null;
@@ -2122,7 +2105,7 @@ ${sec('Згоди')}${chk('cp', 'Клієнт дав згоду на оброб�
       cat: { k: 'cat', t: 'Категорія', nw: true, val: m => m.category, h: m => stDash(m.category), p: m => esc(m.category) },
       color: { k: 'color', t: 'Колір', nw: true, val: m => m.color, h: m => stDash(m.color), p: m => esc(m.color) },
       bal: { k: 'bal', t: 'Залишок', tip: 'Фактичний залишок в одиницях обліку', a: 'text-right', nw: true, val: m => +m.balance,
-        h: m => { const s = stState(m), c = ST_CHIP[s]; return `<span class="inline-flex items-center justify-end gap-2 tabular-nums"><span class="h-2 w-2 shrink-0 rounded-full ${ST_DOT[s]}" aria-hidden="true"></span><b>${stN(m.balance, 3)} ${esc(m.unit)}</b>${c ? stChip(c[0], c[1]) : ''}</span>`; }, p: m => `${stN(m.balance, 3)} ${esc(m.unit)}` },
+        h: m => { const s = stState(m), c = ST_CHIP[s]; return `<span class="inline-flex items-center justify-end gap-2 tabular-nums"><b>${stN(m.balance, 3)} ${esc(m.unit)}</b>${c ? stChip(c[0], c[1]) : ''}</span>`; }, p: m => `${stN(m.balance, 3)} ${esc(m.unit)}` },
       min: { k: 'min', t: 'Мін. залишок', a: 'text-right', nw: true, val: m => +m.min_stock || null, h: m => +m.min_stock > 0 ? `<span class="tabular-nums">${stN(m.min_stock, 3)} ${esc(m.unit)}</span>` : '<span class="text-mist">—</span>', p: m => +m.min_stock > 0 ? `${stN(m.min_stock, 3)} ${esc(m.unit)}` : '' },
       exp: { k: 'exp', t: 'Термін придатності', nw: true, val: m => m.expires_at,
         h: m => { if (!m.expires_at) return '<span class="text-mist">—</span>'; const n = stExpDays(m.expires_at), k = stExp(m.expires_at);
@@ -2137,7 +2120,7 @@ ${sec('Згоди')}${chk('cp', 'Клієнт дав згоду на оброб�
     };
     const STH = 'sticky top-0 z-20 whitespace-nowrap border-b border-ink/15 bg-card px-3 py-2 text-left text-xs font-semibold text-mist';
     const stHead = (cols, sort = {}) => `<tr>${cols.map(c => `<th scope="col"${c.val ? ` aria-sort="${sort.k === c.k ? (sort.dir > 0 ? 'ascending' : 'descending') : 'none'}"` : ''}${c.tip ? ` title="${esc(c.tip)}"` : ''} class="${STH} ${c.a || ''} ${c.thc || ''}">${c.val && sort.on ? `<button type="button" data-sort="${c.k}" class="inline-flex items-center gap-1 font-semibold hover:text-ink">${c.t}<span aria-hidden="true" class="text-[10px] ${sort.k === c.k ? 'text-accent-ink' : 'opacity-30'}">${sort.k === c.k ? (sort.dir > 0 ? '▲' : '▼') : '↕'}</span></button>` : c.t}</th>`).join('')}</tr>`;
-    const stRow = (cols, m, attr = '') => `<tr ${attr} class="group ${attr ? 'cursor-pointer' : ''} ${m.active === false ? 'opacity-60' : ''}">${cols.map(c => `<td class="border-b border-ink/10 px-3 py-2 group-hover:bg-canvas ${c.nw ? 'whitespace-nowrap' : ''} ${c.a || ''} ${c.tdc || ''}">${c.h(m)}</td>`).join('')}</tr>`;
+    const stRow = (cols, m, attr = '', tint = '') => `<tr ${attr} class="group ${attr ? 'cursor-pointer' : ''} ${m.active === false ? 'opacity-60' : ''}">${cols.map(c => `<td class="border-b border-ink/10 px-3 py-2 ${tint || 'group-hover:bg-canvas'} ${c.nw ? 'whitespace-nowrap' : ''} ${c.a || ''} ${tint ? (c.tdc || '').replace('bg-card', '') : c.tdc || ''}">${c.h(m)}</td>`).join('')}</tr>`;
     const stGroupRow = (n, label, count) => `<tr><td colspan="${n}" class="border-b border-ink/10 bg-canvas px-3 py-1.5"><div class="sticky left-3 inline-block text-xs font-bold uppercase tracking-wide text-mist">${esc(label)} · ${count}</div></td></tr>`;
     const stWrap = (cols, sort, body, foot = '', hcls = 'max-h-[calc(100dvh-17rem)]') => `<div class="${hcls} overflow-auto rounded-2xl bg-card" tabindex="0" role="region" aria-label="Таблиця матеріалів"><table class="w-full min-w-max border-separate border-spacing-0 text-sm"><thead>${stHead(cols, sort)}</thead><tbody>${body}</tbody>${foot}</table></div>`;
     const stSorted = (rows, c, dir) => rows.slice().sort((a, b) => { const x = c.val(a), y = c.val(b), ex = v => v == null || v === ''; if (ex(x)) return ex(y) ? 0 : 1; if (ex(y)) return -1; return (typeof x === 'number' && typeof y === 'number' ? x - y : String(x).localeCompare(String(y), 'uk')) * dir; });
@@ -2203,34 +2186,39 @@ ${sec('Згоди')}${chk('cp', 'Клієнт дав згоду на оброб�
       $('s-rcpt').onclick = () => openReceipt(data.filter(m => m.active));
       MAT_CATS = [...new Set(data.map(m => m.category).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'uk'));
       const act = data.filter(m => m.active), nCrit = act.filter(m => stState(m) !== 'ok').length, nExp = act.filter(m => stExp(m.expires_at)).length, cols = STK_ORDER.map(k => STK[k]);
-      let shown = [];
-      const chip = (id, on, t) => `<button id="${id}" aria-pressed="${on}" class="rounded-full border px-4 py-2 text-sm ${on ? 'border-accent bg-accent font-bold text-ink' : 'border-ink/25 text-mist'}">${t}</button>`;
+      let shown = [], fltOpen = false;
+      const nLow = act.filter(m => stState(m) === 'low').length;
+      const byStock = m => !stockLow || (m.active && (stockLow === 'crit' ? stState(m) !== 'ok' : stockLow === 'low' ? stState(m) === 'low' : ['zero', 'minus'].includes(stState(m))));
+      const opts = (list, cur) => list.map(([v, l]) => `<option value="${v}"${cur === v ? ' selected' : ''}>${l}</option>`).join('');
+      const fld = (t, id, list, cur) => `<label class="block rounded-xl border border-ink/15 p-3 text-sm font-semibold">${t}<select id="${id}" class="mt-2 w-full rounded-lg border border-ink/20 bg-canvas px-3 py-2 font-normal">${opts(list, cur)}</select></label>`;
       const draw = () => {
         const sq = SQ.stock.toLowerCase();
-        shown = data.filter(m => (!sq || [m.name, m.sku, m.brand, m.supplier, m.color, m.category].join(' ').toLowerCase().includes(sq)) && (!stockLow || (m.active && stState(m) !== 'ok')) && (!stockExp || stExp(m.expires_at)));
-        const sumOpen = !stockLow && !stockExp ? (window._stockSumOpen ?? true) : true;
-        $('sum').innerHTML = `<div class="flex flex-wrap items-center gap-2">
-        <button id="s-sum-toggle" type="button" aria-expanded="${sumOpen}" class="${SBTN}">${sumOpen ? 'Сховати підсумки' : 'Показати підсумки'}</button>
-        ${chip('s-low', stockLow, `Лише критичний залишок (${nCrit})`)}${chip('s-exp', stockExp, `Лише термін ≤ 30 днів (${nExp})`)}
+        shown = data.filter(m => (!sq || [m.name, m.sku, m.brand, m.supplier, m.color, m.category].join(' ').toLowerCase().includes(sq)) && byStock(m) && (!stockExp || stExp(m.expires_at)));
+        const nf = (stockLow ? 1 : 0) + (stockExp ? 1 : 0);
+        $('sum').innerHTML = `<div class="relative flex justify-end">
+        <button id="s-flt" type="button" aria-haspopup="dialog" aria-expanded="${fltOpen}" aria-label="Фільтр" title="Фільтр" class="relative z-40 flex h-10 w-10 items-center justify-center rounded-full border border-ink/25 bg-white text-ink transition hover:bg-canvas"><svg width="20" height="20" ${svgAttr}><path d="M3 4h18l-7 8.5V19l-4 2v-8.5z"/></svg>${nf ? `<span class="absolute -right-1 -top-1 flex h-5 min-w-[1.25rem] items-center justify-center rounded-full bg-accent px-1 text-xs font-bold text-ink">${nf}</span>` : ''}</button>
+        ${fltOpen ? `<div id="s-flt-bd" class="fixed inset-0 z-30"></div>
+        <div role="dialog" aria-label="Фільтр" class="absolute right-0 top-full z-40 mt-2 w-72 max-w-full space-y-2 rounded-2xl border border-ink/15 bg-card p-3 text-left shadow-2xl">
+          ${fld('Залишок', 's-low', [['', 'Усі'], ['crit', `Критичний залишок (${nCrit})`], ['low', `Мінімальний залишок (${nLow})`], ['zero', `Закінчилися (${nCrit - nLow})`]], stockLow || '')}
+          ${fld('Термін придатності', 's-exp', [['', 'Усі'], ['30', `≤ 30 днів (${nExp})`]], stockExp ? '30' : '')}
+          <div class="flex items-center justify-between pt-1"><button id="s-flt-reset" type="button" class="text-sm text-mist hover:text-ink">Скинути фільтри</button><button id="s-flt-x" type="button" aria-label="Закрити" class="flex h-9 w-9 items-center justify-center rounded-xl border border-ink/25 text-xl leading-none">&times;</button></div>
+        </div>` : ''}
       </div>
-      <div id="s-sum-cards" class="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-2 ${sumOpen ? '' : 'hidden'}">${stTile('Вартість складу', stN(act.reduce((n, m) => n + stVal(m), 0), 0) + ' грн')}${stTile('Позицій', act.length)}</div>`;
-        $('s-sum-toggle').onclick = () => {
-          const cards = $('s-sum-cards');
-          const next = cards.classList.contains('hidden');
-          cards.classList.toggle('hidden', !next);
-          window._stockSumOpen = next;
-          $('s-sum-toggle').setAttribute('aria-expanded', String(next));
-          $('s-sum-toggle').textContent = next ? 'Сховати підсумки' : 'Показати підсумки';
-        };
-        $('s-low').onclick = () => { stockLow = !stockLow; draw(); };
-        $('s-exp').onclick = () => { stockExp = !stockExp; draw(); };
-        const old = $('list').firstElementChild, sl = old ? old.scrollLeft : 0, stp = old ? old.scrollTop : 0, rowH = m => stRow(cols, m, `data-m="${m.id}"`);
+      <div class="mt-2 grid grid-cols-2 gap-2">${stTile('Вартість складу', stN(act.reduce((n, m) => n + stVal(m), 0), 0) + ' грн')}${stTile('Позицій', act.length)}</div>`;
+        $('s-flt').onclick = () => { fltOpen = !fltOpen; draw(); };
+        if (fltOpen) {
+          $('s-flt-bd').onclick = $('s-flt-x').onclick = () => { fltOpen = false; draw(); };
+          $('s-low').onchange = e => { stockLow = e.target.value || false; draw(); };
+          $('s-exp').onchange = e => { stockExp = !!e.target.value; draw(); };
+          $('s-flt-reset').onclick = () => { stockLow = false; stockExp = false; draw(); };
+        }
+        const old = $('list').firstElementChild, sl = old ? old.scrollLeft : 0, stp = old ? old.scrollTop : 0, rowH = m => stRow(cols, m, `data-m="${m.id}"`, m.active === false ? '' : ST_ROW[stState(m)]);
         let body;
         if (stockSort.k) body = stSorted(shown, STK[stockSort.k], stockSort.dir).map(rowH).join('');
         else { const g = stGroups(shown), has = g.some(x => x.k); body = g.map(x => (has ? stGroupRow(cols.length, x.k || 'Без категорії', x.rows.length) : '') + x.rows.map(rowH).join('')).join(''); }
-        const crit = shown.filter(m => m.active && stState(m) !== 'ok').length, FOOT = 'sticky bottom-0 z-20 border-t border-ink/15 bg-card px-3 py-2.5 font-semibold';
-        const foot = `<tfoot><tr><td colspan="${cols.length - 1}" class="${FOOT}"><div class="sticky left-3 inline-flex flex-wrap items-center gap-x-5 gap-y-1">Разом: ${shown.length} поз.<span class="${crit ? 'text-accent-ink' : 'text-mist'}">Критичний залишок: ${crit}</span></div></td><td class="${FOOT} whitespace-nowrap text-right tabular-nums">${stN(shown.reduce((n, m) => n + stVal(m), 0))} грн</td></tr></tfoot>`;
-        $('list').innerHTML = shown.length ? stWrap(cols, { ...stockSort, on: true }, body, foot) + `<p class="mt-2 pb-4 text-xs text-mist">К-сть = Залишок ÷ Обсяг упаковки (без обсягу упаковки показується «—»). Індикатор залишку: норма, низький (не більше мін. залишку), нуль, мінус. Термін: червоним прострочено, помаранчевим до 14 днів, сірим до 30 днів.</p>`
+        const FOOT = 'border-t border-ink/15 bg-card px-3 py-2.5 font-semibold';
+        const foot = `<tfoot><tr><td colspan="${cols.length - 1}" class="${FOOT}"><div class="sticky left-3 inline-flex flex-wrap items-center gap-x-5 gap-y-1">Разом: ${shown.length} поз.</div></td><td class="${FOOT} whitespace-nowrap text-right tabular-nums">${stN(shown.reduce((n, m) => n + stVal(m), 0))} грн</td></tr></tfoot>`;
+        $('list').innerHTML = shown.length ? stWrap(cols, { ...stockSort, on: true }, body, foot) + `<p class="mt-2 pb-4 text-xs text-mist">К-сть = Залишок ÷ Обсяг упаковки (без обсягу упаковки показується «—»). Жовтий рядок — мінімальний залишок, червоний — закінчилися. Термін: червоним прострочено, помаранчевим до 14 днів, сірим до 30 днів.</p>`
           : `<p class="text-mist">${data.length ? 'Нічого не знайдено.' : 'Матеріалів ще немає. Додайте перший.'}</p>`;
         const nw = $('list').firstElementChild; if (nw && nw.scrollTo) nw.scrollTo(sl, stp);
         document.querySelectorAll('[data-sort]').forEach(b => b.onclick = () => { const k = b.dataset.sort; stockSort = stockSort.k !== k ? { k, dir: 1 } : stockSort.dir > 0 ? { k, dir: -1 } : { k: null, dir: 1 }; draw(); });
