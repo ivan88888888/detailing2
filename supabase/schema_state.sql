@@ -2,7 +2,7 @@
 -- PostgreSQL database dump
 --
 
-\restrict JA5fBSYujKNFQHjPiOciWnNIR6gfmSkWhEVCZwyvcnMTpsNvVGnBhQKBa6lvL9R
+\restrict D0jhrEQrZsbnox8OiaTytfODtxnCQ9MlntcHLs9EUEgzsWr5oYgJJHglgppxVji
 
 -- Dumped from database version 17.12
 -- Dumped by pg_dump version 17.12
@@ -873,6 +873,10 @@ CREATE TABLE public.services (
     after_gap_min integer DEFAULT 0 NOT NULL,
     variant text,
     image_path text,
+    info_short text,
+    info_includes text,
+    info_price text,
+    info_faq text,
     CONSTRAINT services_box_kind_check CHECK (((box_kind IS NULL) OR (box_kind = ANY (ARRAY['wet'::text, 'dry'::text, 'outdoor'::text])))),
     CONSTRAINT services_currency_check CHECK ((currency = ANY (ARRAY['UAH'::text, 'USD'::text])))
 );
@@ -2242,5 +2246,5 @@ CREATE POLICY "лише команда" ON public.timeline TO authenticated USIN
 -- PostgreSQL database dump complete
 --
 
-\unrestrict JA5fBSYujKNFQHjPiOciWnNIR6gfmSkWhEVCZwyvcnMTpsNvVGnBhQKBa6lvL9R
+\unrestrict D0jhrEQrZsbnox8OiaTytfODtxnCQ9MlntcHLs9EUEgzsWr5oYgJJHglgppxVji
 
