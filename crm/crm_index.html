@@ -2921,6 +2921,7 @@ ${apSvc(x) ? `<div class="mt-2 line-clamp-2 break-words text-sm text-mist">${esc
     let apPop = null;                                              // { k, custom, from, to } — відкрита панель
     function apBar() {
       const bar = $('apbar'); if (!bar) return;
+      if (AP.mode !== 'kanban' && $('apseg')) $('apseg').innerHTML = '';
       const n = apActive(), sk = AP.sort.key + ':' + AP.sort.dir, known = AP_SORTS.some(([v]) => v === sk);
       bar.innerHTML = AP_PILLS.filter(([k]) => AP.mode !== 'kanban' || k !== 'planned').map(([k, name, d]) => `<button type="button" data-pill="${k}" aria-haspopup="dialog" aria-expanded="${!!(apPop && apPop.k === k)}" class="inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-xl border px-3 py-2 text-sm text-ink ${apIsOn(k) ? 'border-accent bg-accent/10 font-semibold' : 'border-ink/25 bg-white'}">${apIc(d)}<span>${name}: ${esc(apValue(k))}</span>${apIc('<path d="m6 9 6 6 6-6"/>')}</button>`).join('')
         + (n ? `<button type="button" data-reset class="shrink-0 whitespace-nowrap px-2 py-2 text-sm font-semibold text-accent-ink">Скинути (${n})</button>` : '')
@@ -2965,13 +2966,14 @@ ${apSvc(x) ? `<div class="mt-2 line-clamp-2 break-words text-sm text-mist">${esc
 
     function apTable() {
       apPop = null;
-      $('ap').innerHTML = `<div class="flex"><div id="apbar" class="flex min-w-0 flex-1 items-center gap-2 overflow-x-auto py-1 pr-1" style="scrollbar-width:none"></div></div>
+      $('ap').innerHTML = `<div class="flex flex-wrap items-center gap-2"><div id="apbar" class="flex min-w-0 flex-1 basis-full items-center gap-2 overflow-x-auto py-1 pr-1 lg:basis-0" style="scrollbar-width:none"></div><div id="apseg" class="ml-auto flex flex-wrap items-center justify-end gap-2"></div></div>
 <div id="apbd" class="fixed inset-0 z-30 hidden"></div>
 <div id="appop" class="fixed z-40 hidden overflow-y-auto rounded-2xl border border-ink/15 bg-card p-1.5" role="dialog" aria-label="Фільтр"></div>
 <p id="apmsg" class="mt-2 text-sm text-mist" role="status"></p>
 <div id="apres" class="mt-2"></div>`;
       apBar();
 
+      $('apseg').onclick = e => { const b = e.target.closest('[data-kb]'); if (b) kbAct(b.dataset.kb, b.dataset.v); };
       const bar = $('apbar');
       bar.onclick = e => {
         const pb = e.target.closest('[data-pill]'); if (pb) return apPopOpen(pb.dataset.pill, pb);
@@ -3127,11 +3129,13 @@ ${compact ? '' : `<div class="break-words text-mist">${esc(apCar(x))}</div>${apS
       const rows = apFilter(h === 'day' ? kbStages(rows0) : rows0).slice().sort((a, b) => +new Date(a.starts_at) - +new Date(b.starts_at));
       const seg = (k, items, cur) => `<div class="inline-flex rounded-xl border border-ink/25 bg-white p-0.5">${items.map(([v, l]) => `<button type="button" data-kb="${k}" data-v="${v}" aria-pressed="${cur === v}" class="rounded-lg px-3 py-1.5 text-sm font-semibold ${cur === v ? 'bg-accent text-ink' : 'text-mist'}">${l}</button>`).join('')}</div>`;
       const nav = (k, t, l) => `<button type="button" data-kb="${k}" aria-label="${l}" class="rounded-xl border border-ink/25 bg-white px-3 py-1.5 text-sm font-semibold">${t}</button>`;
-      const bar = `<div class="mb-3 flex flex-wrap items-center gap-2">${seg('h', [['day', 'День'], ['week', 'Тиждень'], ['month', 'Місяць']], h)}<div class="flex items-center gap-1">${nav('prev', '‹', 'Назад')}${nav('today', 'Сьогодні', 'Сьогодні')}${nav('next', '›', 'Вперед')}</div><b class="px-1 first-letter:uppercase">${esc(kbLabel())}</b>${h === 'day' ? `<div class="ml-auto flex flex-wrap items-center gap-2">${seg('v', [['list', 'Колонки'], ['grid', 'Сітка']], AP.kb.layout)}${seg('l', [['box', 'Бокси'], ['master', 'Майстри']], lane)}</div>` : ''}</div>`;
+      $('apseg').innerHTML = seg('h', [['day', 'День'], ['week', 'Тиждень'], ['month', 'Місяць']], h);
+      const bar = `<div class="mb-3 grid grid-cols-[1fr_auto] items-center gap-2 lg:grid-cols-[1fr_auto_1fr]"><div class="flex flex-wrap items-center gap-2">${h === 'day' ? seg('v', [['list', 'Колонки'], ['grid', 'Сітка']], AP.kb.layout) + seg('l', [['box', 'Бокси'], ['master', 'Майстри']], lane) : ''}</div><b class="order-first col-span-2 text-center text-xl font-extrabold first-letter:uppercase lg:order-none lg:col-span-1 lg:text-2xl">${esc(kbLabel())}</b><div class="flex items-center gap-1 justify-self-end">${nav('prev', '‹', 'Назад')}${nav('today', 'Сьогодні', 'Сьогодні')}${nav('next', '›', 'Вперед')}</div></div>`;
       let board;
       if (h === 'day') {
         const by = {}; rows.forEach(x => { const k = String((lane === 'box' ? x.box_id : x.master_id) || ''); (by[k] = by[k] || []).push(x); });
-        const L = (lane === 'box' ? AP.boxes : AP.masters).map(l => [String(l.id), l.name]).concat([['', lane === 'box' ? 'Без боксу' : 'Без майстра']]);
+        const named = (lane === 'box' ? AP.boxes : AP.masters).map(l => [String(l.id), l.name]);
+      const L = lane === 'box' ? [['', 'Бокс не призначено'], ...named] : [...named, ['', 'Без майстра']];
         board = AP.kb.layout === 'grid' ? kbGrid(rows, L) : `<div class="grid gap-3" style="grid-template-columns:repeat(${L.length},minmax(14rem,1fr))">${L.map(([k, n]) => kbCol(k, esc(n), (by[k] || []).length, by[k] || [], false)).join('')}</div>`;
       } else {
         const [s, e] = kbRange(), days = []; for (let d = s; d < e; d = apAdd(d, 1)) days.push(d);
@@ -3281,7 +3285,7 @@ ${rows.map((t, i) => `<fieldset data-row="${i}" ${t.status === 'done' ? 'disable
         el.innerHTML = `<h3 class="font-bold">Етапи по боксах</h3>` + data.map((t, i) => {
           const nx = data[i + 1], can = t.status === 'in_progress' || (t.status === 'planned' && (i === 0 || data[i - 1].status === 'done'));
           const label = t.status === 'planned' ? 'Почати етап' : nx ? `Завершити й перевести в «${(nx.boxes && nx.boxes.name) || 'без боксу'}»` : 'Завершити етап';
-          return `<div class="mt-2 rounded-xl border p-3 text-sm ${t.status === 'in_progress' ? 'border-accent bg-accent/5' : 'border-ink/15 bg-white'}"><div class="flex items-baseline justify-between gap-2"><b>${i + 1}. ${esc((t.boxes && t.boxes.name) || 'Без боксу')}</b><span class="text-xs font-semibold text-mist">${SS[t.status]}</span></div>
+          return `<div class="mt-2 rounded-xl border p-3 text-sm ${t.status === 'in_progress' ? 'border-accent bg-accent/5' : 'border-ink/15 bg-white'}"><div class="flex items-baseline justify-between gap-2"><b>${i + 1}. ${esc((t.boxes && t.boxes.name) || 'Бокс не призначено')}</b><span class="text-xs font-semibold text-mist">${SS[t.status]}</span></div>
 <div class="text-mist">${hm(t.starts_at)}–${hm(t.ends_at)}${t.items ? ' · ' + esc(t.items) : ''}${t.masters ? ' · ' + esc(t.masters.name) : ''}</div>${t.started_at ? `<div class="text-xs text-mist">Фактично: ${hm(t.started_at)}${t.finished_at ? '–' + hm(t.finished_at) : ''}</div>` : ''}${can ? `<button type="button" data-adv="${t.id}" class="${BTN2} mt-2 !py-2 text-sm">${label}</button>` : ''}</div>`;
         }).join('') + '<p id="stgmsg" class="mt-2 text-sm text-mist"></p>';
         el.onclick = async e => {
@@ -3606,7 +3610,7 @@ ${rows.map((t, i) => `<fieldset data-row="${i}" ${t.status === 'done' ? 'disable
           const cl = stageClash(t), gap = i ? Math.round((+new Date(t.starts_at) - +new Date(planSt[i - 1].ends_at)) / 6e4) : 0, other = iso(t.starts_at) !== iso(planSt[0].starts_at);
           return (i ? `<div class="my-1 pl-3 text-xs text-mist">⇄ перенесення авто, ${gap} хв</div>` : '')
             + `<div class="rounded-lg border p-2 ${cl.length ? 'border-accent bg-accent/5' : 'border-ink/10'}"><div class="flex flex-wrap items-baseline justify-between gap-2"><b>${i + 1}. ${PLAN_KIND[t.kind]} · ${hm(t.starts_at)}–${hm(t.ends_at)}${other ? ' (' + apDM(iso(t.starts_at)) + ')' : ''}</b><span class="text-xs text-mist">${esc(t.items)}</span></div>
-<div class="mt-2 grid grid-cols-2 gap-2"><select data-pb="${i}" aria-label="Бокс етапу ${i + 1}" class="${INP} !py-2">${opt(AP.boxes, t.box_id, 'Без боксу')}</select><select data-pm="${i}" aria-label="Майстер етапу ${i + 1}" class="${INP} !py-2">${opt(AP.masters, t.master_id, 'Без майстра')}</select></div>
+<div class="mt-2 grid grid-cols-2 gap-2"><select data-pb="${i}" aria-label="Бокс етапу ${i + 1}" class="${INP} !py-2">${opt(AP.boxes, t.box_id, 'Бокс не призначено')}</select><select data-pm="${i}" aria-label="Майстер етапу ${i + 1}" class="${INP} !py-2">${opt(AP.masters, t.master_id, 'Без майстра')}</select></div>
 ${cl.length ? `<p class="mt-1 text-xs font-semibold text-accent-ink">Зайнято: ${esc([...new Set(cl.map(c => c.who + ' ' + hm(c.starts_at) + '–' + hm(c.ends_at)))].join('; '))}</p>` : ''}</div>`;
         }).join('') + (planWarn.length ? `<p class="mt-2 text-xs text-accent-ink">${esc(planWarn.join('. '))}.</p>` : '') + '<p class="mt-2 text-xs text-mist">Тривалість етапів береться з послуг. Бокс і майстра кожного етапу можна змінити.</p>';
       };
