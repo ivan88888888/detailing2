@@ -399,6 +399,12 @@
         margin-top: 1.5rem;
       }
 
+      @media (min-width: 1024px) {
+        #view[data-view="price"] #list>section+section {
+          margin-top: 0;
+        }
+      }
+
       #view[data-view="stats"] #st {
         display: grid;
         grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1739,7 +1745,6 @@ ${sec('Згоди')}${chk('cp', 'Клієнт дав згоду на оброб�
       return `<span class="font-semibold ${svMarCls(g.pct)}">${g.m < 0 ? '−' : '+'}${svN(Math.abs(g.m))} грн · ${Math.round(g.pct)}%</span>${warn}`;
     };
     const svCostCell = (s, cls) => { const c = svCost(s, cls); return c.total > 0 ? `<span title="Матеріали ${svN(c.mat)} грн + робота ${svN(c.lab)} грн">${svN(c.total)} грн</span>` : '<span class="text-mist">—</span>'; };
-    const svSummary = a => `Послуг: ${a.length}`;
 
     async function viewPrice() {
       let redraw = () => { };
@@ -1747,7 +1752,7 @@ ${sec('Згоди')}${chk('cp', 'Клієнт дав згоду на оброб�
         title: 'Прайс', ph: 'Пошук послуги', value: SQ.price, add: () => editService(null), label: 'Нова послуга',
         tools: [{ k: 'print', label: 'Друк прайсу для клієнта', icon: SV_ICO_PRINT, fn: printPrice }, { k: 'calc', label: 'Калькулятор прорахунку', icon: SV_ICO_CALC, fn: () => openPriceCalc() }],
         onSearch: v => { SQ.price = v; redraw(); }
-      }, '<div id="pcls" class="mt-4 lg:mt-0"></div><div id="list" class="mt-2 space-y-6"></div>');
+      }, '<div id="pcls" class="mt-4 lg:mt-0"></div><div id="list" class="mt-2 space-y-6 lg:space-y-0"></div>');
       await Promise.all([loadServices(), loadSvData()]); await svImgs(services.map(s => s.image_path));
       const th = (t, cls = '') => `<th scope="col" class="whitespace-nowrap border-b border-r border-ink/15 bg-[#F0F1F3] px-3 py-2.5 text-left text-xs font-bold text-mist ${cls}">${t}</th>`;
       const bar = () => { $('pcls').innerHTML = `<div class="mb-4 flex flex-wrap items-center gap-2"><span class="group relative inline-flex"><button type="button" id="pcinfo" aria-label="Пояснення про клас авто" aria-describedby="pchint" class="flex h-4 w-4 items-center justify-center rounded-full border border-ink/40 font-serif text-[10px] italic leading-none text-mist">i</button><span id="pchint" role="tooltip" class="pointer-events-none invisible absolute left-0 top-full z-20 mt-2 w-60 rounded-xl border border-ink/15 bg-white p-3 text-sm text-mist shadow-xl group-hover:visible group-focus-within:visible">Клас авто визначає ціну, час і собівартість послуги.</span></span>${SV_CLS.map(c => `<button type="button" data-pc="${c}" aria-pressed="${PRC.cls === c}" class="rounded-full border px-4 py-2 text-sm ${PRC.cls === c ? 'border-accent bg-accent font-bold text-ink' : 'border-ink/25 text-mist'}">${c}</button>`).join('')}<button type="button" id="pckf" class="ml-auto text-sm text-mist underline">Коефіцієнти класів</button></div>`; $('pcinfo').onclick = e => e.currentTarget.focus(); $('pckf').onclick = classCoefs; document.querySelectorAll('[data-pc]').forEach(b => b.onclick = () => { PRC.cls = b.dataset.pc; bar(); draw(); }); };
@@ -1759,9 +1764,9 @@ ${sec('Згоди')}${chk('cp', 'Клієнт дав згоду на оброб�
   <td class="border-r border-b border-ink/10 px-3 py-2 group-hover:bg-[#F7F7F8]">${esc(svTimeTxt(s, cls)) || '<span class="text-mist">—</span>'}</td>
   <td class="border-b border-ink/10 px-3 py-2 group-hover:bg-[#F7F7F8] tabular-nums">${esc(svPriceTxt(s, cls)) || '<span class="text-mist">—</span>'}${s.return_interval_days ? `<span class="block text-xs text-mist">повернення ${s.return_interval_days} дн.</span>` : ''}</td></tr>`;
         const card = s => `<div data-s="${s.id}" role="button" tabindex="0" class="block w-full rounded-2xl bg-card p-3 text-left ${s.active ? '' : 'opacity-60'}"><div class="flex items-start gap-3"><div class="min-w-0 flex-1"><div class="break-words font-semibold">${esc(svFull(s))}</div></div><div class="shrink-0 text-right text-sm tabular-nums">${esc(svPriceTxt(s, cls))}</div></div><div class="mt-2 flex flex-wrap items-baseline gap-x-4 gap-y-1 text-xs text-mist"><span>Час: ${esc(svTimeTxt(s, cls)) || '—'}</span></div></div>`;
-        $('list').innerHTML = svCatSort(Object.entries(by)).map(([c, a]) => `<section><h2 class="mb-2 font-bold text-mist">${esc(c)}</h2>
-<div class="hidden overflow-x-auto rounded-xl border border-ink/15 bg-white lg:block"><table class="w-full table-fixed border-separate border-spacing-0 text-sm"><colgroup><col style="width:60%"><col style="width:20%"><col style="width:20%"></colgroup><thead><tr>${th('Назва')}${th('Час')}${th('Ціна')}</tr></thead><tbody>${a.map(row).join('')}</tbody><tfoot><tr><td colspan="3" class="bg-[#F0F1F3] px-3 py-2.5 text-sm font-semibold"><div class="sticky left-3 inline-block">${svSummary(a, cls)}</div></td></tr></tfoot></table></div>
-<div class="space-y-2 lg:hidden">${a.map(card).join('')}</div><p class="mt-2 text-sm font-semibold lg:hidden">${svSummary(a, cls)}</p></section>`).join('') || '<p class="text-mist">Нічого не знайдено.</p>';
+        $('list').innerHTML = svCatSort(Object.entries(by)).map(([c, a]) => `<section><h2 class="mb-2 font-bold text-mist lg:hidden">${esc(c)}</h2>
+<div class="hidden overflow-x-auto rounded-xl border border-ink/15 bg-white lg:block [section:not(:first-child)>&]:rounded-t-none [section:not(:last-child)>&]:rounded-b-none [section:not(:last-child)>&]:border-b-0"><table class="w-full table-fixed border-separate border-spacing-0 text-sm"><colgroup><col style="width:60%"><col style="width:20%"><col style="width:20%"></colgroup><thead><tr><th scope="col" class="border-b border-r border-ink/15 bg-[#F0F1F3] px-3 py-2.5 text-left text-base font-bold text-mist">${esc(c)}</th>${th('Час')}${th('Ціна')}</tr></thead><tbody class="[&>tr:last-child>td]:border-b-0">${a.map(row).join('')}</tbody></table></div>
+<div class="space-y-2 lg:hidden">${a.map(card).join('')}</div></section>`).join('') || '<p class="text-mist">Нічого не знайдено.</p>';
       };
       const open = e => { const t = e.target.closest('[data-s]'); if (t) editService(services.find(x => x.id == t.dataset.s)); };
       $('list').onclick = open; $('list').onkeydown = e => { if (e.key === 'Enter' && e.target.matches('[data-s]')) open(e); };
@@ -1784,19 +1789,30 @@ ${sec('Згоди')}${chk('cp', 'Клієнт дав згоду на оброб�
       await loadSvData();
       modal(`<div class="flex justify-between"><h2 class="text-xl font-bold">Коефіцієнти класів авто</h2><button id="x" class="text-2xl leading-none text-mist" aria-label="Закрити">&times;</button></div>
 <p class="mt-1 text-xs text-mist">Множник для ціни, часу, роботи й матеріалів, якщо для послуги не задано власних значень класу. 1 = без змін. Седан — базовий клас.</p>
-<form id="kf" class="mt-3 grid gap-3"><label class="text-sm text-mist">Кросовер<input name="c" type="number" step="0.01" min="0.5" required value="${SV.k['Кросовер']}" class="${INP} mt-1"></label><label class="text-sm text-mist">Позашляховик<input name="u" type="number" step="0.01" min="0.5" required value="${SV.k['Позашляховик']}" class="${INP} mt-1"></label><button class="${BTN}">Зберегти</button><p id="msg" class="text-sm"></p></form>`);
+<form id="kf" class="mt-3 grid gap-3"><label class="text-sm text-mist">Седан<input type="number" value="1" disabled class="${INP} mt-1 cursor-not-allowed opacity-60"></label><label class="text-sm text-mist">Кросовер<input name="c" type="number" step="0.01" min="0.5" required value="${SV.k['Кросовер']}" class="${INP} mt-1"></label><label class="text-sm text-mist">Позашляховик<input name="u" type="number" step="0.01" min="0.5" required value="${SV.k['Позашляховик']}" class="${INP} mt-1"></label><button class="${BTN}">Зберегти</button><p id="msg" class="text-sm"></p></form>`);
       $('x').onclick = closeModal;
       $('kf').onsubmit = async e => { e.preventDefault(); const f = e.target, { error } = await sb.from('settings').update({ class_coef_cross: +f.c.value, class_coef_suv: +f.u.value }).eq('id', 1); error ? $('msg').textContent = 'Помилка: ' + error.message + ' (виконайте price_profitability.sql)' : (closeModal(), tab === 'price' && viewPrice()); };
     }
 
     /* Картка послуги для адміністратора (лише читання); редагування — окремою кнопкою */
     const SV_INFO = [['info_short', 'Коротко для клієнта', 'Що це і яку проблему вирішує, 1–2 речення'], ['info_includes', 'Що входить', 'Кожен етап з нового рядка'], ['info_price', 'Від чого залежить ціна', 'Фактор — наскільки дорожче — що запитати у клієнта'], ['info_faq', 'Часті питання', 'Питання й відповідь']];
+    /* Текст опису: кожен рядок окремо, щоб довгі поля читались з першого погляду */
+    function svInfoText(key, text) {
+      const lines = String(text).split('\n').map(x => x.trim()).filter(Boolean);
+      const bare = x => x.replace(/^(?:[-•*–—]|\d+[.)])\s+/, '');
+      if (key === 'info_includes' || (key === 'info_price' && lines.length > 1))
+        return `<ul class="list-disc space-y-2 pl-5 marker:text-accent">${lines.map(x => {
+          const [first, ...rest] = bare(x).split(' — ');
+          return `<li>${key === 'info_price' && rest.length ? `<strong class="font-semibold">${esc(first)}</strong> — ${esc(rest.join(' — '))}` : esc(bare(x))}</li>`;
+        }).join('')}</ul>`;
+      return lines.map(x => `<p class="${key === 'info_faq' && x.endsWith('?') ? 'font-semibold [&:not(:first-child)]:pt-2' : ''}">${esc(x)}</p>`).join('');
+    }
     /* Опис обраних послуг поверх калькулятора: сам калькулятор лишається відкритим */
     function showServiceInfo(list, host) {
       const d = document.createElement('div');
       d.className = 'fixed inset-0 z-[60] flex items-center justify-center bg-black/40 p-3';
       d.innerHTML = `<div role="dialog" aria-modal="true" aria-label="Про послуги" class="flex max-h-[90dvh] w-full max-w-xl flex-col rounded-2xl bg-card"><div class="flex shrink-0 items-center justify-between border-b border-ink/10 px-5 py-3"><h2 class="text-xl font-bold">Про послуги</h2><button type="button" data-close aria-label="Закрити" class="h-11 w-11 text-3xl leading-none text-mist">×</button></div>
-  <div class="min-h-0 overflow-y-auto overscroll-contain p-5">${list.map(v => `<article class="mb-5 grid gap-3 last:mb-0"><h3 class="text-lg font-bold">${esc(svFull(v))}</h3>${SV_INFO.filter(([k]) => v[k]).map(([k, t]) => `<section><h4 class="font-semibold">${t}</h4><p class="mt-1 whitespace-pre-line break-words text-sm">${esc(v[k])}</p></section>`).join('') || '<p class="text-sm text-mist">Опис ще не заповнений.</p>'}</article>`).join('')}</div></div>`;
+  <div class="min-h-0 overflow-y-auto overscroll-contain px-5 py-6 sm:px-7">${list.map(v => `<article class="mb-8 border-b border-ink/10 pb-8 last:mb-0 last:border-0 last:pb-0"><h3 class="text-2xl font-bold leading-snug text-ink">${esc(svFull(v))}</h3>${SV_INFO.filter(([k]) => v[k]).map(([k, t]) => `<section class="mt-6"><h4 class="text-base font-bold text-accent-ink">${t}</h4><div class="mt-2 space-y-2 break-words text-base leading-relaxed text-ink">${svInfoText(k, v[k])}</div></section>`).join('') || '<p class="mt-3 text-base text-mist">Опис ще не заповнений.</p>'}</article>`).join('')}</div></div>`;
       const off = () => { d.remove(); document.removeEventListener('keydown', key, true); };
       const key = e => { if (!d.isConnected) return document.removeEventListener('keydown', key, true); if (e.key === 'Escape') { e.stopPropagation(); off(); } };
       document.addEventListener('keydown', key, true);
