@@ -2,7 +2,7 @@
 -- PostgreSQL database dump
 --
 
-\restrict D0jhrEQrZsbnox8OiaTytfODtxnCQ9MlntcHLs9EUEgzsWr5oYgJJHglgppxVji
+\restrict RXl01OKiKtWhcSfMasenchnuIEdGcN9wbAZ8WkXbwdV34btFYk7YRFJGo4yfG3K
 
 -- Dumped from database version 17.12
 -- Dumped by pg_dump version 17.12
@@ -470,6 +470,8 @@ CREATE TABLE public.conversations (
     last_message_at timestamp with time zone DEFAULT now() NOT NULL,
     unread integer DEFAULT 0 NOT NULL,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
+    lead_id uuid,
+    avatar_url text,
     CONSTRAINT conversations_channel_check CHECK ((channel = ANY (ARRAY['telegram'::text, 'viber'::text, 'whatsapp'::text, 'instagram'::text])))
 );
 
@@ -1680,6 +1682,14 @@ ALTER TABLE ONLY public.conversations
 
 
 --
+-- Name: conversations conversations_lead_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.conversations
+    ADD CONSTRAINT conversations_lead_id_fkey FOREIGN KEY (lead_id) REFERENCES public.leads(id) ON DELETE SET NULL;
+
+
+--
 -- Name: equipment equipment_box_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -2246,5 +2256,5 @@ CREATE POLICY "лише команда" ON public.timeline TO authenticated USIN
 -- PostgreSQL database dump complete
 --
 
-\unrestrict D0jhrEQrZsbnox8OiaTytfODtxnCQ9MlntcHLs9EUEgzsWr5oYgJJHglgppxVji
+\unrestrict RXl01OKiKtWhcSfMasenchnuIEdGcN9wbAZ8WkXbwdV34btFYk7YRFJGo4yfG3K
 
