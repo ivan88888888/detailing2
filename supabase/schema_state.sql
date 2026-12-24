@@ -2,7 +2,7 @@
 -- PostgreSQL database dump
 --
 
-\restrict XrjOoE67qkzpRDfGwqPoLMAYNW1gP7ti5QK0gtHI2gEZ9uidGt6xRCmSndN1yK1
+\restrict ORu6aE0DbF4KicG266CU4xGMavHGZ6oHZzC9s3tT3GPdQoSToQi0Hf0HkMpgPRV
 
 -- Dumped from database version 17.12
 -- Dumped by pg_dump version 17.12
@@ -2256,5 +2256,5 @@ CREATE POLICY "лише команда" ON public.timeline TO authenticated USIN
 -- PostgreSQL database dump complete
 --
 
-\unrestrict XrjOoE67qkzpRDfGwqPoLMAYNW1gP7ti5QK0gtHI2gEZ9uidGt6xRCmSndN1yK1
+\unrestrict ORu6aE0DbF4KicG266CU4xGMavHGZ6oHZzC9s3tT3GPdQoSToQi0Hf0HkMpgPRV
 
