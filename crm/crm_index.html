@@ -846,7 +846,7 @@
     }
       /* Чати: колонки 25 / 45 / 30 */
     #mod:has(#sf2) #thr { background: #E9EDF2; }
-    #ci { background: #fff; }
+    #ci { background: #F5F6F7; }
     [data-cv].is-open { background: rgba(23, 24, 27, .06); box-shadow: inset -3px 0 0 var(--ch, #FF5500); }
     [data-cv][hidden] { display: none; }
     @media (max-width: 1023px) { #ci { order: -1; } }
@@ -1220,42 +1220,6 @@
         if (st !== l.status) await sb.from('timeline').insert({ lead_id: l.id, client_id: l.client_id, kind: 'status', text: `Статус: ${ST[st]}`, created_by: me.id });
         closeModal(); render();
       };
-      const lp = $('leadbox');
-      const STAGES = ['new', 'no_answer', 'in_progress', 'booked', 'lost'];
-      if (lp) (async () => {
-        let lead = null;
-        if (c.lead_id) {
-          const r = await sb.from('leads').select('*').eq('id', c.lead_id).maybeSingle();
-          if (!lp.isConnected) return;
-          if (r.error) return lp.textContent = 'Не вдалося завантажити ліда.';
-          lead = r.data;
-        }
-        if (lead && lead.client_id) {
-          const r = await sb.from('conversations').update({ client_id: lead.client_id }).eq('id', c.id);
-          lp.textContent = r.error ? 'Помилка: ' + r.error.message : 'Лід уже став клієнтом. Відкрийте розмову ще раз.';
-          if (!r.error) c.client_id = lead.client_id;
-          return;
-        }
-        const draw = (note = '') => {
-          const step = (k, i) => `<button type="button" data-st="${k}" aria-pressed="${!!lead && lead.status === k}" class="flex w-full items-center gap-2 rounded-lg border px-3 py-2 text-left text-sm ${lead && lead.status === k ? 'border-ink font-bold' : 'border-ink/10'}"><span class="w-[18px] shrink-0 text-center text-xs text-mist">${lead && lead.status === k ? TICK : i + 1}</span>${ST[k]}</button>`;
-          lp.innerHTML = `<p class="mb-1 text-xs text-mist">Воронка${lead ? '' : ': виберіть етап, щоб додати ліда'}</p><div class="space-y-1">${STAGES.map(step).join('')}</div><input id="lr" aria-label="Причина втрати" placeholder="Причина втрати" value="${esc((lead && lead.lost_reason) || '')}" class="${INP} mt-2 !py-2 !text-sm" ${lead && lead.status === 'lost' ? '' : 'hidden'}><p id="lm" role="status" class="mt-1 text-xs text-mist">${esc(note)}</p>`;
-          const save = async patch => { const r = await sb.from('leads').update(patch).eq('id', lead.id); if (r.error) return draw('Помилка: ' + r.error.message); Object.assign(lead, patch); draw('Збережено'); };
-          const pick = async status => {
-            if (lead) return save({ status });
-            if (!('lead_id' in c)) return draw('Спочатку виконайте chat_leads.sql у Supabase.');
-            lp.querySelectorAll('button').forEach(x => x.disabled = true);
-            const contact = c.channel === 'whatsapp' ? '+' + String(c.external_id).replace(/\D/g, '') : c.username ? '@' + c.username : null;
-            const r = await sb.from('leads').insert({ name: c.display_name || c.username || c.external_id, contact, contact_method: c.channel, status }).select().single();
-            if (r.error) return draw('Помилка: ' + r.error.message);
-            const u = await sb.from('conversations').update({ lead_id: r.data.id }).eq('id', c.id);
-            if (u.error) return draw('Лід створено, але не прив’язано: ' + u.error.message);
-            c.lead_id = r.data.id; lead = r.data; draw('Лід додано');
-          };
-          lp.querySelectorAll('[data-st]').forEach(x => x.onclick = () => pick(x.dataset.st));
-          $('lr').onchange = e => save({ lost_reason: e.target.value.trim() || null });
-        };
-        draw();
-      })();
     }
 
     /* ===== Клієнти ===== */
@@ -2672,8 +2636,8 @@ ${sec('Згоди')}${chk('cp', 'Клієнт дав згоду на оброб�
   <div id="thr" class="mt-3 max-h-[54vh] space-y-2 overflow-y-auto rounded-xl bg-canvas p-3 text-sm"></div>
   <form id="sf2" class="mt-3 flex items-end gap-2"><textarea name="t" rows="1" required placeholder="Повідомлення…" class="${INP} min-h-[2.75rem] max-h-28 resize-none py-2.5"></textarea><button type="submit" aria-label="Надіслати" class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-accent text-ink transition hover:brightness-110 disabled:opacity-60"><svg class="h-5 w-5 translate-x-[1px]" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z"/></svg></button></form><p id="win" class="mt-1 text-xs text-mist"></p><p id="msg" class="mt-2 text-sm text-mist"></p></section>
   <aside id="ci" aria-label="Інформація про клієнта" class="min-w-0 p-3.5"><h3 class="font-bold">${c.client_id ? 'Картка клієнта' : 'Новий лід'}</h3>
-  <div class="mt-3 ${c.client_id ? 'grid gap-2' : 'grid gap-2'}">${c.client_id ? '<button id="oc" class="' + BTN2 + ' px-3 py-2 text-sm">Картка клієнта</button>' : '<button id="lk" class="' + BTN2 + ' whitespace-nowrap px-2.5 py-2 text-center text-sm leading-tight">Прив\'язати клієнта</button><div id="leadbox"></div>'}</div>
-  <button type="button" id="na" class="${BTN} mt-2 w-full !py-2 text-sm">Новий запис</button><div id="cinfo" class="mt-4 hidden space-y-4 break-words text-sm lg:block"></div></aside>`, {
+  <div class="mt-3 grid gap-2">${c.client_id ? '<button id="oc" class="' + BTN2 + ' px-3 py-2 text-sm">Картка клієнта</button>' : '<div id="leadbox"></div>'}</div>
+  <button type="button" id="na" class="${BTN} mt-2 w-full !py-2 text-sm">Новий запис</button>${c.client_id ? '' : '<button type="button" id="lk" class="mt-2 w-full rounded-xl border border-ink/25 bg-white px-3 py-2 text-center text-sm font-semibold leading-tight transition-colors hover:border-ink/40 hover:bg-ink/10">Прив\'язати клієнта</button>'}<div id="cinfo" class="mt-4 hidden space-y-4 break-words text-sm lg:block"></div></aside>`, {
         wrapClass: 'fixed inset-0 z-30 overflow-y-auto bg-black/40 p-1.5 sm:p-3',
         boxClass: 'mx-auto my-2 flex max-w-2xl flex-col overflow-hidden rounded-2xl bg-card sm:my-4'
       });
@@ -2683,6 +2647,42 @@ ${sec('Згоди')}${chk('cp', 'Клієнт дав згоду на оброб�
         if (c.client_id && !client) client = (await sb.from('clients').select('*').eq('id', c.client_id).single()).data;
         newAppt(null, client);
       };
+      const lp = $('leadbox');
+      const STAGES = ['new', 'no_answer', 'in_progress', 'booked', 'lost'];
+      if (lp) (async () => {
+        let lead = null;
+        if (c.lead_id) {
+          const r = await sb.from('leads').select('*').eq('id', c.lead_id).maybeSingle();
+          if (!lp.isConnected) return;
+          if (r.error) return lp.textContent = 'Не вдалося завантажити ліда.';
+          lead = r.data;
+        }
+        if (lead && lead.client_id) {
+          const r = await sb.from('conversations').update({ client_id: lead.client_id }).eq('id', c.id);
+          lp.textContent = r.error ? 'Помилка: ' + r.error.message : 'Лід уже став клієнтом. Відкрийте розмову ще раз.';
+          if (!r.error) c.client_id = lead.client_id;
+          return;
+        }
+        const draw = (note = '') => {
+          const step = (k, i) => `<button type="button" data-st="${k}" aria-pressed="${!!lead && lead.status === k}" class="flex w-full cursor-pointer items-center gap-2 rounded-lg border px-3 py-2 text-left text-sm transition-colors transition-colors hover:border-ink/40 hover:bg-ink/10 ${lead && lead.status === k ? 'border-ink bg-white font-bold' : 'border-ink/10 bg-white'}"><span class="w-[18px] shrink-0 text-center text-xs text-mist">${lead && lead.status === k ? TICK : i + 1}</span>${ST[k]}</button>`;
+          lp.innerHTML = `<p class="mb-1 text-xs text-mist">Воронка${lead ? '' : ': виберіть етап, щоб додати ліда'}</p><div class="space-y-1">${STAGES.map(step).join('')}</div><input id="lr" aria-label="Причина втрати" placeholder="Причина втрати" value="${esc((lead && lead.lost_reason) || '')}" class="${INP} mt-2 !py-2 !text-sm" ${lead && lead.status === 'lost' ? '' : 'hidden'}><p id="lm" role="status" class="mt-1 text-xs text-mist">${esc(note)}</p>`;
+          const save = async patch => { const r = await sb.from('leads').update(patch).eq('id', lead.id); if (r.error) return draw('Помилка: ' + r.error.message); Object.assign(lead, patch); draw('Збережено'); };
+          const pick = async status => {
+            if (lead) return save({ status });
+            if (!('lead_id' in c)) return draw('Спочатку виконайте chat_leads.sql у Supabase.');
+            lp.querySelectorAll('button').forEach(x => x.disabled = true);
+            const contact = c.channel === 'whatsapp' ? '+' + String(c.external_id).replace(/\D/g, '') : c.username ? '@' + c.username : null;
+            const r = await sb.from('leads').insert({ name: c.display_name || c.username || c.external_id, contact, contact_method: c.channel, status }).select().single();
+            if (r.error) return draw('Помилка: ' + r.error.message);
+            const u = await sb.from('conversations').update({ lead_id: r.data.id }).eq('id', c.id);
+            if (u.error) return draw('Лід створено, але не прив’язано: ' + u.error.message);
+            c.lead_id = r.data.id; lead = r.data; draw('Лід додано');
+          };
+          lp.querySelectorAll('[data-st]').forEach(x => x.onclick = () => pick(x.dataset.st));
+          $('lr').onchange = e => save({ lost_reason: e.target.value.trim() || null });
+        };
+        draw();
+      })();
       const info = $('cinfo');
       if (!c.client_id) info.innerHTML = '';
       else (async () => {
@@ -2698,7 +2698,7 @@ ${sec('Згоди')}${chk('cp', 'Клієнт дав згоду на оброб�
       const thr = $('thr');
       const load = async () => {
         if (!thr.isConnected) return; const { data } = await sb.from('messages').select('*').eq('conversation_id', c.id).order('created_at').limit(200); if (!thr.isConnected) return; const box = thr, end = box.scrollTop + box.clientHeight >= box.scrollHeight - 40;
-        box.innerHTML = (data || []).map(m => `<div class="flex ${m.direction === 'out' ? 'justify-end' : ''}"><div class="max-w-[85%] rounded-2xl px-3 py-2 ${m.direction === 'out' ? 'bg-[#FFE7DB] text-ink border border-accent/25' : 'bg-card border border-ink/15'}"><div class="whitespace-pre-wrap break-words">${esc(m.text)}</div><div class="mt-1 text-[10px] opacity-80">${fmt(m.created_at)}</div></div></div>`).join('') || '<span class="text-mist">Повідомлень немає</span>';
+        box.innerHTML = (data || []).map(m => `<div class="flex ${m.direction === 'out' ? 'justify-end' : ''}"><div class="max-w-[85%] rounded-2xl px-3 py-2 ${m.direction === 'out' ? 'bg-[#DBEAFE] text-ink border border-[#B5D2F9]' : 'bg-card border border-ink/15'}"><div class="whitespace-pre-wrap break-words">${esc(m.text)}</div><div class="mt-1 text-[10px] opacity-80">${fmt(m.created_at)}</div></div></div>`).join('') || '<span class="text-mist">Повідомлень немає</span>';
         if (c.channel === 'instagram') { const li = (data || []).filter(m => m.direction === 'in').pop(), left = li ? 864e5 - (Date.now() - new Date(li.created_at)) : 0; $('win').textContent = left > 0 ? `Відповісти в Instagram можна ще ${Math.floor(left / 36e5)} год ${Math.floor(left % 36e5 / 6e4)} хв` : 'Минуло понад 24 години від останнього повідомлення клієнта: Instagram не дозволяє відповісти з CRM. Відповідайте в застосунку Instagram.'; $('sf2').querySelector('button').disabled = left <= 0; }
         if (end) box.scrollTop = box.scrollHeight; await sb.from('conversations').update({ unread: 0 }).eq('id', c.id).gt('unread', 0);
       };
@@ -2730,10 +2730,22 @@ ${sec('Згоди')}${chk('cp', 'Клієнт дав згоду на оброб�
         closeModal(); openClient(data.id);
       };
       if ($('lk')) $('lk').onclick = () => {
-        modal(`<h2 class="mb-3 text-xl font-bold">Прив'язати до клієнта</h2><div class="grid gap-3"><input id="cs" type="search" placeholder="Ім'я або телефон" class="${INP}"><select id="cl" size="5" class="${INP}"></select><button id="go" class="${BTN}">Прив'язати</button></div>`);
-        const fill = async () => { const s = $('cs').value.trim().replace(/[,()%]/g, ' '); let r = sb.from('clients').select('id,name,phone').order('created_at', { ascending: false }).limit(20); if (s) r = r.or(`name.ilike.%${s}%,phone.ilike.%${s}%`); const { data } = await r; $('cl').innerHTML = (data || []).map(x => `<option value="${x.id}">${esc(x.name)} ${esc(x.phone || '')}</option>`).join(''); };
+        modal(`<div class="flex items-center justify-between gap-3 px-5 pt-4"><h2 class="text-xl font-bold">Прив'язати до клієнта</h2><button type="button" id="x" aria-label="Закрити" class="-mr-2 h-11 w-11 shrink-0 rounded-full text-2xl leading-none text-mist hover:bg-ink/5">&times;</button></div>
+          <div class="px-5 pb-3 pt-2"><label class="flex items-center gap-3 rounded-full bg-canvas px-4 focus-within:ring-2 focus-within:ring-accent"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" class="shrink-0 text-mist"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg><input id="cs" type="search" aria-label="Пошук клієнта" placeholder="Ім'я або телефон" class="h-11 w-full min-w-0 bg-transparent outline-none"></label></div>
+          <div id="cl" role="radiogroup" aria-label="Клієнти" class="h-72 overflow-y-auto border-y border-ink/10"></div>
+          <div class="p-4"><button id="go" disabled class="${BTN} w-full disabled:cursor-not-allowed disabled:opacity-40">Прив'язати</button></div>`,
+          { boxClass: 'mx-auto my-4 max-w-md overflow-hidden rounded-3xl bg-card' });
+        $('x').onclick = closeModal;
+        const picked = () => $('cl').querySelector('input:checked');
+        const fill = async () => {
+          const s = $('cs').value.trim().replace(/[,()%]/g, ' '); let r = sb.from('clients').select('id,name,phone').order('created_at', { ascending: false }).limit(20); if (s) r = r.or(`name.ilike.%${s}%,phone.ilike.%${s}%`);
+          const { data } = await r; if (!$('cl')) return;
+          $('cl').innerHTML = (data || []).map(x => `<label class="flex cursor-pointer items-center gap-3 px-5 py-2.5 hover:bg-canvas has-[:checked]:bg-accent/10"><span aria-hidden="true" class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-ink/10 font-bold">${esc((x.name || '?').trim().charAt(0).toUpperCase())}</span><span class="min-w-0 flex-1"><span class="block truncate font-semibold">${esc(x.name)}</span><span class="block text-sm text-mist">${esc(x.phone || 'Без телефону')}</span></span><input type="radio" name="client" value="${x.id}" class="h-5 w-5 shrink-0 accent-[#FF5500]"></label>`).join('') || '<p class="p-5 text-center text-mist">Нікого не знайдено. Спробуйте інше ім\'я або номер.</p>';
+          $('go').disabled = true;
+        };
+        $('cl').onchange = () => { $('go').disabled = !picked(); };
         let t; $('cs').oninput = () => { clearTimeout(t); t = setTimeout(fill, 250); }; fill();
-        $('go').onclick = async () => { if (!$('cl').value) return; await sb.from('conversations').update({ client_id: $('cl').value }).eq('id', c.id); closeModal(); openClient($('cl').value); };
+        $('go').onclick = async () => { const el = picked(); if (!el) return; const id = el.value; await sb.from('conversations').update({ client_id: id }).eq('id', c.id); closeModal(); openClient(id); };
       };
     }
 
