@@ -1724,10 +1724,10 @@ ${sec('Згоди')}${chk('cp', 'Клієнт дав згоду на оброб�
     async function printPrice() {
       if (!services.length) await loadServices();
       const by = {}; services.filter(s => s.active).forEach(s => (by[s.category] = by[s.category] || []).push(s));
-      const rows = svCatSort(Object.entries(by)).map(([c, a]) => `<tr class="g"><th colspan="4">${esc(c)}</th></tr>` + a.map(s => `<tr><td>${esc(svBase(s))}${svVar(s) ? ` <span class="v">(${esc(svVar(s))})</span>` : ''}</td><td>${esc(s.category)}</td><td class="t">${esc(s.duration_text || svMinTxt(s.work_minutes)) || '—'}</td><td class="n">${esc(svPriceTxt(s, 'Седан')) || '—'}</td></tr>`).join('')).join('');
+      const rows = svCatSort(Object.entries(by)).map(([c, a]) => `<tr class="g"><th colspan="3">${esc(c)}</th></tr>` + a.map(s => `<tr><td>${esc(svBase(s))}${svVar(s) ? ` <span class="v">(${esc(svVar(s))})</span>` : ''}</td><td class="t">${esc(s.duration_text || svMinTxt(s.work_minutes)) || '—'}</td><td class="n">${esc(svPriceTxt(s, 'Седан')) || '—'}</td></tr>`).join('')).join('');
       let p = $('print-area'); if (p) p.remove();
       p = document.createElement('div'); p.id = 'print-area'; p.className = 'pp';
-      p.innerHTML = `<h1>Detailing Family IF</h1><p class="sub">Прайс на послуги · ${new Date().toLocaleDateString('uk-UA')}</p><table><colgroup><col style="width:40%"><col style="width:16%"><col style="width:21%"><col style="width:23%"></colgroup><thead><tr><th>Назва послуги</th><th>Категорія</th><th>Час</th><th class="n">Ціна від</th></tr></thead><tbody>${rows}</tbody></table><p class="foot">Ціни вказані «від». Остаточну вартість підтвердить адміністратор після огляду авто.</p>`;
+      p.innerHTML = `<h1>Detailing Family IF</h1><p class="sub">Прайс на послуги · ${new Date().toLocaleDateString('uk-UA')}</p><table><colgroup><col style="width:56%"><col style="width:21%"><col style="width:23%"></colgroup><thead><tr><th>Назва послуги</th><th>Час</th><th class="n">Ціна від</th></tr></thead><tbody>${rows}</tbody></table><p class="foot">Ціни вказані «від». Остаточну вартість підтвердить адміністратор після огляду авто.</p>`;
       document.body.appendChild(p); window.print();
     }
 
@@ -1922,24 +1922,97 @@ ${sec('Згоди')}${chk('cp', 'Клієнт дав згоду на оброб�
       redraw = draw; draw();
     }
     function newOrder(cid, pre) {
-      modal(`<h2 class="mb-3 text-xl font-bold">Нове замовлення</h2><div class="grid gap-3"><input id="cs" type="search" placeholder="Пошук клієнта: ім'я або телефон" class="${INP} ${cid ? 'hidden' : ''}"><select id="cl" size="${cid ? 1 : 4}" class="${INP}"></select>
-  <select id="ca" class="${INP}"><option value="">Авто</option></select><textarea id="in" rows="2" placeholder="Стан авто при отриманні" class="${INP}">${esc(pre ? pre.note : '')}</textarea><button id="go" class="${BTN}">Створити</button><p id="msg" class="text-sm"></p></div>`);
-      const pick = async () => { const { data } = await sb.from('cars').select('*').eq('client_id', $('cl').value); $('ca').innerHTML = '<option value="">Авто</option>' + (data || []).map(a => `<option value="${a.id}">${esc([a.model, a.plate].filter(Boolean).join(' · '))}</option>`).join(''); };
-      const fill = async () => {
-        const s = $('cs').value.trim().replace(/[,()%]/g, ' '); let r = sb.from('clients').select('id,name,phone').order('created_at', { ascending: false }).limit(20);
-        if (cid) r = r.eq('id', cid); else if (s) r = r.or(`name.ilike.%${s}%,phone.ilike.%${s}%`);
-        const { data } = await r; $('cl').innerHTML = (data || []).map(c => `<option value="${c.id}">${esc(c.name)} ${esc(c.phone || '')}</option>`).join(''); if (cid) pick();
+      const lbl = t => `<div class="-mb-1 font-semibold">${t}</div>`;
+      const num = (n, c) => `${Number(n || 0).toLocaleString('uk-UA', { maximumFractionDigits: 2 })} ${c === 'USD' ? '$' : 'грн'}`;
+      const items = (pre ? pre.items : []).map(i => ({ ...i, s: services.find(x => x.id == i.id) })).filter(i => i.s);
+      const sums = {};
+      items.forEach(i => { if (i.price != null) sums[i.s.currency] = (sums[i.s.currency] || 0) + i.price * i.qty; });
+      if (pre && pre.disc && sums.UAH != null) sums.UAH = Math.max(0, sums.UAH - pre.disc);
+      const summary = !items.length ? '' : `${lbl('Послуги')}<div class="overflow-hidden rounded-xl border border-ink/15 bg-white text-sm">
+        ${items.map(i => `<div class="flex justify-between gap-3 border-b border-ink/10 px-4 py-2.5"><span class="min-w-0 break-words">${esc(svFull(i.s))}${i.qty > 1 ? ' × ' + i.qty : ''}</span><span class="shrink-0 text-right tabular-nums">${i.price == null ? '<span class="text-accent-ink">без ціни, не додасться</span>' : num(i.price * i.qty, i.s.currency)}</span></div>`).join('')}
+        ${pre.disc ? `<div class="flex justify-between border-b border-ink/10 px-4 py-2.5 text-mist"><span>Знижка</span><span>−${num(pre.disc)}</span></div>` : ''}
+        <div class="flex justify-between gap-3 bg-[#F0F1F3] px-4 py-3 font-bold"><span>Разом</span><span class="tabular-nums">${Object.entries(sums).map(([c, n]) => num(n, c)).join(' + ') || 'після огляду'}</span></div></div>`;
+      const box = formModal('Нове замовлення', `<div id="or-main" class="grid content-start gap-3">
+        ${lbl('Клієнт <span class="text-accent-ink">*</span>')}
+        <div class="relative"><div id="cc" class="hidden items-center justify-between gap-3 rounded-xl border border-ink/10 bg-white p-4 shadow-md"></div>
+          <input id="cs" type="text" autocomplete="off" aria-label="Клієнт: ім’я, телефон або авто" placeholder="Клієнт: ім’я, телефон або авто" class="${INP} !pr-14"><input id="cl" type="hidden">
+          <button type="button" id="cadd" aria-label="Новий клієнт" title="Новий клієнт" class="absolute right-2 top-1.5 flex h-9 w-9 items-center justify-center rounded-full bg-accent text-2xl leading-none text-ink">+</button>
+          <div id="cll" class="absolute inset-x-0 top-full z-10 mt-1 hidden max-h-[min(22rem,45dvh)] overflow-y-auto rounded-xl border border-ink/15 bg-white py-1 shadow-xl"></div></div>
+        ${summary}
+        ${lbl('Авто')}<select id="ca" aria-label="Авто" class="${INP}"><option value="">Авто</option></select>
+        ${lbl('Стан авто при отриманні')}<textarea id="in" rows="3" aria-label="Стан авто при отриманні" class="${INP}">${esc(pre ? pre.note : '')}</textarea>
+        <button id="go" class="${BTN}">Створити</button><p id="msg" class="text-sm"></p></div>
+        <div id="or-client" class="hidden"></div>`);
+      $('x').onclick = closeModal;
+      const inp = $('cs'), list = $('cll');
+      let all = [], shown = [];
+      const noCar = () => { $('ca').innerHTML = '<option value="">Авто</option>'; };
+      const open = on => {
+        list.classList.toggle('hidden', !on);
+        if (!on) return;
+        const s = inp.value.trim().toLowerCase(), digits = /^[\d\s()+-]+$/.test(s) ? s.replace(/\D/g, '') : '';
+        shown = all.filter(c => !s || c.hay.includes(s) || (digits && String(c.phone || '').replace(/\D/g, '').includes(digits))).slice(0, 100);
+        list.innerHTML = shown.map((c, i) => `<button type="button" data-i="${i}" class="flex min-h-[2.75rem] w-full items-center justify-between gap-3 px-4 py-2 text-left hover:bg-canvas focus:bg-canvas"><span class="min-w-0 truncate">${esc(c.name)}</span><span class="shrink-0 text-sm tabular-nums">${esc(c.phone || '')}</span></button>`).join('') || '<p class="px-4 py-3 text-sm text-mist">Нікого не знайдено. Натисніть +, щоб додати клієнта.</p>';
       };
-      let t; $('cs').oninput = () => { clearTimeout(t); t = setTimeout(fill, 250); }; $('cl').onchange = pick; fill();
+      const card = on => { $('cc').classList.toggle('hidden', !on); $('cc').classList.toggle('flex', on); inp.classList.toggle('hidden', on); $('cadd').classList.toggle('hidden', on); };
+      const choose = async c => {
+        $('cl').value = c.id; inp.value = c.name; open(false); noCar(); $('msg').textContent = '';
+        $('cc').innerHTML = `<div class="min-w-0"><b class="break-words">${esc(c.name)}</b><div class="text-sm text-mist">${esc(c.phone || 'телефон не вказано')}</div></div>${cid ? '' : '<button type="button" id="cx" aria-label="Зняти вибір клієнта" class="h-10 w-10 shrink-0 text-2xl text-mist">×</button>'}`;
+        card(true);
+        if ($('cx')) $('cx').onclick = () => { $('cl').value = ''; inp.value = ''; noCar(); card(false); inp.focus(); };
+        const { data } = await sb.from('cars').select('*').eq('client_id', c.id);
+        if (!box.isConnected || $('cl').value != c.id) return;
+        const name = a => [a.brand, a.model].filter(Boolean).join(' ');
+        $('ca').innerHTML = '<option value="">Авто</option>' + (data || []).map(a => `<option value="${a.id}">${esc([name(a), a.plate].filter(Boolean).join(' · '))}</option>`).join('');
+        /* авто з калькулятора підставляємо, лише якщо збіг один */
+        const same = pre && pre.car ? (data || []).filter(a => name(a).toLowerCase() === pre.car.toLowerCase()) : [];
+        if (same.length === 1) $('ca').value = same[0].id;
+      };
+      inp.onfocus = inp.oninput = () => open(true);
+      inp.onkeydown = e => {
+        if (e.key === 'Enter' && shown.length === 1) { e.preventDefault(); choose(shown[0]); }
+        else if (e.key === 'Escape') open(false);
+      };
+      list.onmousedown = e => e.preventDefault();
+      list.onclick = e => { const b = e.target.closest('[data-i]'); if (b) choose(shown[b.dataset.i]); };
+      inp.onblur = e => { if (!list.contains(e.relatedTarget)) open(false); };
+
+      (async () => {
+        const every = async (table, cols) => { let out = []; for (let i = 0; ; i += 1000) { const { data, error } = await sb.from(table).select(cols).order('id').range(i, i + 999); if (error) throw error; out = out.concat(data); if (data.length < 1000) return out; } };
+        try {
+          const [cl, cars] = await Promise.all([every('clients', 'id,name,phone'), every('cars', 'client_id,brand,model,plate')]);
+          const added = all;
+          all = cl.filter(c => !added.some(n => n.id === c.id)).map(c => ({ ...c, hay: [c.name, c.phone, ...cars.filter(a => a.client_id === c.id).flatMap(a => [a.brand, a.model, a.plate])].filter(Boolean).join(' ').toLowerCase() })).concat(added).sort((a, b) => String(a.name).localeCompare(String(b.name), 'uk'));
+          if (!box.isConnected) return;
+          const own = cid && all.find(c => c.id == cid);
+          if (own) choose(own); else if (document.activeElement === inp) open(true);
+        } catch (e) { if (box.isConnected) $('msg').textContent = 'Не вдалося завантажити клієнтів. Відкрийте вікно ще раз.'; }
+      })();
+
+      /* Новий клієнт у тому ж вікні, щоб не втратити заповнене */
+      $('cadd').onclick = () => {
+        const typed = inp.value.trim(), isPhone = /^[\d\s()+-]+$/.test(typed), pane = $('or-client');
+        const show = on => { pane.classList.toggle('hidden', !on); $('or-main').classList.toggle('hidden', on); };
+        pane.innerHTML = `<button type="button" id="nb" class="mb-3 py-2 font-semibold text-accent-ink">← Назад до замовлення</button><h2 class="mb-3 text-2xl font-bold">Новий клієнт</h2><form id="nf" class="grid gap-3">${clientFormHtml({ name: isPhone ? '' : typed, phone: isPhone ? typed : '+380' })}</form>`;
+        show(true); pane.querySelector('[name=name]').focus();
+        $('nb').onclick = () => show(false);
+        bindClientForm($('nf'));
+        $('nf').onsubmit = async e => {
+          e.preventDefault(); const data = await saveClientForm(e.target);
+          if (!box.isConnected || !data) return;
+          const c = { ...data, hay: [data.name, data.phone].join(' ').toLowerCase() };
+          all.unshift(c); show(false); choose(c);
+        };
+      };
+
       $('go').onclick = async () => {
         if (!$('cl').value) return $('msg').textContent = 'Оберіть клієнта.';
+        $('go').disabled = true;
         const ex = pre ? { discount_uah: pre.disc || 0, material_factor: pre.k || 1, usd_rate: pre.hasUsd && pre.rate ? pre.rate : null } : {};
         const { data, error } = await sb.from('orders').insert({ client_id: $('cl').value, car_id: $('ca').value || null, intake_notes: $('in').value || null, ...ex }).select().single();
-        if (error) return $('msg').textContent = 'Помилка: ' + error.message;
-        if (pre) {
-          const rows = pre.items.filter(i => i.price != null).map(i => { const s = services.find(x => x.id == i.id); return s && { order_id: data.id, service_id: s.id, name: svFull(s), price: i.price, currency: s.currency, qty: i.qty }; }).filter(Boolean);
-          if (rows.length) { const ie = await sb.from('order_items').insert(rows); if (ie.error) alert('Замовлення створено, але послуги не збереглися: ' + ie.error.message); }
-        }
+        if (error) { $('go').disabled = false; return $('msg').textContent = 'Помилка: ' + error.message; }
+        const rows = items.filter(i => i.price != null).map(i => ({ order_id: data.id, service_id: i.s.id, name: svFull(i.s), price: i.price, currency: i.s.currency, qty: i.qty }));
+        if (rows.length) { const ie = await sb.from('order_items').insert(rows); if (ie.error) alert('Замовлення створено, але послуги не збереглися: ' + ie.error.message); }
         closeModal(); openOrder(data.id);
       };
     }
