@@ -2,7 +2,7 @@
 -- PostgreSQL database dump
 --
 
-\restrict XrjOoE67qkzpRDfGwqPoLMAYNW1gP7ti5QK0gtHI2gEZ9uidGt6xRCmSndN1yK1
+\restrict oYZdmwJGmNPS1x31UeX4qv7waLnObtrgJxdAaxOtGu15PZ9thzq3n5wzoeJXNZz
 
 -- Dumped from database version 17.12
 -- Dumped by pg_dump version 17.12
@@ -496,6 +496,8 @@ CREATE TABLE public.equipment (
     note text,
     created_by uuid,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
+    asset_kind text DEFAULT 'equipment'::text NOT NULL,
+    CONSTRAINT equipment_asset_kind_check CHECK ((asset_kind = ANY (ARRAY['equipment'::text, 'machinery'::text, 'tmc'::text]))),
     CONSTRAINT equipment_cost_uah_check CHECK ((cost_uah >= (0)::numeric)),
     CONSTRAINT equipment_status_check CHECK ((status = ANY (ARRAY['active'::text, 'repair'::text, 'written_off'::text])))
 );
@@ -526,6 +528,7 @@ CREATE TABLE public.equipment_inventories (
     status text DEFAULT 'open'::text NOT NULL,
     lines jsonb DEFAULT '[]'::jsonb NOT NULL,
     created_by uuid,
+    asset_kind text DEFAULT 'equipment'::text NOT NULL,
     CONSTRAINT equipment_inventories_status_check CHECK ((status = ANY (ARRAY['open'::text, 'done'::text])))
 );
 
@@ -1468,7 +1471,7 @@ CREATE UNIQUE INDEX equipment_inv_number_key ON public.equipment USING btree (in
 -- Name: equipment_inventories_one_open; Type: INDEX; Schema: public; Owner: -
 --
 
-CREATE UNIQUE INDEX equipment_inventories_one_open ON public.equipment_inventories USING btree (status) WHERE (status = 'open'::text);
+CREATE UNIQUE INDEX equipment_inventories_one_open ON public.equipment_inventories USING btree (asset_kind) WHERE (status = 'open'::text);
 
 
 --
@@ -2256,5 +2259,5 @@ CREATE POLICY "лише команда" ON public.timeline TO authenticated USIN
 -- PostgreSQL database dump complete
 --
 
-\unrestrict XrjOoE67qkzpRDfGwqPoLMAYNW1gP7ti5QK0gtHI2gEZ9uidGt6xRCmSndN1yK1
+\unrestrict oYZdmwJGmNPS1x31UeX4qv7waLnObtrgJxdAaxOtGu15PZ9thzq3n5wzoeJXNZz
 
