@@ -883,6 +883,17 @@
       #ci { min-height: 0; }
     }
   </style>
+  <style>
+    /* Заголовки колонок: однаковий шрифт і розмір у всіх таблицях (друк не змінюється) */
+    @media screen {
+      body table :is(thead th, th[scope="col"]:not(.text-base)), body table :is(thead th, th[scope="col"]:not(.text-base)) :is(button, span, div) { font-family: Montserrat, system-ui, sans-serif !important; font-size: 12px !important; line-height: 16px !important; font-weight: 700 !important; letter-spacing: .025em !important; text-transform: uppercase !important; }
+      body table thead th .sr-only { font-size: inherit; }
+    }
+    /* Клієнти (десктоп): прокручується сторінка, таблиця заходить під верхню шапку */
+    @media screen and (min-width: 1024px) {
+      #app>main:has(>#view[data-view="clients"]) { padding-bottom: .75rem; }
+    }
+  </style>
 </head>
 
 <body class="bg-canvas font-sans text-ink antialiased">
@@ -1456,7 +1467,7 @@
         return `<div data-row="${esc(r.id)}" class="cursor-pointer rounded-2xl bg-card p-4"><div class="flex items-start justify-between gap-2"><div class="shrink-0">${avatar(r)}</div><b class="min-w-0 flex-1 break-words">${esc(r.name || 'Без імені')} ${tierBadge(r)}</b>${loyBtn(r, 'flex shrink-0 items-center gap-1.5 rounded-full border border-ink/20 px-2.5 py-1 text-xs font-semibold')}</div>
         <div class="mt-1 text-sm">${phoneCell(r)}</div>${r.cars.length ? `<div class="mt-1 text-sm text-mist">${esc(r.carText.split('; ')[0])}${r.cars.length > 1 ? ' +' + (r.cars.length - 1) : ''}</div>` : ''}
         <div class="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-mist"><span>Замовлень: <b class="text-ink">${r.cnt}</b></span><span>Сума: <b class="text-ink">${money(r.sum)}</b></span>${d !== null && d <= 30 ? `<span class="rounded-full bg-accent/15 px-2 py-0.5 font-bold text-accent-ink">ДН ${bdLabel(r.birth_md)}</span>` : ''}${r.utmMain ? `<span>${esc(r.utmMain)}</span>` : ''}</div></div>`; }).join('');
-      wrap.innerHTML = `<div class="hidden max-h-[calc(100dvh-11rem)] overflow-auto rounded-xl border border-ink/15 bg-white lg:block"><table class="w-full min-w-[2200px] border-separate border-spacing-0 text-sm"><thead>${head}</thead><tbody>${rows}</tbody><tfoot><tr><td class="sticky left-0 z-[5] border-r border-t border-ink/15 bg-[#F0F1F3]"></td><td class="sticky left-16 z-[5] border-r border-t border-ink/15 bg-[#F0F1F3] px-3 py-2.5 font-bold shadow-[1px_0_0_#D5D7DB]">${foot}</td><td colspan="9" class="border-r border-t border-ink/15 bg-[#F0F1F3]"></td><td class="border-r border-t border-ink/15 bg-[#F0F1F3] px-3 py-2.5 text-right font-bold tabular-nums" title="Усього замовлень">${cnt}</td><td class="border-r border-t border-ink/15 bg-[#F0F1F3] px-3 py-2.5 text-right font-bold tabular-nums" title="Загальна сума замовлень">${money(sum)}</td><td class="border-t border-ink/15 bg-[#F0F1F3]"></td></tr></tfoot></table></div><div class="mt-3 space-y-2 lg:hidden">${cards}</div><p class="mt-3 text-sm font-bold lg:hidden">${foot} · замовлень ${cnt} · ${money(sum)}</p>`;
+      wrap.innerHTML = `<div class="hidden overflow-x-auto rounded-xl border border-ink/15 bg-white lg:block"><table class="w-full min-w-[2200px] border-separate border-spacing-0 text-sm"><thead>${head}</thead><tbody>${rows}</tbody><tfoot><tr><td class="sticky left-0 z-[5] border-r border-t border-ink/15 bg-[#F0F1F3]"></td><td class="sticky left-16 z-[5] border-r border-t border-ink/15 bg-[#F0F1F3] px-3 py-2.5 font-bold shadow-[1px_0_0_#D5D7DB]">${foot}</td><td colspan="9" class="border-r border-t border-ink/15 bg-[#F0F1F3]"></td><td class="border-r border-t border-ink/15 bg-[#F0F1F3] px-3 py-2.5 text-right font-bold tabular-nums" title="Усього замовлень">${cnt}</td><td class="border-r border-t border-ink/15 bg-[#F0F1F3] px-3 py-2.5 text-right font-bold tabular-nums" title="Загальна сума замовлень">${money(sum)}</td><td class="border-t border-ink/15 bg-[#F0F1F3]"></td></tr></tfoot></table></div><div class="mt-3 space-y-2 lg:hidden">${cards}</div><p class="mt-3 text-sm font-bold lg:hidden">${foot} · замовлень ${cnt} · ${money(sum)}</p>`;
       if (CT.lastSort) { const b = wrap.querySelector(`[data-sort="${CT.lastSort}"]`); if (b) b.focus({ preventScroll: true }); }
     }
 
@@ -3298,11 +3309,11 @@ ${apSvc(x) ? `<div class="mt-2 line-clamp-2 break-words text-sm text-mist">${esc
 
     function apTable() {
       apPop = null;
-      $('ap').innerHTML = `<div class="mb-2 flex flex-wrap items-center gap-2">${apTools().sw}${apFiltBtn()}<p id="apmsg" class="text-sm text-mist" role="status"></p></div>
+      $('ap').innerHTML = `<div class="mb-2 flex flex-wrap items-center gap-2">${apTools().sw}${AP.mode === 'kanban' ? '' : apFiltBtn()}<p id="apmsg" class="text-sm text-mist" role="status"></p></div>
 <div id="apbd" class="fixed inset-0 z-30 hidden"></div>
 <div id="appop" class="fixed z-40 hidden overflow-y-auto rounded-2xl border border-ink/15 bg-card p-1.5" role="dialog" aria-label="Фільтр"></div>
 <div id="apres"></div>`;
-      $('ap').querySelector('[data-filter]').onclick = e => apPopOpen(e.currentTarget);
+      const fb = $('ap').querySelector('[data-filter]'); if (fb) fb.onclick = e => apPopOpen(e.currentTarget);
       $('ap').querySelectorAll('[data-mode]').forEach(b => b.onclick = () => { if (AP.mode === b.dataset.mode) return; AP.mode = b.dataset.mode; apSave(); apRender(); });
       apBar();
 
@@ -3465,9 +3476,10 @@ ${compact ? '' : `<div class="break-words text-mist">${esc(apCar(x))}</div>${apS
       const rows0 = apSearch(AP.rows, AP.f.q).filter(x => AP.f.status.length || (x.status !== 'cancelled' && x.status !== 'no_show'));
       let rows = apFilter(h === 'day' ? kbStages(rows0) : rows0).slice().sort((a, b) => +new Date(a.starts_at) - +new Date(b.starts_at));
       if (h === 'day') rows = rows.map(x => ({ ...x, _seg: wkDaySeg(new Date(x.starts_at), kbEnd(x) || new Date(x.starts_at), day) })).filter(x => x._seg);
-      const seg = (k, items, cur) => `<div class="inline-flex rounded-xl border border-ink/25 bg-white p-0.5">${items.map(([v, l]) => `<button type="button" data-kb="${k}" data-v="${v}" aria-pressed="${cur === v}" class="rounded-lg px-3 py-1.5 text-sm font-semibold ${cur === v ? 'bg-accent text-ink' : 'text-mist'}">${l}</button>`).join('')}</div>`;
+      const seg = (k, items, cur, lead = '') => `<div class="inline-flex rounded-xl border border-ink/25 bg-white p-0.5">${lead}${items.map(([v, l]) => `<button type="button" data-kb="${k}" data-v="${v}" aria-pressed="${cur === v}" class="rounded-lg px-3 py-1.5 text-sm font-semibold ${cur === v ? 'bg-accent text-ink' : 'text-mist'}">${l}</button>`).join('')}</div>`;
       const nav = (k, t, l) => `<button type="button" data-kb="${k}" aria-label="${l}" class="h-9 w-8 shrink-0 text-2xl leading-none text-mist hover:text-ink">${t}</button>`;
-      const bar = `<div class="mb-3 grid grid-cols-[1fr_auto] items-end gap-2 lg:grid-cols-[1fr_auto_1fr]"><div class="flex items-center">${seg('h', [['day', 'День'], ['week', 'Тиждень'], ['month', 'Місяць']], h)}</div><div class="order-last col-span-2 flex items-center justify-center gap-1 lg:order-none lg:col-span-1">${nav('prev', '‹', 'Назад')}<b class="min-w-0 text-center text-xl font-extrabold first-letter:uppercase lg:text-2xl">${esc(kbLabel())}</b>${nav('next', '›', 'Вперед')}</div><div class="hidden lg:block"></div></div>`;
+      const fn = apBadge(), filt = `<button type="button" data-filter aria-label="Фільтр" title="Фільтр" aria-haspopup="dialog" aria-expanded="false" class="mr-1 inline-flex h-8 items-center gap-1 rounded-lg bg-accent px-2.5 text-ink"><svg width="16" height="16" ${svgAttr}><path d="M22 3H2l8 9.46V19l4 2v-8.54z"/></svg><span data-fn class="rounded-full bg-ink px-1.5 py-0.5 text-[11px] font-bold leading-none text-white ${fn ? '' : 'hidden'}">+${fn}</span></button>`;
+      const bar = `<div class="mb-3 grid grid-cols-[1fr_auto] items-end gap-2 lg:grid-cols-[1fr_auto_1fr]"><div class="flex items-center">${seg('h', [['day', 'День'], ['week', 'Тиждень'], ['month', 'Місяць']], h, filt)}</div><div class="order-last col-span-2 flex items-center justify-center gap-1 lg:order-none lg:col-span-1">${nav('prev', '‹', 'Назад')}<b class="block min-w-0 flex-1 text-center text-xl font-extrabold first-letter:uppercase lg:w-80 lg:flex-none lg:text-2xl">${esc(kbLabel())}</b>${nav('next', '›', 'Вперед')}</div><div class="hidden lg:block"></div></div>`;
       let board;
       if (h === 'day') {
         const named = (lane === 'box' ? AP.boxes : AP.masters).map(l => [String(l.id), l.name]);
@@ -3482,6 +3494,7 @@ ${compact ? '' : `<div class="break-words text-mist">${esc(apCar(x))}</div>${apS
           + `<div class="${mon ? 'mt-2 gap-2' : 'gap-3'} grid" style="grid-template-columns:repeat(7,minmax(${mon ? '7.5rem' : '12rem'},1fr))">${days.map(cell).join('')}</div></div>`;
       }
       res.innerHTML = bar + board + (rows.length ? '' : `<p class="mt-2 text-sm text-mist">Записів за цими умовами немає.</p>`) + `<p class="mt-2 text-xs text-mist">${h === 'day' ? 'Перетягніть картку в іншу колонку, щоб змінити ' + (lane === 'box' ? 'бокс' : 'майстра') + '.' : 'Перетягніть картку на інший день, щоб перенести запис (час зберігається).'} На телефоні — тап по картці.</p>`;
+      res.querySelector('[data-filter]').onclick = e => apPopOpen(e.currentTarget);
       const sc = res.querySelector('[data-kbscroll]');
       if (sc) {
         const keep = AP.kb.scroll && AP.kb.scroll.day === AP.kb.anchor ? AP.kb.scroll : null;
