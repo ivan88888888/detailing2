@@ -2979,6 +2979,66 @@ ${sec('Згоди')}${chk('cp', 'Клієнт дав згоду на оброб�
     const apAdd = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
     const apMon = d => apAdd(d, -((d.getDay() + 6) % 7));
     const apMonth = (d, n) => new Date(d.getFullYear(), d.getMonth() + n, 1);
+
+    /* ===== Графік студії: пн–сб 9:00–19:00, нд і свята вихідні. Змінювати тут ===== */
+    const WORK = {
+      from: 9 * 60, to: 19 * 60,                                   // хвилини від 00:00
+      weekly: [0],                                                 // дні тижня: 0 = неділя
+      holidays: [                                                  // свята щороку, 'ММ-ДД'; працюєте в цей день — приберіть рядок
+        '01-01',   // Новий рік
+        '03-08',   // Міжнародний жіночий день
+        '05-01',   // День праці
+        '05-08',   // День пам’яті та перемоги
+        '06-28',   // День Конституції
+        '07-15',   // День Української Державності
+        '08-24',   // День Незалежності
+        '10-01',   // День захисників і захисниць
+        '12-25'    // Різдво
+      ],
+      extra: []                                                    // разові вихідні, 'РРРР-ММ-ДД' (відпустка, ремонт)
+    };
+    const wkOff = d => WORK.weekly.includes(d.getDay()) || WORK.holidays.includes(iso(d).slice(5)) || WORK.extra.includes(iso(d));
+    const wkAt = (d, min) => { const x = new Date(d); x.setHours(0, min, 0, 0); return x; };
+    const wkNextDay = d => { let n = apAdd(d, 1); while (wkOff(n)) n = apAdd(n, 1); return n; };
+    const wkTod = d => d.getHours() * 60 + d.getMinutes();
+    /* anchor — старт, вибраний вручну. Того дня працюємо з нього (навіть у вихідний) до 19:00, а якщо старт після 19:00, то до 24:00 */
+    const wkDayEnd = anchor => wkTod(anchor) < WORK.to ? WORK.to : 1440;
+    /* Перший робочий момент, не раніший за t */
+    function wkStart(t, anchor) {
+      const d = new Date(t);
+      if (iso(d) === iso(anchor)) return d < wkAt(d, wkDayEnd(anchor)) ? d : wkAt(wkNextDay(d), WORK.from);
+      if (wkOff(d) || d >= wkAt(d, WORK.to)) return wkAt(wkNextDay(d), WORK.from);
+      return d < wkAt(d, WORK.from) ? wkAt(d, WORK.from) : d;
+    }
+    /* Кінець роботи: start + mins робочих хвилин, залишок переходить на наступні робочі дні з 9:00 */
+    function wkAdd(start, mins, anchor = start) {
+      let cur = wkStart(start, anchor), left = mins * 6e4;
+      for (let i = 0; i < 400; i++) {
+        const room = wkAt(cur, iso(cur) === iso(anchor) ? wkDayEnd(anchor) : WORK.to) - cur;
+        if (left <= room) break;
+        left -= room; cur = wkAt(wkNextDay(cur), WORK.from);
+      }
+      return new Date(+cur + left);
+    }
+    /* Зворотне: скільки робочих хвилин між a та b. У межах однієї доби перерв немає */
+    function wkMins(a, b, anchor = a) {
+      if (b <= a) return 0;
+      if (iso(a) === iso(b)) return Math.round((b - a) / 6e4);
+      let sum = Math.max(0, wkAt(a, iso(a) === iso(anchor) ? wkDayEnd(anchor) : WORK.to) - a);
+      for (let d = apAdd(a, 1); iso(d) < iso(b); d = apAdd(d, 1)) if (!wkOff(d)) sum += (WORK.to - WORK.from) * 6e4;
+      return Math.round((sum + Math.max(0, b - wkAt(b, WORK.from))) / 6e4);
+    }
+    /* Початок наступного етапу: переїзд іде в робочий час, витримка матеріалу спливає й уночі */
+    const wkNext = (prevEnd, transfer, gap, anchor) => wkStart(new Date(Math.max(+wkAdd(prevEnd, transfer, anchor), +prevEnd + gap * 6e4)), anchor);
+    /* Відрізок запису в межах доби для «Дня»: [від, до] у хвилинах або null. Ночі між робочими днями не малюємо */
+    function wkDaySeg(s, e, day) {
+      const d = iso(day), a = iso(s), b = iso(new Date(Math.max(+s, +e - 1)));
+      const end = wkTod(e) === 0 && e > s ? 1440 : wkTod(e);
+      if (a === b) return d === a ? [wkTod(s), Math.max(end, wkTod(s))] : null;
+      if (d === a) return [wkTod(s), wkDayEnd(s)];
+      if (d === b) return [Math.max(0, Math.min(WORK.from, end - 15)), end];
+      return d > a && d < b && !wkOff(day) ? [WORK.from, WORK.to] : null;
+    }
     function apRange(f) {
       const p = f.p; if (p === 'all') return null;
       if (p === 'custom') {
@@ -3034,7 +3094,9 @@ ${sec('Згоди')}${chk('cp', 'Клієнт дав згоду на оброб�
 
     /* ===== Записи: каркас ===== */
     /* Кнопки режимів і «+»: одна розмітка і для шапки (ПК), і для розділу (телефон) */
-    const apModeCls = on => 'flex h-7 w-7 items-center justify-center rounded-[.5rem] ' + (on ? 'bg-accent text-ink' : 'text-mist hover:bg-ink/5');
+    const apModeCls = on => 'flex h-8 w-10 items-center justify-center rounded-lg ' + (on ? 'bg-accent text-ink' : 'text-mist hover:bg-ink/5');
+    const apFiltBtn = () => { const n = apBadge(); return `<div class="inline-flex rounded-xl border border-ink/25 bg-white p-0.5"><button type="button" data-filter aria-haspopup="dialog" aria-expanded="false" class="inline-flex h-8 items-center gap-2 rounded-lg bg-accent px-3 text-sm font-semibold text-ink"><svg width="16" height="16" ${svgAttr}><path d="M22 3H2l8 9.46V19l4 2v-8.54z"/></svg>Фільтр<span data-fn class="rounded-full bg-ink px-1.5 py-0.5 text-[11px] font-bold leading-none text-white ${n ? '' : 'hidden'}">+${n}</span></button></div>`; };
+    const apBadge = () => apActive() - (AP.f.q.trim() ? 1 : 0);      // пошук видно окремо, у лічильник не входить
     function apTools() {
       const ic = (d, s = 14) => `<svg width="${s}" height="${s}" ${svgAttr}>${d}</svg>`;
       const modes = [
@@ -3042,7 +3104,7 @@ ${sec('Згоди')}${chk('cp', 'Клієнт дав згоду на оброб�
         ['kanban', 'Канбан', '<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/>']
       ];
       return {
-        sw: `<div role="group" aria-label="Режим перегляду" class="inline-flex rounded-[.65rem] border border-ink/25 p-0.5">${modes.map(([k, l, d]) => `<button type="button" data-mode="${k}" aria-pressed="${AP.mode === k}" aria-label="${l}" title="${l}" class="${apModeCls(AP.mode === k)}">${ic(d)}</button>`).join('')}</div>`,
+        sw: `<div role="group" aria-label="Режим перегляду" class="inline-flex rounded-xl border border-ink/25 bg-white p-0.5">${modes.map(([k, l, d]) => `<button type="button" data-mode="${k}" aria-pressed="${AP.mode === k}" aria-label="${l}" title="${l}" class="${apModeCls(AP.mode === k)}">${ic(d)}</button>`).join('')}</div>`,
         add: `<button type="button" data-new-appt aria-label="Новий запис" title="Новий запис" class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-accent text-ink transition hover:brightness-110">${ic('<path d="M12 5v14M5 12h14"/>', 20)}</button>`
       };
     }
@@ -3061,25 +3123,19 @@ ${sec('Згоди')}${chk('cp', 'Клієнт дав згоду на оброб�
     async function viewCal() {
       const T = apTools();
       /* Телефон: заголовок і кнопки в самому розділі. На ПК цей блок прихований (lg:hidden) */
-      $('view').innerHTML = `<div class="flex items-center justify-between gap-3 lg:hidden"><h1 class="text-2xl font-extrabold">Записи</h1><div class="flex items-center gap-2">${T.sw}${T.add}</div></div>
+      $('view').innerHTML = `<div class="flex items-center justify-between gap-3 lg:hidden"><h1 class="text-2xl font-extrabold">Записи</h1>${T.add}</div>
 <div class="mt-3 lg:hidden">${apSearchBox('w-full')}</div>
 <div id="ap" class="mt-4 lg:mt-0"><p class="text-mist">Завантаження…</p></div>`;
 
-      /* ПК: перемикач одразу праворуч від заголовка «Записи», «+» біля правого краю шапки */
+      /* ПК: пошук і «+» біля правого краю шапки */
       const inner = document.querySelector('.app-top-inner'), title = inner && inner.querySelector('.app-title');
       if (title) {
         const left = document.createElement('div'); left.className = 'flex items-center gap-4';
         inner.insertBefore(left, title); left.append(title);
-        left.insertAdjacentHTML('beforeend', T.sw);
         inner.insertAdjacentHTML('beforeend', `<div class="flex items-center gap-3">${apSearchBox('w-64 xl:w-80')}${T.add}</div>`);
       }
 
       document.querySelectorAll('[data-new-appt]').forEach(b => b.onclick = () => { cdate = new Date(); newAppt(); });
-      document.querySelectorAll('[data-mode]').forEach(b => b.onclick = () => {
-        if (AP.mode === b.dataset.mode) return; AP.mode = b.dataset.mode; apSave();
-        document.querySelectorAll('[data-mode]').forEach(x => { const on = x.dataset.mode === AP.mode; x.setAttribute('aria-pressed', on); x.className = apModeCls(on); });
-        apRender();
-      });
       apBindSearch();
       apRender();
     }
@@ -3149,7 +3205,7 @@ ${sec('Згоди')}${chk('cp', 'Клієнт дав згоду на оброб�
       return `<div class="space-y-2">${rows.map(x => `<div data-a="${x.id}" class="cursor-pointer rounded-2xl bg-card p-4 ${apDim(x)}">
 <div class="flex items-start justify-between gap-3"><div>${apWhen(x)}</div>${apStSel(x)}</div><div class="mt-3">${apWho(x)}</div>
 ${apSvc(x) ? `<div class="mt-2 line-clamp-2 break-words text-sm text-mist">${esc(apSvc(x))}</div>` : ''}
-<div class="mt-3 flex items-center justify-between gap-3 text-xs text-mist"><span>${esc(x.masters ? x.masters.name : 'без майстра')} · ${esc(x.boxes ? x.boxes.name : 'без боксу')}</span><span class="text-sm font-semibold text-ink">${apSumHtml(x)}</span></div></div>`).join('')}</div>`;
+<div class="mt-3 flex items-center justify-between gap-3 text-xs text-mist"><span>${esc(x.masters ? x.masters.name : 'майстра не призначено')} · ${esc(x.boxes ? x.boxes.name : 'без боксу')}</span><span class="text-sm font-semibold text-ink">${apSumHtml(x)}</span></div></div>`).join('')}</div>`;
     }
 
     /* ===== Записи: рядок пігулок-фільтрів + випадаюча панель ===== */
@@ -3182,36 +3238,49 @@ ${apSvc(x) ? `<div class="mt-2 line-clamp-2 break-words text-sm text-mist">${esc
     }
 
     let apPop = null;                                              // { k, custom, from, to } — відкрита панель
+    /* Лічильник на кнопці «Фільтр» і, якщо відкрита, головна панель фільтрів */
     function apBar() {
-      const bar = $('apbar'); if (!bar) return;
-      if (AP.mode !== 'kanban' && $('apseg')) $('apseg').innerHTML = '';
-      const n = apActive(), sk = AP.sort.key + ':' + AP.sort.dir, known = AP_SORTS.some(([v]) => v === sk);
-      bar.innerHTML = AP_PILLS.filter(([k]) => AP.mode !== 'kanban' || k !== 'planned').map(([k, name, d]) => `<button type="button" data-pill="${k}" aria-haspopup="dialog" aria-expanded="${!!(apPop && apPop.k === k)}" class="inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-xl border px-3 py-2 text-sm text-ink ${apIsOn(k) ? 'border-accent bg-accent/10 font-semibold' : 'border-ink/25 bg-white'}">${apIc(d)}<span>${name}: ${esc(apValue(k))}</span>${apIc('<path d="m6 9 6 6 6-6"/>')}</button>`).join('')
-        + (n ? `<button type="button" data-reset class="shrink-0 whitespace-nowrap px-2 py-2 text-sm font-semibold text-accent-ink">Скинути (${n})</button>` : '')
-        + (AP.mode === 'kanban' ? '' : `<select data-sort-sel aria-label="Сортування" class="${INP} !py-2 !w-auto shrink-0 lg:hidden">${known ? '' : `<option value="${sk}" selected>Інше сортування</option>`}${AP_SORTS.map(([v, l]) => `<option value="${v}" ${v === sk ? 'selected' : ''}>${l}</option>`).join('')}</select>`);
+      const n = apBadge();
+      document.querySelectorAll('[data-fn]').forEach(b => { b.textContent = '+' + n; b.classList.toggle('hidden', !n); });
+      if (apPop && apPop.k === 'root') apPopHtml();
     }
     function apPopClose() {
       apPop = null; const p = $('appop'), b = $('apbd'); if (p) p.classList.add('hidden'); if (b) b.classList.add('hidden');
-      document.querySelectorAll('[data-pill]').forEach(x => x.setAttribute('aria-expanded', 'false'));
+      document.querySelectorAll('[data-filter]').forEach(x => x.setAttribute('aria-expanded', 'false'));
+    }
+    function apRootHtml() {
+      const day = AP.mode === 'kanban' && AP.kb.horizon === 'day', n = apActive(), sk = AP.sort.key + ':' + AP.sort.dir, known = AP_SORTS.some(([v]) => v === sk);
+      const lane = day ? `<div class="mx-2 mb-2 mt-1 grid grid-cols-2 rounded-xl border border-ink/25 bg-white p-0.5">${[['box', 'Бокси'], ['master', 'Майстри']].map(([v, l]) => `<button type="button" data-kb="l" data-v="${v}" aria-pressed="${AP.kb.lane === v}" class="rounded-lg px-3 py-1.5 text-sm font-semibold ${AP.kb.lane === v ? 'bg-accent text-ink' : 'text-mist'}">${l}</button>`).join('')}</div>` : '';
+      return lane + AP_PILLS.filter(([k]) => AP.mode !== 'kanban' || k !== 'planned').map(([k, name, d]) => `<button type="button" data-open="${k}" class="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm hover:bg-canvas ${apIsOn(k) ? 'bg-accent/10 font-semibold' : ''}">${apIc(d)}<span class="min-w-0 flex-1">${name}: ${esc(apValue(k))}</span>${apIc('<path d="m9 6 6 6-6 6"/>')}</button>`).join('')
+        + (AP.mode === 'kanban' ? '' : `<select data-sort-sel aria-label="Сортування" class="${INP} !py-2 mt-1">${known ? '' : `<option value="${sk}" selected>Інше сортування</option>`}${AP_SORTS.map(([v, l]) => `<option value="${v}" ${v === sk ? 'selected' : ''}>${l}</option>`).join('')}</select>`)
+        + (n ? `<button type="button" data-reset class="w-full px-3 py-2.5 text-sm font-semibold text-accent-ink">Скинути (${n})</button>` : '');
     }
     function apPopHtml() {
-      const p = $('appop'); if (!p || !apPop) return; const k = apPop.k, name = AP_PILLS.find(x => x[0] === k)[1];
+      const p = $('appop'); if (!p || !apPop) return; const k = apPop.k;
+      if (k === 'root') { p.innerHTML = apRootHtml(); return; }
+      const name = AP_PILLS.find(x => x[0] === k)[1], head = `<button type="button" data-back class="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm font-bold hover:bg-canvas">‹ ${name}</button>`;
       if (k === 'created' || k === 'planned') {
         const cur = AP.f[k].p;
-        p.innerHTML = `<div class="px-3 pb-1 pt-2 text-xs font-semibold text-mist">${name}</div>`
+        p.innerHTML = head
           + AP_PRESETS.map(([v, l]) => { const sel = v === 'custom' ? apPop.custom : (!apPop.custom && cur === v); return `<button type="button" data-pv="${v}" aria-pressed="${sel}" class="flex w-full items-center justify-between gap-3 rounded-lg px-3 py-2 text-left text-sm hover:bg-canvas ${sel ? 'font-bold' : ''}"><span>${l}</span>${sel ? TICK : ''}</button>`; }).join('')
           + (apPop.custom ? `<div class="mt-1 grid gap-2 border-t border-ink/10 p-3"><label class="text-xs text-mist">Від<input type="date" data-dd="from" value="${esc(apPop.from)}" class="${INP} mt-1 !py-2"></label><label class="text-xs text-mist">До<input type="date" data-dd="to" value="${esc(apPop.to)}" class="${INP} mt-1 !py-2"></label><button type="button" data-apply class="${BTN} !py-2 text-sm">Застосувати</button></div>` : '');
         return;
       }
-      p.innerHTML = `<div class="px-3 pb-1 pt-2 text-xs font-semibold text-mist">${name}</div>`
+      p.innerHTML = head
         + apItems(k).map(([v, l]) => `<label class="flex cursor-pointer items-center gap-3 rounded-lg px-3 py-2 text-sm hover:bg-canvas"><input type="checkbox" data-cv="${esc(v)}" ${apHas(k, v) ? 'checked' : ''} class="h-4 w-4 shrink-0 accent-accent"><span>${esc(l)}</span></label>`).join('');
     }
-    function apPopOpen(k, btn) {
-      if (apPop && apPop.k === k) { apPopClose(); return; }
-      const f = AP.f[k], r = btn.getBoundingClientRect(), narrow = innerWidth < 640, w = (k === 'created' || k === 'planned') ? 288 : 272, p = $('appop');
+    /* Перехід усередині панелі: 'root' — список фільтрів, інакше — значення одного фільтра */
+    function apPopView(k) {
+      const f = AP.f[k];
       apPop = { k, custom: !!f && f.p === 'custom', from: (f && f.from) || '', to: (f && f.to) || '' };
-      document.querySelectorAll('[data-pill]').forEach(x => x.setAttribute('aria-expanded', String(x.dataset.pill === k)));
       apPopHtml();
+    }
+    function apPopOpen(btn) {
+      if (apPop) { apPopClose(); return; }
+      const p = $('appop'); if (!p) return;
+      const r = btn.getBoundingClientRect(), narrow = innerWidth < 640, w = 300;
+      btn.setAttribute('aria-expanded', 'true');
+      apPopView('root');
       p.style.cssText = 'box-shadow:0 12px 32px rgba(23,24,27,.18);' + (narrow
         ? 'left:0;right:0;bottom:0;top:auto;max-height:75dvh;border-radius:1rem 1rem 0 0;'
         : `left:${Math.max(8, Math.min(r.left, innerWidth - w - 8))}px;top:${r.bottom + 6}px;width:${w}px;right:auto;bottom:auto;max-height:${Math.max(240, innerHeight - r.bottom - 16)}px;`);
@@ -3229,25 +3298,23 @@ ${apSvc(x) ? `<div class="mt-2 line-clamp-2 break-words text-sm text-mist">${esc
 
     function apTable() {
       apPop = null;
-      $('ap').innerHTML = `<div class="flex flex-wrap items-center gap-2"><div id="apbar" class="flex min-w-0 flex-1 basis-full items-center gap-2 overflow-x-auto py-1 pr-1 lg:basis-0" style="scrollbar-width:none"></div><div id="apseg" class="ml-auto flex flex-wrap items-center justify-end gap-2"></div></div>
+      $('ap').innerHTML = `<div class="mb-2 flex flex-wrap items-center gap-2">${apTools().sw}${apFiltBtn()}<p id="apmsg" class="text-sm text-mist" role="status"></p></div>
 <div id="apbd" class="fixed inset-0 z-30 hidden"></div>
 <div id="appop" class="fixed z-40 hidden overflow-y-auto rounded-2xl border border-ink/15 bg-card p-1.5" role="dialog" aria-label="Фільтр"></div>
-<p id="apmsg" class="mt-2 text-sm text-mist" role="status"></p>
-<div id="apres" class="mt-2"></div>`;
+<div id="apres"></div>`;
+      $('ap').querySelector('[data-filter]').onclick = e => apPopOpen(e.currentTarget);
+      $('ap').querySelectorAll('[data-mode]').forEach(b => b.onclick = () => { if (AP.mode === b.dataset.mode) return; AP.mode = b.dataset.mode; apSave(); apRender(); });
       apBar();
 
-      $('apseg').onclick = e => { const b = e.target.closest('[data-kb]'); if (b) kbAct(b.dataset.kb, b.dataset.v); };
-      const bar = $('apbar');
-      bar.onclick = e => {
-        const pb = e.target.closest('[data-pill]'); if (pb) return apPopOpen(pb.dataset.pill, pb);
-        if (e.target.closest('[data-reset]')) apReset();
-      };
-      bar.onchange = e => { const s = e.target.closest('[data-sort-sel]'); if (s) { const [k, d] = s.value.split(':'); AP.sort = { key: k, dir: d }; AP.shown = 100; apSave(); apRows(); } };
       $('apbd').onclick = apPopClose;
 
       const pop = $('appop');
       pop.onclick = e => {
         if (!apPop) return;
+        const op = e.target.closest('[data-open]'); if (op) return apPopView(op.dataset.open);
+        if (e.target.closest('[data-back]')) return apPopView('root');
+        if (e.target.closest('[data-reset]')) { apPopClose(); return apReset(); }
+        const ln = e.target.closest('[data-kb]'); if (ln) { kbAct(ln.dataset.kb, ln.dataset.v); return apPopHtml(); }
         const pv = e.target.closest('[data-pv]');
         if (pv) {
           const v = pv.dataset.pv;
@@ -3261,6 +3328,7 @@ ${apSvc(x) ? `<div class="mt-2 line-clamp-2 break-words text-sm text-mist">${esc
       };
       pop.onchange = e => {
         if (!apPop) return;
+        const so = e.target.closest('[data-sort-sel]'); if (so) { const [sk, sd] = so.value.split(':'); AP.sort = { key: sk, dir: sd }; AP.shown = 100; apSave(); apRows(); return; }
         const dd = e.target.closest('[data-dd]'); if (dd) { apPop[dd.dataset.dd] = dd.value; return; }
         const cv = e.target.closest('[data-cv]'); if (!cv) return;
         const k = apPop.k, v = k === 'status' ? cv.dataset.cv : +cv.dataset.cv, a = AP.f[k], i = a.findIndex(x => String(x) === String(v));
@@ -3275,7 +3343,8 @@ ${apSvc(x) ? `<div class="mt-2 line-clamp-2 break-words text-sm text-mist">${esc
         if (e.target.closest('[data-more]')) { AP.shown += 100; apRows(); return; }
         if (e.target.closest('[data-clear]')) { apReset(); return; }
         if (e.target.closest('select')) return;
-        const r = e.target.closest('[data-a]'); if (r) openAppt(AP.rows.find(x => x.id === r.dataset.a));
+        const r = e.target.closest('[data-a]'); if (r) return openAppt(AP.rows.find(x => x.id === r.dataset.a));
+        if (AP.mode === 'kanban') kbNew(e);
       };
       res.onchange = e => { const s = e.target.closest('[data-st]'); if (s) apSetStatus(s.dataset.st, s.value, s); };
       res.ondragstart = e => { const c = e.target.closest('[data-drag]'); if (!c) return; e.dataTransfer.setData('text/plain', c.dataset.drag); e.dataTransfer.effectAllowed = 'move'; };
@@ -3320,7 +3389,6 @@ ${apSvc(x) ? `<div class="mt-2 line-clamp-2 break-words text-sm text-mist">${esc
       const a = new Date(AP.kb.anchor + 'T00:00'), h = AP.kb.horizon;
       if (k === 'h' && AP.kb.horizon !== v) AP.kb.horizon = v;
       else if (k === 'l') { AP.kb.lane = v; apSave(); return apRows(); }
-      else if (k === 'v') { AP.kb.layout = v; try { localStorage.setItem('dfif_kb_layout', v); } catch (e) { } return apRows(); }
       else if (k === 'today') AP.kb.anchor = iso(new Date());
       else if (k === 'prev' || k === 'next') { const n = k === 'next' ? 1 : -1; AP.kb.anchor = iso(h === 'month' ? apMonth(a, n) : apAdd(a, n * (h === 'week' ? 7 : 1))); }
       else return;
@@ -3341,7 +3409,7 @@ ${apSvc(x) ? `<div class="mt-2 line-clamp-2 break-words text-sm text-mist">${esc
       const c = x.clients || {}, e = kbEnd(x);
       const lane = [x.boxes && x.boxes.name, x.masters && x.masters.name].filter(Boolean).join(' · ');
       return `<div draggable="true" data-drag="${x._stage ? x._stage.id : x.id}" data-a="${x.id}" class="cursor-grab rounded-xl border bg-white p-2 text-xs shadow-sm ${(x._ss || x.status) === 'in_progress' ? 'border-accent' : 'border-ink/10'} ${x._ss === 'done' ? 'opacity-60' : apDim(x)}">
-<div class="flex items-center justify-between gap-2"><b class="whitespace-nowrap">${hm(x.starts_at)}${e ? '–' + hm(e) : ''}</b><span class="truncate rounded-full border px-1.5 py-0.5 text-[10px] font-semibold ${apStCls(x.status)}">${AS[x.status] || ''}</span></div>
+<div class="flex items-center justify-between gap-2"><b>${hm(x.starts_at)}${e ? '–' + hm(e) + (iso(e) !== iso(x.starts_at) ? ' (' + apDM(iso(e)) + ')' : '') : ''}</b><span class="truncate rounded-full border px-1.5 py-0.5 text-[10px] font-semibold ${apStCls(x.status)}">${AS[x.status] || ''}</span></div>
 <div class="mt-1 break-words text-sm font-bold">${esc(c.name || '—')}</div>${x._stage ? `<div class="text-[11px] font-semibold text-accent-ink">Етап ${x._n}/${x._of}${x._stage.items ? ' · ' + esc(x._stage.items) : ''}</div>` : ''}
 ${compact ? '' : `<div class="break-words text-mist">${esc(apCar(x))}</div>${apSvc(x) ? `<div class="line-clamp-2 break-words text-mist">${esc(apSvc(x))}</div>` : ''}`}
 <div class="mt-1 flex items-center justify-between gap-2 text-mist"><span class="truncate">${esc(compact ? '' : (AP.kb.horizon === 'day' ? '' : lane))}</span><span class="shrink-0 font-semibold text-ink">${x._sum.total ? money(x._sum.total) : ''}</span></div></div>`;
@@ -3351,7 +3419,6 @@ ${compact ? '' : `<div class="break-words text-mist">${esc(apCar(x))}</div>${apS
     }
     /* ===== Канбан «День»: годинна сітка (альтернатива колонкам-спискам) ===== */
     const KB_H = 56;                                               // висота години, px
-    AP.kb.layout = (() => { try { return localStorage.getItem('dfif_kb_layout') === 'grid' ? 'grid' : 'list'; } catch (e) { return 'list'; } })();
     const apKbCls = s => ({
       new: 'border-ink/20 border-l-accent bg-white',
       confirmed: 'border-accent/40 border-l-accent bg-accent/10',
@@ -3374,41 +3441,68 @@ ${compact ? '' : `<div class="break-words text-mist">${esc(apCar(x))}</div>${apS
     }
     function kbGrid(rows, L) {                                     // L = [[ключ, назва], …]; ключ '' = без боксу/майстра
       const day = new Date(AP.kb.anchor + 'T00:00'), lane = AP.kb.lane, key = x => String((lane === 'box' ? x.box_id : x.master_id) || '');
-      const items = rows.map(x => { const s = Math.max(0, (new Date(x.starts_at) - day) / 6e4), en = kbEnd(x), e = Math.min(1440, en ? (en - day) / 6e4 : s + 60); return { x, s, e: Math.max(e, s + 15) }; });
-      const from = Math.min(360, ...items.map(i => Math.floor(i.s / 60) * 60)), to = Math.max(1320, ...items.map(i => Math.ceil(i.e / 60) * 60)), H = (to - from) / 60 * KB_H;
-      const cols = `grid-template-columns:3.5rem repeat(${L.length},minmax(11rem,1fr))`, lines = `background-image:repeating-linear-gradient(to bottom,#E3E4E6 0,#E3E4E6 1px,transparent 1px,transparent ${KB_H}px)`;
-      const hours = [...Array((to - from) / 60)].map((_, i) => `<span class="absolute right-2 text-[11px] text-mist" style="top:${i * KB_H}px;${i ? 'transform:translateY(-50%)' : ''}">${String(from / 60 + i).padStart(2, '0')}:00</span>`).join('');
-      const now = (Date.now() - day) / 6e4, nowLine = now >= from && now <= to ? `<div class="pointer-events-none absolute z-10 h-0.5 bg-accent" style="left:3.5rem;right:0;top:${(now - from) / 60 * KB_H}px"></div>` : '';
-      const head = L.map(([k, n]) => `<div class="border-l border-ink/10 px-3 py-2.5"><div class="flex items-baseline justify-between gap-2"><b class="text-sm">${esc(n)}</b><span class="text-xs text-mist">${items.filter(i => key(i.x) === k).length}</span></div></div>`).join('');
-      const body = L.map(([k]) => `<div data-drop="${esc(k)}" class="relative border-l border-ink/10" style="height:${H}px;${lines}">${apPack(items.filter(i => key(i.x) === k)).map(i => {
-        const x = i.x, top = (i.s - from) / 60 * KB_H, h = Math.max(26, (i.e - i.s) / 60 * KB_H - 2), svc = apSvc(x);
-        return `<div draggable="true" data-drag="${x._stage ? x._stage.id : x.id}" data-a="${x.id}" class="absolute cursor-grab overflow-hidden rounded-lg border border-l-4 p-1.5 text-left text-xs leading-tight ${apKbCls(x._ss || x.status)}" style="top:${top}px;height:${h}px;left:calc(${i.col * 100 / i.cols}% + 2px);width:calc(${100 / i.cols}% - 4px)"><b class="block truncate">${hm(x.starts_at)}–${hm(new Date(+day + i.e * 6e4))} · ${esc((x.clients && x.clients.name) || '—')}</b>${h >= 40 ? `<span class="block truncate opacity-80">${x._stage ? 'Етап ' + x._n + '/' + x._of + ' · ' : ''}${esc(apCar(x) || 'авто не вказано')}</span>` : ''}${h >= 70 && svc ? `<span class="mt-0.5 block truncate opacity-70">${esc(svc)}</span>` : ''}</div>`;
-      }).join('')}</div>`).join('');
-      return `<div class="rounded-2xl bg-card" style="min-width:calc(3.5rem + ${L.length} * 11rem)"><div class="grid border-b border-ink/10" style="${cols}"><div></div>${head}</div><div class="relative grid" style="${cols}"><div class="relative" style="height:${H}px">${hours}</div>${body}${nowLine}</div></div>`;
+      const items = rows.map(x => { const [s, e] = x._seg; return { x, s, e: Math.max(e, s + 15) }; });
+      const H = 24 * KB_H, px = m => m / 60 * KB_H, tm = m => String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(Math.round(m % 60)).padStart(2, '0');
+      const dim = 'rgba(23,24,27,.05)', shade = wkOff(day) ? `linear-gradient(${dim},${dim})` : `linear-gradient(to bottom,${dim} 0,${dim} ${px(WORK.from)}px,transparent ${px(WORK.from)}px,transparent ${px(WORK.to)}px,${dim} ${px(WORK.to)}px)`;
+      const bg = `background-image:repeating-linear-gradient(to bottom,#E3E4E6 0,#E3E4E6 1px,transparent 1px,transparent ${KB_H}px),${shade}`;
+      const hours = [...Array(24)].map((_, i) => `<span class="absolute right-2 text-[11px] text-mist" style="top:${i * KB_H}px;${i ? 'transform:translateY(-50%)' : ''}">${tm(i * 60)}</span>`).join('');
+      const now = (Date.now() - day) / 6e4, nowLine = iso(day) === iso(new Date()) ? `<div class="pointer-events-none absolute inset-x-0 z-10 h-0.5 bg-accent" style="top:${px(now)}px"></div>` : '';
+      const cols = L.map(([k, n]) => {
+        const list = items.filter(i => key(i.x) === k);
+        return `<div data-drop="${esc(k)}" class="rounded-2xl bg-card"><div class="sticky top-0 z-20 flex h-11 items-center justify-between gap-2 rounded-t-2xl border-b border-ink/10 bg-card px-3"><b class="truncate text-sm">${esc(n)}</b><span class="text-xs text-mist">${list.length}</span></div>
+<div data-slot="${esc(k)}" class="relative cursor-pointer" style="height:${H}px;${bg}">${nowLine}${apPack(list).map(i => {
+          const x = i.x, top = px(i.s), h = Math.max(26, px(i.e - i.s) - 2), svc = apSvc(x), end = kbEnd(x);
+          const span = end && iso(end) !== iso(x.starts_at) ? apDM(iso(x.starts_at)) + '–' + apDM(iso(end)) + ' · ' : '';
+          return `<div draggable="true" data-drag="${x._stage ? x._stage.id : x.id}" data-a="${x.id}" class="absolute cursor-grab overflow-hidden rounded-lg border border-l-4 p-1.5 text-left text-xs leading-tight ${apKbCls(x._ss || x.status)}" style="top:${top}px;height:${h}px;left:calc(${i.col * 100 / i.cols}% + 2px);width:calc(${100 / i.cols}% - 4px)"><b class="block truncate">${tm(i.s)}–${tm(i.e)} · ${esc((x.clients && x.clients.name) || '—')}</b>${h >= 40 ? `<span class="block truncate opacity-80">${span}${x._stage ? 'Етап ' + x._n + '/' + x._of + ' · ' : ''}${esc(apCar(x) || 'авто не вказано')}</span>` : ''}${h >= 70 && svc ? `<span class="mt-0.5 block truncate opacity-70">${esc(svc)}</span>` : ''}</div>`;
+        }).join('')}</div></div>`;
+      }).join('');
+      /* Прокрутка: там, де залишили; інакше з 8:00 або з першого раннього запису */
+      const first = Math.min(8 * 60, ...items.map(i => i.s));
+      return `<div data-kbscroll data-top="${px(first)}" class="isolate max-h-[70dvh] overflow-auto rounded-2xl"><div class="grid gap-2" style="grid-template-columns:3.5rem repeat(${L.length},minmax(11rem,1fr));min-width:calc(3.5rem + ${L.length} * 11.5rem)"><div class="sticky left-0 z-30 bg-canvas"><div class="sticky top-0 h-11 bg-canvas"></div><div class="relative" style="height:${H}px">${hours}</div></div>${cols}</div></div>`;
     }
     function apKbRows(res) {
-      const h = AP.kb.horizon, lane = AP.kb.lane, today = iso(new Date());
+      const h = AP.kb.horizon, lane = AP.kb.lane, today = iso(new Date()), day = new Date(AP.kb.anchor + 'T00:00');
       const rows0 = apSearch(AP.rows, AP.f.q).filter(x => AP.f.status.length || (x.status !== 'cancelled' && x.status !== 'no_show'));
-      const rows = apFilter(h === 'day' ? kbStages(rows0) : rows0).slice().sort((a, b) => +new Date(a.starts_at) - +new Date(b.starts_at));
+      let rows = apFilter(h === 'day' ? kbStages(rows0) : rows0).slice().sort((a, b) => +new Date(a.starts_at) - +new Date(b.starts_at));
+      if (h === 'day') rows = rows.map(x => ({ ...x, _seg: wkDaySeg(new Date(x.starts_at), kbEnd(x) || new Date(x.starts_at), day) })).filter(x => x._seg);
       const seg = (k, items, cur) => `<div class="inline-flex rounded-xl border border-ink/25 bg-white p-0.5">${items.map(([v, l]) => `<button type="button" data-kb="${k}" data-v="${v}" aria-pressed="${cur === v}" class="rounded-lg px-3 py-1.5 text-sm font-semibold ${cur === v ? 'bg-accent text-ink' : 'text-mist'}">${l}</button>`).join('')}</div>`;
       const nav = (k, t, l) => `<button type="button" data-kb="${k}" aria-label="${l}" class="h-9 w-8 shrink-0 text-2xl leading-none text-mist hover:text-ink">${t}</button>`;
-      $('apseg').innerHTML = seg('h', [['day', 'День'], ['week', 'Тиждень'], ['month', 'Місяць']], h);
-      const bar = `<div class="mb-3 grid grid-cols-[1fr_auto] items-center gap-2 lg:grid-cols-[1fr_auto_1fr]"><div class="flex flex-wrap items-center gap-2">${h === 'day' ? seg('v', [['list', 'Колонки'], ['grid', 'Сітка']], AP.kb.layout) + seg('l', [['box', 'Бокси'], ['master', 'Майстри']], lane) : ''}</div><div class="order-first col-span-2 flex items-center justify-center gap-1 lg:order-none lg:col-span-1">${nav('prev', '‹', 'Назад')}<b class="min-w-0 text-center text-xl font-extrabold first-letter:uppercase lg:text-2xl">${esc(kbLabel())}</b>${nav('next', '›', 'Вперед')}</div><div class="hidden lg:block"></div></div>`;
+      const bar = `<div class="mb-3 grid grid-cols-[1fr_auto] items-end gap-2 lg:grid-cols-[1fr_auto_1fr]"><div class="flex items-center">${seg('h', [['day', 'День'], ['week', 'Тиждень'], ['month', 'Місяць']], h)}</div><div class="order-last col-span-2 flex items-center justify-center gap-1 lg:order-none lg:col-span-1">${nav('prev', '‹', 'Назад')}<b class="min-w-0 text-center text-xl font-extrabold first-letter:uppercase lg:text-2xl">${esc(kbLabel())}</b>${nav('next', '›', 'Вперед')}</div><div class="hidden lg:block"></div></div>`;
       let board;
       if (h === 'day') {
-        const by = {}; rows.forEach(x => { const k = String((lane === 'box' ? x.box_id : x.master_id) || ''); (by[k] = by[k] || []).push(x); });
         const named = (lane === 'box' ? AP.boxes : AP.masters).map(l => [String(l.id), l.name]);
-      const L = lane === 'box' ? [['', 'Бокс не призначено'], ...named] : [...named, ['', 'Без майстра']];
-        board = AP.kb.layout === 'grid' ? kbGrid(rows, L) : `<div class="grid gap-3" style="grid-template-columns:repeat(${L.length},minmax(14rem,1fr))">${L.map(([k, n]) => kbCol(k, esc(n), (by[k] || []).length, by[k] || [], false)).join('')}</div>`;
+        const L = lane === 'box' ? [['', 'Бокс не призначено'], ...named] : [...named, ['', 'Майстра не призначено']];
+        board = kbGrid(rows, L);
       } else {
         const [s, e] = kbRange(), days = []; for (let d = s; d < e; d = apAdd(d, 1)) days.push(d);
         const by = {}; rows.forEach(x => { const k = iso(x.starts_at); (by[k] = by[k] || []).push(x); });
-        const mon = h === 'month', m = new Date(AP.kb.anchor + 'T00:00').getMonth();
+        const mon = h === 'month', m = day.getMonth();
         const cell = d => { const k = iso(d), it = by[k] || []; return kbCol(k, mon ? d.getDate() : AP_WD[(d.getDay() + 6) % 7] + ' ' + apDM(k), it.length || '', it, mon, (k === today ? 'ring-1 ring-accent ' : '') + (mon && d.getMonth() !== m ? 'opacity-50' : '')); };
-        board = (mon ? `<div class="grid gap-2 text-center text-xs font-semibold text-mist" style="grid-template-columns:repeat(7,minmax(7.5rem,1fr))">${AP_WD.map(w => `<div>${w}</div>`).join('')}</div>` : '')
-          + `<div class="${mon ? 'mt-2 gap-2' : 'gap-3'} grid" style="grid-template-columns:repeat(7,minmax(${mon ? '7.5rem' : '12rem'},1fr))">${days.map(cell).join('')}</div>`;
+        board = `<div class="overflow-x-auto pb-2">` + (mon ? `<div class="grid gap-2 text-center text-xs font-semibold text-mist" style="grid-template-columns:repeat(7,minmax(7.5rem,1fr))">${AP_WD.map(w => `<div>${w}</div>`).join('')}</div>` : '')
+          + `<div class="${mon ? 'mt-2 gap-2' : 'gap-3'} grid" style="grid-template-columns:repeat(7,minmax(${mon ? '7.5rem' : '12rem'},1fr))">${days.map(cell).join('')}</div></div>`;
       }
-      res.innerHTML = bar + `<div class="overflow-x-auto pb-2">${board}</div>` + (rows.length ? '' : `<p class="mt-2 text-sm text-mist">Записів за цими умовами немає.</p>`) + `<p class="mt-2 text-xs text-mist">${h === 'day' ? 'Перетягніть картку в іншу колонку, щоб змінити ' + (lane === 'box' ? 'бокс' : 'майстра') + '.' : 'Перетягніть картку на інший день, щоб перенести запис (час зберігається).'} На телефоні — тап по картці.</p>`;
+      res.innerHTML = bar + board + (rows.length ? '' : `<p class="mt-2 text-sm text-mist">Записів за цими умовами немає.</p>`) + `<p class="mt-2 text-xs text-mist">${h === 'day' ? 'Перетягніть картку в іншу колонку, щоб змінити ' + (lane === 'box' ? 'бокс' : 'майстра') + '.' : 'Перетягніть картку на інший день, щоб перенести запис (час зберігається).'} На телефоні — тап по картці.</p>`;
+      const sc = res.querySelector('[data-kbscroll]');
+      if (sc) {
+        const keep = AP.kb.scroll && AP.kb.scroll.day === AP.kb.anchor ? AP.kb.scroll : null;
+        sc.scrollTop = keep ? keep.top : +sc.dataset.top; if (keep) sc.scrollLeft = keep.left;
+        sc.onscroll = () => { AP.kb.scroll = { day: AP.kb.anchor, top: sc.scrollTop, left: sc.scrollLeft }; };
+      }
+    }
+
+    /* Клік по порожньому місцю: новий запис із датою, часом (крок 15 хв) і боксом або майстром */
+    function kbNew(e) {
+      const at = {};
+      if (AP.kb.horizon === 'day') {
+        const slot = e.target.closest('[data-slot]'); if (!slot) return;
+        const min = Math.max(0, Math.min(1425, Math.floor((e.clientY - slot.getBoundingClientRect().top) / KB_H * 4) * 15));
+        at.start = wkAt(new Date(AP.kb.anchor + 'T00:00'), min);
+        at[AP.kb.lane === 'box' ? 'box' : 'master'] = +slot.dataset.slot || null;
+      } else {
+        const col = e.target.closest('[data-drop]'); if (!col) return;
+        at.start = wkAt(new Date(col.dataset.drop + 'T00:00'), WORK.from);
+      }
+      cdate = at.start; newAppt(null, null, at);
     }
 
     /* Перетягування: День — змінює бокс/майстра; Тиждень і Місяць — переносить на інший день із тим самим часом */
@@ -3417,9 +3511,12 @@ ${compact ? '' : `<div class="break-words text-mist">${esc(apCar(x))}</div>${apS
       const f = AP.kb.lane === 'box' ? 'box_id' : 'master_id', v = target === '' ? null : +target;
       if ((t[f] || null) === v) return;
       if (v) {
-        const occ = AP.rows.flatMap(a => (a.appointment_stages || []).length ? a.appointment_stages.map(u => ({ a, u })) : [{ a, u: { id: a.id, box_id: a.box_id, master_id: a.master_id, starts_at: a.starts_at, ends_at: a.ends_at || a.starts_at, status: 'planned' } }]);
-        const clash = occ.filter(({ a, u }) => u.id !== t.id && u[f] === v && u.status !== 'done' && !['cancelled', 'no_show', 'done'].includes(a.status) && +new Date(u.starts_at) < +new Date(t.ends_at) && +new Date(u.ends_at) > +new Date(t.starts_at));
-        if (clash.length && !confirm(`${f === 'box_id' ? 'Бокс' : 'Майстер'} зайнятий: ${clash.map(({ a, u }) => `${(a.clients && a.clients.name) || '—'} ${hm(u.starts_at)}–${hm(u.ends_at)}`).join('; ')}.\nПеренести все одно?`)) return;
+        try {
+          const busy = (await apBusy(new Date(t.starts_at), new Date(t.ends_at))).filter(b => b.aid !== owner.id);
+          const own = owner.appointment_stages.filter(u => u.id !== t.id && u.status !== 'done').map(u => ({ ...u, who: (owner.clients && owner.clients.name) || '—' }));
+          const clash = apClash({ starts_at: t.starts_at, ends_at: t.ends_at, [f]: v }, busy.concat(own));
+          if (clash.length && !(await apAsk(clash))) return;
+        } catch (e) { return apFlash('Не вдалося перевірити зайнятість: ' + e.message); }
       }
       const { error } = await sb.from('appointment_stages').update({ [f]: v }).eq('id', t.id);
       if (error) return apFlash('Не вдалося перенести етап: ' + error.message);
@@ -3432,13 +3529,19 @@ ${compact ? '' : `<div class="break-words text-mist">${esc(apCar(x))}</div>${apS
       if (iso(first) === target) return;
       if (st.some(t => t.status !== 'planned')) return apFlash('Роботу вже розпочато, такий запис не переноситься');
       const n = new Date(target + 'T00:00'); n.setHours(first.getHours(), first.getMinutes(), 0, 0);
-      const d = n - first, moved = st.map(t => ({ ...t, starts_at: new Date(+new Date(t.starts_at) + d).toISOString(), ends_at: new Date(+new Date(t.ends_at) + d).toISOString() }));
+      let prevOld = null, prevNew = null;                      // робочий час етапів і паузи між ними зберігаються
+      const moved = st.slice().sort((a, b) => a.seq - b.seq).map(t => {
+        const s0 = new Date(t.starts_at), e0 = new Date(t.ends_at);
+        const from = prevNew ? wkStart(wkAdd(prevNew, wkMins(prevOld, s0, first), n), n) : n, to = wkAdd(from, wkMins(s0, e0, first), n);
+        prevOld = e0; prevNew = to;
+        return { id: t.id, box_id: t.box_id, master_id: t.master_id, starts_at: from.toISOString(), ends_at: to.toISOString() };
+      });
       try {
         const busy = (await apBusy(n, new Date(Math.max(...moved.map(t => +new Date(t.ends_at)))))).filter(b => b.aid !== x.id);
         const clash = [...new Set(moved.flatMap(t => apClash(t, busy)))];
-        if (clash.length && !confirm(`Зайнято: ${clash.map(b => `${b.who} ${hm(b.starts_at)}–${hm(b.ends_at)}`).join('; ')}.\nПеренести все одно?`)) return;
+        if (clash.length && !(await apAsk(clash))) return;
       } catch (e) { return apFlash('Не вдалося перевірити зайнятість: ' + e.message); }
-      const { error } = await sb.rpc('appt_shift', { p_appointment: x.id, p_start: n.toISOString() });
+      const { error } = await sb.rpc('appt_reschedule', { p_appointment: x.id, p_stages: moved });
       if (error) return apFlash('Не вдалося перенести: ' + error.message);
       const te = x.client_id ? (await sb.from('timeline').insert({ client_id: x.client_id, kind: 'visit', text: `${KIND[x.kind]} перенесено на ${fmt(n.toISOString())}`, created_by: me.id })).error : null;
       await apRender();
@@ -3455,9 +3558,17 @@ ${compact ? '' : `<div class="break-words text-mist">${esc(apCar(x))}</div>${apS
         if ((x[f] || null) === v) return; patch = { [f]: v };
         } else {
         if (iso(x.starts_at) === target) return;
-        const o = new Date(x.starts_at), len = (kbEnd(x) || o) - o, n = new Date(target + 'T00:00'); n.setHours(o.getHours(), o.getMinutes(), 0, 0);
-        patch = { starts_at: n.toISOString(), ends_at: new Date(+n + (len > 0 ? len : (x.duration_min || 60) * 6e4)).toISOString() };
+        const o = new Date(x.starts_at), len = wkMins(o, kbEnd(x) || o), n = new Date(target + 'T00:00'); n.setHours(o.getHours(), o.getMinutes(), 0, 0);
+        patch = { starts_at: n.toISOString(), ends_at: wkAdd(n, len || x.duration_min || 60).toISOString() };
       }
+      try {
+        const next = { starts_at: patch.starts_at || x.starts_at, ends_at: patch.ends_at || x.ends_at || kbEnd(x) || x.starts_at };
+        if (patch.starts_at) { next.box_id = x.box_id; next.master_id = x.master_id; } else Object.assign(next, patch);
+        if (next.box_id || next.master_id) {
+          const clash = apClash(next, (await apBusy(new Date(next.starts_at), new Date(next.ends_at))).filter(b => b.aid !== x.id));
+          if (clash.length && !(await apAsk(clash))) return;
+        }
+      } catch (e) { return apFlash('Не вдалося перевірити зайнятість: ' + e.message); }
       const { error } = await sb.from('appointments').update(patch).eq('id', id);
       if (error) return apFlash('Не вдалося перенести: ' + error.message);
       let te = null;
@@ -3477,32 +3588,44 @@ ${compact ? '' : `<div class="break-words text-mist">${esc(apCar(x))}</div>${apS
       const err = st.error || bx.error || ms.error; if (err) return alert('Не вдалося відкрити: ' + err.message);
       const staged = st.data.length > 0;
       const rows = staged ? st.data : [{ id: x.id, box_id: x.box_id, master_id: x.master_id, starts_at: x.starts_at, ends_at: x.ends_at || new Date(+new Date(x.starts_at) + (x.duration_min || 60) * 6e4).toISOString(), status: 'planned' }];
-      const local = d => iso(d) + 'T' + hm(d), mins = t => Math.round((new Date(t.ends_at) - new Date(t.starts_at)) / 6e4);
+      const local = d => iso(d) + 'T' + hm(d), mins = t => wkMins(new Date(t.starts_at), new Date(t.ends_at));
       const opts = (l, v) => `<option value="">не призначено</option>` + l.map(o => `<option value="${o.id}" ${o.id === v ? 'selected' : ''}>${esc(o.name)}</option>`).join('');
       modal(`<div class="flex justify-between"><h2 class="text-xl font-bold">Перенести запис</h2><button type="button" id="x" class="text-2xl leading-none text-mist" aria-label="Закрити">&times;</button></div><p class="text-sm text-mist">${esc((x.clients && x.clients.name) || '—')}</p>
 ${rows.map((t, i) => `<fieldset data-row="${i}" ${t.status === 'done' ? 'disabled' : ''} class="mt-3 grid grid-cols-2 gap-2 rounded-xl border border-ink/15 bg-white p-3 ${t.status === 'done' ? 'opacity-60' : ''}">${staged ? `<b class="col-span-2 text-sm">Етап ${i + 1}${t.items ? ' · ' + esc(t.items) : ''}${t.status === 'done' ? ' · завершено' : ''}</b>` : ''}
 <label class="col-span-2 text-xs text-mist">Початок<input type="datetime-local" data-f="s" value="${local(t.starts_at)}" class="${INP}"></label>
-<label class="col-span-2 text-xs text-mist">Тривалість, хв<input type="number" min="5" step="5" data-f="d" value="${mins(t)}" class="${INP}"></label>
+<label class="col-span-2 text-xs text-mist">Робочий час, хв<input type="number" min="5" step="1" data-f="d" value="${mins(t)}" class="${INP}"></label>
+<label class="col-span-2 text-xs text-mist">Кінець<input type="datetime-local" data-f="e" value="${local(t.ends_at)}" class="${INP}"></label>
 <label class="text-xs text-mist">Бокс<select data-f="b" class="${INP}">${opts(bx.data, t.box_id)}</select></label>
 <label class="text-xs text-mist">Майстер<select data-f="m" class="${INP}">${opts(ms.data, t.master_id)}</select></label></fieldset>`).join('')}
-<button type="button" id="mvs" class="${BTN} mt-4 w-full">Зберегти</button>`);
+<p class="mt-3 text-xs text-mist">Кінець рахується за графіком (пн–сб 9:00–19:00). Якщо затримуєтесь довше, змініть кінець вручну.</p>
+<button type="button" id="mvs" class="${BTN} mt-3 w-full">Зберегти</button>`);
       $('x').onclick = closeModal;
       const inp = (i, f) => document.querySelector(`[data-row="${i}"] [data-f="${f}"]`);
       const first = rows.findIndex(t => t.status !== 'done');
       if (first < 0) { $('mvs').disabled = true; return; }
-      let prev = +new Date(inp(first, 's').value);              // зсув першого етапу тягне наступні
-      inp(first, 's').onchange = e => {
-        const now = +new Date(e.target.value); if (!now) return;
-        rows.forEach((t, i) => { if (i > first && t.status !== 'done') inp(i, 's').value = local(+new Date(inp(i, 's').value) + now - prev); });
-        prev = now;
+      const val = (i, f) => new Date(inp(i, f).value);
+      /* Зміна етапу пересуває наступні незавершені: той самий робочий час і та сама пауза між етапами */
+      const cascade = (i, anchor) => {
+        for (let j = i + 1; j < rows.length; j++) {
+          if (rows[j].status === 'done') continue;
+          const gap = wkMins(new Date(rows[j - 1].ends_at), new Date(rows[j].starts_at));
+          const from = wkStart(wkAdd(val(j - 1, 'e'), gap, anchor), anchor);
+          inp(j, 's').value = local(from); inp(j, 'e').value = local(wkAdd(from, +inp(j, 'd').value || 5, anchor));
+        }
       };
+      rows.forEach((t, i) => {
+        if (t.status === 'done') return;
+        const fromStart = () => { const a = val(i, 's'), d = +inp(i, 'd').value; if (isNaN(a) || !(d > 0)) return; inp(i, 'e').value = local(wkAdd(a, d)); cascade(i, a); };
+        inp(i, 's').onchange = fromStart; inp(i, 'd').onchange = fromStart;
+        inp(i, 'e').onchange = () => { const a = val(i, 's'), b = val(i, 'e'); if (isNaN(a) || !(b > a)) return; inp(i, 'd').value = wkMins(a, b); cascade(i, a); };
+      });
       $('mvs').onclick = async () => {
         const out = [];
         for (let i = 0; i < rows.length; i++) {
           if (rows[i].status === 'done') continue;
-          const a = new Date(inp(i, 's').value), d = +inp(i, 'd').value;
-          if (isNaN(a) || !(d >= 5)) return alert('Перевірте початок і тривалість (від 5 хв)');
-          out.push({ id: rows[i].id, starts_at: a.toISOString(), ends_at: new Date(+a + d * 6e4).toISOString(), box_id: +inp(i, 'b').value || null, master_id: +inp(i, 'm').value || null });
+          const a = val(i, 's'), b = val(i, 'e');
+          if (isNaN(a) || isNaN(b) || b - a < 5 * 6e4) return alert('Перевірте початок і кінець (щонайменше 5 хв)');
+          out.push({ id: rows[i].id, starts_at: a.toISOString(), ends_at: b.toISOString(), box_id: +inp(i, 'b').value || null, master_id: +inp(i, 'm').value || null });
         }
         const from = new Date(Math.min(...out.map(t => +new Date(t.starts_at)))), to = new Date(Math.max(...out.map(t => +new Date(t.ends_at))));
         const btn = $('mvs'); btn.disabled = true;
@@ -3511,7 +3634,7 @@ ${rows.map((t, i) => `<fieldset data-row="${i}" ${t.status === 'done' ? 'disable
         try {
           const busy = (await apBusy(from, to)).filter(b => b.aid !== x.id);
           const clash = [...new Set(out.flatMap(t => apClash(t, busy)))];
-          if (clash.length && !confirm(`Зайнято: ${clash.map(b => `${b.who} ${hm(b.starts_at)}–${hm(b.ends_at)}`).join('; ')}.\nЗберегти все одно?`)) return stop();
+          if (clash.length && !(await apAsk(clash))) return stop();
         } catch (e) { return stop('Не вдалося перевірити зайнятість: ' + e.message); }
         const { id, ...one } = out[0];
         const { error } = staged ? await sb.rpc('appt_reschedule', { p_appointment: x.id, p_stages: out })
@@ -3549,7 +3672,7 @@ ${rows.map((t, i) => `<fieldset data-row="${i}" ${t.status === 'done' ? 'disable
           const nx = data[i + 1], can = t.status === 'in_progress' || (t.status === 'planned' && (i === 0 || data[i - 1].status === 'done'));
           const label = t.status === 'planned' ? 'Почати етап' : nx ? `Завершити й перевести в «${(nx.boxes && nx.boxes.name) || 'без боксу'}»` : 'Завершити етап';
           return `<div class="mt-2 rounded-xl border p-3 text-sm ${t.status === 'in_progress' ? 'border-accent bg-accent/5' : 'border-ink/15 bg-white'}"><div class="flex items-baseline justify-between gap-2"><b>${i + 1}. ${esc((t.boxes && t.boxes.name) || 'Бокс не призначено')}</b><span class="text-xs font-semibold text-mist">${SS[t.status]}</span></div>
-<div class="text-mist">${hm(t.starts_at)}–${hm(t.ends_at)}${t.items ? ' · ' + esc(t.items) : ''}${t.masters ? ' · ' + esc(t.masters.name) : ''}</div>${t.started_at ? `<div class="text-xs text-mist">Фактично: ${hm(t.started_at)}${t.finished_at ? '–' + hm(t.finished_at) : ''}</div>` : ''}${can ? `<button type="button" data-adv="${t.id}" class="${BTN2} mt-2 !py-2 text-sm">${label}</button>` : ''}</div>`;
+<div class="text-mist">${apDM(iso(t.starts_at))} ${hm(t.starts_at)} – ${iso(t.ends_at) !== iso(t.starts_at) ? apDM(iso(t.ends_at)) + ' ' : ''}${hm(t.ends_at)}${t.items ? ' · ' + esc(t.items) : ''}${t.masters ? ' · ' + esc(t.masters.name) : ''}</div>${t.started_at ? `<div class="text-xs text-mist">Фактично: ${hm(t.started_at)}${t.finished_at ? '–' + hm(t.finished_at) : ''}</div>` : ''}${can ? `<button type="button" data-adv="${t.id}" class="${BTN2} mt-2 !py-2 text-sm">${label}</button>` : ''}</div>`;
         }).join('') + '<p id="stgmsg" class="mt-2 text-sm text-mist"></p>';
         el.onclick = async e => {
           const bt = e.target.closest('[data-adv]'); if (!bt) return; bt.disabled = true;
@@ -3624,17 +3747,42 @@ ${rows.map((t, i) => `<fieldset data-row="${i}" ${t.status === 'done' ? 'disable
       return [...a.data.filter(t => t.status !== 'done' && t.appointments && live(t.appointments.status)).map(t => ({ aid: t.appointment_id, box_id: t.box_id, master_id: t.master_id, starts_at: t.starts_at, ends_at: t.ends_at, who: (t.appointments.clients && t.appointments.clients.name) || '—' })),
         ...b.data.filter(p => !(p.appointment_stages || []).length && live(p.status) && (p.box_id || p.master_id)).map(p => ({ aid: p.id, box_id: p.box_id, master_id: p.master_id, starts_at: p.starts_at, ends_at: p.ends_at || p.starts_at, who: (p.clients && p.clients.name) || '—' }))];
     }
-    const apClash = (t, busy) => busy.filter(b => +new Date(b.starts_at) < +new Date(t.ends_at) && +new Date(b.ends_at) > +new Date(t.starts_at) && ((t.box_id && b.box_id === t.box_id) || (t.master_id && b.master_id === t.master_id)));
+    /* Скільки машин одночасно вміщує бокс (за типом); решта — одна */
+    const BOX_CAP = { outdoor: 3 };
+    const apCap = id => BOX_CAP[(AP.boxes.find(b => b.id === id) || {}).kind] || 1;
+    /* Конфлікти: бокс — коли в якийсь момент уже немає вільного місця; майстер — будь-який перетин */
+    function apClash(t, busy) {
+      const s = +new Date(t.starts_at), e = +new Date(t.ends_at), over = busy.filter(b => +new Date(b.starts_at) < e && +new Date(b.ends_at) > s);
+      const inBox = t.box_id ? over.filter(b => b.box_id === t.box_id) : [];
+      const peak = Math.max(0, ...inBox.map(a => { const p = Math.max(s, +new Date(a.starts_at)); return inBox.filter(b => +new Date(b.starts_at) <= p && +new Date(b.ends_at) > p).length; }));
+      const full = !!t.box_id && peak >= apCap(t.box_id);
+      return over.filter(b => (full && b.box_id === t.box_id) || (t.master_id && b.master_id === t.master_id));
+    }
+    /* Червоне попередження про подвійне бронювання: «Все одно» лише після галочки */
+    function apAsk(clash) {
+      return new Promise(resolve => {
+        const d = document.createElement('div'); d.className = 'fixed inset-0 z-[70] flex items-center justify-center bg-black/50 p-3';
+        const when = c => apDM(iso(c.starts_at)) + ' ' + hm(c.starts_at) + '–' + (iso(c.ends_at) !== iso(c.starts_at) ? apDM(iso(c.ends_at)) + ' ' : '') + hm(c.ends_at);
+        const rows = [...new Set(clash.map(c => c.who + ', ' + when(c)))];
+        d.innerHTML = `<div role="alertdialog" aria-modal="true" aria-labelledby="dbt" class="max-h-[92dvh] w-full max-w-md overflow-y-auto rounded-2xl border-4 border-[#C81E1E] bg-white p-4"><h2 id="dbt" class="text-xl font-extrabold text-[#C81E1E]">Подвійне бронювання</h2><p class="mt-1 text-sm">На цей час бокс або майстер уже зайняті:</p><ul class="mt-2 rounded-xl bg-[#FDECEC] p-3 text-sm font-semibold text-[#C81E1E]">${rows.map(r => `<li>${esc(r)}</li>`).join('')}</ul><label class="mt-3 flex cursor-pointer items-start gap-3 text-sm"><input type="checkbox" data-ok class="mt-0.5 h-5 w-5 shrink-0"><span>Розумію, що це подвійне бронювання</span></label><div class="mt-4 grid grid-cols-2 gap-2"><button type="button" data-no class="${BTN2} !py-2 text-sm">Скасувати</button><button type="button" data-yes disabled class="rounded-xl bg-[#C81E1E] px-3 py-2 text-sm font-bold text-white disabled:opacity-40">Все одно</button></div></div>`;
+        const done = v => { removeEventListener('keydown', key, true); d.remove(); resolve(v); };
+        const key = e => { if (e.key === 'Escape') { e.stopImmediatePropagation(); done(false); } };
+        addEventListener('keydown', key, true);
+        d.onchange = e => { d.querySelector('[data-yes]').disabled = !e.target.checked; };
+        d.onclick = e => { if (e.target.closest('[data-yes]')) done(true); else if (e.target.closest('[data-no]')) done(false); };
+        document.body.append(d); d.querySelector('[data-no]').focus();
+      });
+    }
     /* svs: [{name, box_kind, minutes, gap}], o: {masterId, busy, transfer} → етапи по боксах. Між боксами: перенесення (або витримка, якщо вона довша) */
     function apPlan(start, svs, o) {
       const by = {}; svs.forEach(v => { if (v.box_kind) (by[v.box_kind] = by[v.box_kind] || []).push(v); });
-      const kinds = PLAN_ORDER.filter(k => by[k]), stages = [], warns = []; let t = +start;
+      const kinds = PLAN_ORDER.filter(k => by[k]), stages = [], warns = [], anchor = new Date(start); let t = anchor;
       kinds.forEach((k, i) => {
-        if (i) t += Math.max(o.transfer, ...by[kinds[i - 1]].map(v => v.gap || 0)) * 6e4;
-        const mins = Math.max(15, by[k].reduce((a, v) => a + v.minutes, 0)), to = t + mins * 6e4;
-        const cand = AP.boxes.filter(b => b.kind === k), st = { seq: i + 1, kind: k, starts_at: new Date(t).toISOString(), ends_at: new Date(to).toISOString(), items: by[k].map(v => v.name).join(', '), box_id: null, master_id: null };
+        if (i) t = wkNext(t, o.transfer, Math.max(0, ...by[kinds[i - 1]].map(v => v.gap || 0)), anchor);
+        const mins = Math.max(15, by[k].reduce((a, v) => a + v.minutes, 0)), from = wkStart(t, anchor), to = wkAdd(from, mins, anchor);
+        const cand = AP.boxes.filter(b => b.kind === k), st = { seq: i + 1, kind: k, starts_at: from.toISOString(), ends_at: to.toISOString(), items: by[k].map(v => v.name).join(', '), box_id: null, master_id: null };
         if (!cand.length) warns.push(`Немає активного боксу типу «${PLAN_KIND[k]}»`);
-        const free = cand.find(b => !apClash({ ...st, box_id: b.id }, o.busy).length) || cand[0];
+        const free = cand.find(b => b.id === o.boxId) || cand.find(b => !apClash({ ...st, box_id: b.id }, o.busy).length) || cand[0];
         st.box_id = free ? free.id : null;
         const m = o.masterId ? { id: o.masterId } : AP.masters.find(x => !apClash({ ...st, box_id: null, master_id: x.id }, o.busy).length);
         st.master_id = m ? m.id : null;
@@ -3643,8 +3791,8 @@ ${rows.map((t, i) => `<fieldset data-row="${i}" ${t.status === 'done' ? 'disable
       return { stages, warns };
     }
 
-    function newAppt(pre, client) {
-      const d0 = new Date(cdate); d0.setHours(10, 0, 0, 0); const loc = new Date(d0 - d0.getTimezoneOffset() * 6e4).toISOString().slice(0, 16);
+    function newAppt(pre, client, at) {
+      const d0 = new Date((at && at.start) || cdate); if (!at) d0.setHours(10, 0, 0, 0); const loc = new Date(d0 - d0.getTimezoneOffset() * 6e4).toISOString().slice(0, 16);
       const box = modal(`<div id="ap-main" class="flex min-h-0 flex-1 flex-col">
   <div class="flex shrink-0 items-center justify-between border-b border-ink/10 px-5 py-3"><h2 class="text-2xl font-bold">Новий запис</h2><button type="button" id="x" aria-label="Закрити" class="h-11 w-11 text-3xl leading-none text-mist">×</button></div>
   <div class="min-h-0 flex-1 overflow-y-auto p-5"><div class="grid content-start gap-3">
@@ -3660,7 +3808,7 @@ ${rows.map((t, i) => `<fieldset data-row="${i}" ${t.status === 'done' ? 'disable
   <div id="plan" class="hidden rounded-xl border border-ink/15 bg-white p-3 text-sm"></div>
   <select id="ca" class="${INP}"><option value="">Авто</option></select>
   <select id="kd" class="${INP}"><option value="inspection">Огляд</option><option value="work">Робота</option></select><input id="st" type="datetime-local" value="${loc}" class="${INP}"><input id="du" type="number" min="5" step="5" placeholder="Тривалість, хв" class="${INP}">
-  <select id="as" aria-label="Майстер" class="${INP}"><option value="">Майстер</option></select><textarea id="nt" rows="2" placeholder="Нотатки" class="${INP}"></textarea><button id="go" class="${BTN}">Створити</button><p id="msg" class="text-sm"></p></div></div></div>
+  <select id="as" aria-label="Майстер" class="${INP}"><option value="">Майстер</option></select><select id="bx" aria-label="Бокс" class="${INP}"><option value="">Бокс не призначено</option></select><textarea id="nt" rows="2" placeholder="Нотатки" class="${INP}"></textarea><button id="go" class="${BTN}">Створити</button><p id="msg" class="text-sm"></p></div></div></div>
 <div id="ap-client" class="hidden min-h-0 flex-1 overflow-y-auto p-5"></div>`, { wrapClass: 'fixed inset-0 z-30 flex justify-center bg-black/40', boxClass: 'flex h-[100dvh] w-full flex-col bg-card pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] lg:w-1/2' });
       const pick = async () => { const { data } = await sb.from('cars').select('*').eq('client_id', $('cl').value); $('ca').innerHTML = '<option value="">Авто</option>' + (data || []).map(a => `<option value="${a.id}">${esc([a.model, a.plate].filter(Boolean).join(' · '))}</option>`).join(''); };
       $('x').onclick = closeModal;
@@ -3854,7 +4002,8 @@ ${rows.map((t, i) => `<fieldset data-row="${i}" ${t.status === 'done' ? 'disable
       };
       $('svb').addEventListener('focusout', () => setTimeout(() => { if (!$('svb')?.contains(document.activeElement)) { if (box.isConnected) openSv(false); } }, 0));
       box.addEventListener('pointerdown', e => { if (!$('svb').contains(e.target)) openSv(false); });
-      sb.from('masters').select('id,name').eq('active', true).order('sort').then(({ data }) => { if (box.isConnected && data) data.forEach(m => $('as').add(new Option(m.name, m.id))); });
+      sb.from('masters').select('id,name').eq('active', true).order('sort').then(({ data }) => { if (box.isConnected && data) data.forEach(m => $('as').add(new Option(m.name, m.id))); if (box.isConnected && at && at.master) { $('as').value = at.master; replan(); } });
+      sb.from('boxes').select('id,name,kind').eq('active', true).order('sort').then(({ data }) => { if (box.isConnected && data) { data.forEach(b => $('bx').add(new Option(b.name, b.id))); if (at && at.box) { $('bx').value = at.box; replan(); } } });
       sb.from('services').select('*').order('sort').then(({ data, error }) => {
         svcs = (data || []).filter(v => v.active); svState = error ? 'Не вдалося завантажити прайс. Відкрийте вікно ще раз.' : svcs.length ? '' : 'У прайсі ще немає активних послуг.';
         if (box.isConnected && !svl.classList.contains('hidden')) drawSv();
@@ -3864,29 +4013,36 @@ ${rows.map((t, i) => `<fieldset data-row="${i}" ${t.status === 'done' ? 'disable
       });
 
       /* ===== Автоплан: етапи по боксах (вологий → сухий) за вибраними послугами ===== */
-      let planSt = [], planBusy = [], planWarn = [], planSeq = 0, transferMin = 20;
+      let planSt = [], planBusy = [], planWarn = [], planSeq = 0, transferMin = 20, noBox = [], saving = false;
+      const goState = planning => { const go = $('go'); if (go && !saving) { go.disabled = planning; go.textContent = planning ? 'Рахую план…' : 'Створити'; go.classList.toggle('opacity-50', planning); } };
       const planBox = $('plan'), stageClash = t => apClash(t, planBusy);
       const drawPlan = () => {
-        if (!planSt.length) { planBox.classList.add('hidden'); planBox.innerHTML = ''; return; }
+        $('du').classList.toggle('hidden', !!planSt.length); $('bx').classList.toggle('hidden', !!planSt.length);
+        const warn = noBox.length ? `<p class="mt-2 rounded-lg border border-accent bg-accent/10 p-2 text-xs font-semibold text-accent-ink">Послуга без боксу: ${esc(noBox.join(', '))}. Вона не входить у план по боксах, і її час не враховано. Бокс для послуги задається в «Прайсі».</p>` : '';
+        if (!planSt.length) { planBox.classList.toggle('hidden', !warn); planBox.innerHTML = warn; return; }
         planBox.classList.remove('hidden');
+        const s0 = new Date($('st').value), offHours = wkOff(s0) || wkTod(s0) < WORK.from || wkTod(s0) >= WORK.to;
+        const note = offHours ? `<p class="mb-2 text-xs font-semibold text-accent-ink">${wkOff(s0) ? 'Це вихідний.' : 'Початок поза графіком.'} Записую на вибраний час, залишок піде з 9:00 наступного робочого дня.</p>` : '';
         const opt = (arr, sel, ph) => `<option value="">${ph}</option>` + arr.map(m => `<option value="${m.id}" ${m.id === sel ? 'selected' : ''}>${esc(m.name)}</option>`).join('');
-        planBox.innerHTML = `<div class="mb-2 font-semibold">План по боксах</div>` + planSt.map((t, i) => {
-          const cl = stageClash(t), gap = i ? Math.round((+new Date(t.starts_at) - +new Date(planSt[i - 1].ends_at)) / 6e4) : 0, other = iso(t.starts_at) !== iso(planSt[0].starts_at);
-          return (i ? `<div class="my-1 pl-3 text-xs text-mist">⇄ перенесення авто, ${gap} хв</div>` : '')
-            + `<div class="rounded-lg border p-2 ${cl.length ? 'border-accent bg-accent/5' : 'border-ink/10'}"><div class="flex flex-wrap items-baseline justify-between gap-2"><b>${i + 1}. ${PLAN_KIND[t.kind]} · ${hm(t.starts_at)}–${hm(t.ends_at)}${other ? ' (' + apDM(iso(t.starts_at)) + ')' : ''}</b><span class="text-xs text-mist">${esc(t.items)}</span></div>
-<div class="mt-2 grid grid-cols-2 gap-2"><select data-pb="${i}" aria-label="Бокс етапу ${i + 1}" class="${INP} !py-2">${opt(AP.boxes, t.box_id, 'Бокс не призначено')}</select><select data-pm="${i}" aria-label="Майстер етапу ${i + 1}" class="${INP} !py-2">${opt(AP.masters, t.master_id, 'Без майстра')}</select></div>
+        planBox.innerHTML = `<div class="mb-2 font-semibold">План по боксах</div>` + note + planSt.map((t, i) => {
+          const cl = stageClash(t), gap = i ? Math.round((+new Date(t.starts_at) - +new Date(planSt[i - 1].ends_at)) / 6e4) : 0, night = i && iso(t.starts_at) !== iso(planSt[i - 1].ends_at), other = iso(t.starts_at) !== iso(planSt[0].starts_at), over = iso(t.ends_at) !== iso(t.starts_at);
+          return (i ? `<div class="my-1 pl-3 text-xs text-mist">⇄ перенесення авто, ${night ? 'продовження ' + apDM(iso(t.starts_at)) : gap + ' хв'}</div>` : '')
+            + `<div class="rounded-lg border p-2 ${cl.length ? 'border-accent bg-accent/5' : 'border-ink/10'}"><div class="flex flex-wrap items-baseline justify-between gap-2"><b>${i + 1}. ${PLAN_KIND[t.kind]} · ${hm(t.starts_at)}–${hm(t.ends_at)}${other || over ? ' (' + apDM(iso(t.starts_at)) + (over ? '–' + apDM(iso(t.ends_at)) : '') + ')' : ''}</b><span class="text-xs text-mist">${esc(t.items)}</span></div>
+<div class="mt-2 grid grid-cols-2 gap-2"><select data-pb="${i}" aria-label="Бокс етапу ${i + 1}" class="${INP} !py-2">${opt(AP.boxes, t.box_id, 'Бокс не призначено')}</select><select data-pm="${i}" aria-label="Майстер етапу ${i + 1}" class="${INP} !py-2">${opt(AP.masters, t.master_id, 'Майстра не призначено')}</select></div>
 ${cl.length ? `<p class="mt-1 text-xs font-semibold text-accent-ink">Зайнято: ${esc([...new Set(cl.map(c => c.who + ' ' + hm(c.starts_at) + '–' + hm(c.ends_at)))].join('; '))}</p>` : ''}</div>`;
-        }).join('') + (planWarn.length ? `<p class="mt-2 text-xs text-accent-ink">${esc(planWarn.join('. '))}.</p>` : '') + '<p class="mt-2 text-xs text-mist">Тривалість етапів береться з послуг. Бокс і майстра кожного етапу можна змінити.</p>';
+        }).join('') + (planWarn.length ? `<p class="mt-2 text-xs text-accent-ink">${esc(planWarn.join('. '))}.</p>` : '') + warn + '<p class="mt-2 text-xs text-mist">Тривалість етапів береться з послуг. Бокс і майстра кожного етапу можна змінити.</p>';
       };
       const replan = async () => {
         const my = ++planSeq;
+        noBox = $('kd').value === 'work' ? [...chosen.values()].filter(v => !v.box_kind).map(v => svFull(v)) : [];
         const svs = [...chosen.values()].filter(v => v.box_kind).map(v => ({ name: svFull(v) + (v.qty > 1 ? ' ×' + v.qty : ''), box_kind: v.box_kind, minutes: (durMin(v) || 60) * v.qty, gap: +v.after_gap_min || 0 }));
-        if ($('kd').value !== 'work' || !$('st').value || !svs.length) { planSt = []; return drawPlan(); }
+        if ($('kd').value !== 'work' || !$('st').value || !svs.length) { planSt = []; goState(false); return drawPlan(); }
+        goState(true);
         const start = new Date($('st').value);
-        try { if (!AP.loaded) await apLoad(); planBusy = await apBusy(start, new Date(+start + 72 * 36e5)); } catch (e) { planBusy = []; }
+        try { if (!AP.loaded) await apLoad(); planBusy = await apBusy(start, apAdd(start, 30)); } catch (e) { planBusy = []; }
         if (my !== planSeq || !box.isConnected) return;
-        const r = apPlan(start, svs, { masterId: $('as').value ? +$('as').value : null, busy: planBusy, transfer: transferMin });
-        planSt = r.stages; planWarn = r.warns; drawPlan();
+        const r = apPlan(start, svs, { boxId: +$('bx').value || null, masterId: $('as').value ? +$('as').value : null, busy: planBusy, transfer: transferMin });
+        planSt = r.stages; planWarn = r.warns; drawPlan(); goState(false);
       };
       planBox.onchange = e => {
         const b = e.target.closest('[data-pb]'), m = e.target.closest('[data-pm]');
@@ -3897,17 +4053,26 @@ ${cl.length ? `<p class="mt-1 text-xs font-semibold text-accent-ink">Зайня�
 
       $('go').onclick = async () => {
         if (!$('cl').value || !$('st').value) return $('msg').textContent = 'Оберіть клієнта й час.';
-        const bad = planSt.filter(t => stageClash(t).length);
-        if (bad.length && !confirm(`Є конфлікти зайнятості (етапів: ${bad.length}). Створити запис все одно?`)) return;
-        const { data: ap, error } = await sb.from('appointments').insert({ client_id: $('cl').value, car_id: $('ca').value || null, kind: $('kd').value, starts_at: planSt.length ? planSt[0].starts_at : new Date($('st').value).toISOString(), duration_min: planSt.length ? Math.round((+new Date(planSt[planSt.length - 1].ends_at) - +new Date(planSt[0].starts_at)) / 6e4) : (+$('du').value || null), master_id: planSt.length ? planSt[0].master_id : ($('as').value ? +$('as').value : null), notes: [$('nt').value, chosen.size && applied.disc ? `Знижка: ${applied.disc} грн` : '', chosen.size && applied.bonus ? `Списати бонуси: ${applied.bonus} грн` : ''].filter(Boolean).join('\n') || null }).select('id').single();
-        if (error) return $('msg').textContent = 'Помилка: ' + error.message;
+        const go = $('go'), fail = m => { saving = false; go.disabled = false; $('msg').textContent = m; };
+        saving = true; go.disabled = true;                          // без подвійного натискання
+        try {                                                       // зайнятість перевіряємо ще раз перед збереженням
+          const from = planSt.length ? new Date(planSt[0].starts_at) : new Date($('st').value);
+          const items = planSt.length ? planSt : [{ box_id: +$('bx').value || null, master_id: +$('as').value || null, starts_at: from, ends_at: wkAdd(from, +$('du').value || 60) }];
+          if (!AP.loaded) await apLoad();
+          const busy = await apBusy(from, new Date(Math.max(...items.map(t => +new Date(t.ends_at)))));
+          const clash = items.flatMap(t => apClash(t, busy));
+          if (clash.length && !(await apAsk(clash))) return fail('');
+        } catch (e) { return fail('Не вдалося перевірити зайнятість: ' + e.message); }
+        const ends = !planSt.length && +$('du').value > 0 ? wkAdd(new Date($('st').value), +$('du').value).toISOString() : null;
+        const { data: ap, error } = await sb.from('appointments').insert({ ...(ends && { ends_at: ends }), client_id: $('cl').value, car_id: $('ca').value || null, kind: $('kd').value, starts_at: planSt.length ? planSt[0].starts_at : new Date($('st').value).toISOString(), duration_min: planSt.length ? Math.round((+new Date(planSt[planSt.length - 1].ends_at) - +new Date(planSt[0].starts_at)) / 6e4) : (+$('du').value || null), master_id: planSt.length ? planSt[0].master_id : ($('as').value ? +$('as').value : null), box_id: planSt.length ? planSt[0].box_id : (+$('bx').value || null), notes: [$('nt').value, chosen.size && applied.disc ? `Знижка: ${applied.disc} грн` : '', chosen.size && applied.bonus ? `Списати бонуси: ${applied.bonus} грн` : ''].filter(Boolean).join('\n') || null }).select('id').single();
+        if (error) return fail('Помилка: ' + error.message);
         if (chosen.size) {
           const { error: ie } = await sb.from('appointment_items').insert([...chosen.values()].map(v => ({ appointment_id: ap.id, name: svFull(v), price: +v.price_from || 0, currency: v.currency || 'UAH', qty: v.qty })));
           if (ie) { $('go').disabled = true; render(); return $('msg').textContent = 'Запис створено, але послуги не збереглися: ' + ie.message; }
         }
         if (planSt.length) {
           const { error: se } = await sb.from('appointment_stages').insert(planSt.map(t => ({ appointment_id: ap.id, seq: t.seq, kind: t.kind, box_id: t.box_id, master_id: t.master_id, starts_at: t.starts_at, ends_at: t.ends_at, items: t.items })));
-          if (se) { await sb.from('appointments').delete().eq('id', ap.id); return $('msg').textContent = 'Не вдалося створити етапи, запис скасовано: ' + se.message + ' (чи виконано appointments_stages.sql?)'; }
+          if (se) { await sb.from('appointments').delete().eq('id', ap.id); return fail('Не вдалося створити етапи, запис скасовано: ' + se.message + ' (чи виконано appointments_stages.sql?)'); }
         }
         await sb.from('timeline').insert({ client_id: $('cl').value, kind: 'visit', text: `Запис: ${KIND[$('kd').value]} ${fmt(new Date($('st').value))}`, created_by: me.id }); closeModal(); render();
       };
