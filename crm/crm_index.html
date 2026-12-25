@@ -7,7 +7,7 @@
   <meta name="robots" content="noindex">
   <meta name="theme-color" content="#F5F6F7">
   <title>CRM · Detailing Family IF</title>
-  <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;600;700&family=Manrope:wght@700&display=swap" rel="stylesheet">
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script>tailwind.config = { theme: { extend: { colors: { accent: '#FF5500', 'accent-ink': '#B33C00', canvas: '#F5F6F7', card: '#FFFFFF', ink: '#17181B', mist: '#55585F' }, fontFamily: { sans: ['Montserrat', 'system-ui', 'sans-serif'] } } } }</script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
@@ -886,7 +886,7 @@
   <style>
     /* Заголовки колонок: однаковий шрифт і розмір у всіх таблицях (друк не змінюється) */
     @media screen {
-      body table :is(thead th, th[scope="col"]:not(.text-base)), body table :is(thead th, th[scope="col"]:not(.text-base)) :is(button, span, div) { font-family: Montserrat, system-ui, sans-serif !important; font-size: 12px !important; line-height: 16px !important; font-weight: 700 !important; letter-spacing: .025em !important; text-transform: uppercase !important; }
+      body table :is(thead th, th[scope="col"]:not(.text-base)), body table :is(thead th, th[scope="col"]:not(.text-base)) :is(button, span, div) { font-family: Manrope, Montserrat, system-ui, sans-serif !important; font-size: 14px !important; line-height: 18px !important; font-weight: 700 !important; letter-spacing: 0 !important; text-transform: none !important; }
       body table thead th .sr-only { font-size: inherit; }
     }
     /* Клієнти (десктоп): прокручується сторінка, таблиця заходить під верхню шапку */
@@ -949,13 +949,13 @@
         wrap.className = 'relative ' + cl.filter(c => LAY.test(c)).join(' ');
         btn.type = 'button'; btn.className = cl.filter(c => !DROP.test(c)).join(' ') + ' flex items-center justify-between gap-2 text-left'; btn.setAttribute('aria-haspopup', 'listbox'); btn.setAttribute('aria-expanded', 'false');
         if (sel.getAttribute('aria-label')) btn.setAttribute('aria-label', sel.getAttribute('aria-label'));
-        const BASE = 'absolute inset-x-0 z-20 hidden max-h-64 overflow-y-auto overscroll-contain rounded-xl border border-ink/15 bg-white py-1 shadow-xl'; list.className = BASE; list.setAttribute('role', 'listbox');
+        const BASE = 'absolute left-0 z-40 hidden w-max min-w-full max-w-[min(20rem,calc(100vw-1rem))] max-h-80 overflow-y-auto overscroll-contain rounded-xl border border-ink/15 bg-white py-1 shadow-xl'; list.className = BASE; list.setAttribute('role', 'listbox');
         sel.before(wrap); wrap.append(btn, list, sel); sel.className = 'sr-only'; sel.tabIndex = -1; sel.setAttribute('aria-hidden', 'true');
         const sync = () => { const o = sel.options[sel.selectedIndex]; btn.innerHTML = `<span class="min-w-0 flex-1 truncate ${sel.value ? '' : 'text-mist'}">${ex(o ? o.text : '')}</span><svg class="shrink-0 text-mist transition-transform ${isOpen ? 'rotate-180' : ''}" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>`; btn.disabled = sel.disabled; btn.classList.toggle('opacity-60', sel.disabled); };
         const draw = () => { list.innerHTML = [...sel.options].map((o, i) => `<button type="button" role="option" tabindex="-1" data-i="${i}" aria-selected="${i === sel.selectedIndex}" ${o.disabled ? 'disabled' : ''} class="flex min-h-[2.5rem] w-full items-center justify-between gap-3 px-4 py-2 text-left text-sm hover:bg-canvas disabled:opacity-40 ${i === act ? 'bg-canvas' : ''} ${i === sel.selectedIndex ? 'font-bold' : ''} ${o.value ? '' : 'text-mist'}"><span class="min-w-0 break-words">${ex(o.text)}</span>${i === sel.selectedIndex ? TICK : ''}</button>`).join(''); };
         const outside = e => { if (!wrap.contains(e.target)) close(); };
         const close = back => { if (!isOpen) return; isOpen = false; list.classList.add('hidden'); btn.setAttribute('aria-expanded', 'false'); document.removeEventListener('pointerdown', outside, true); sync(); if (back) btn.focus(); };
-        const open = () => { if (isOpen || sel.disabled) return; act = sel.selectedIndex; draw(); const r = btn.getBoundingClientRect(), up = innerHeight - r.bottom < 270 && r.top > innerHeight - r.bottom; list.className = BASE.replace(' hidden', '') + (up ? ' bottom-full mb-1' : ' top-full mt-1'); isOpen = true; btn.setAttribute('aria-expanded', 'true'); document.addEventListener('pointerdown', outside, true); sync(); const a = list.children[act]; if (a) a.scrollIntoView({ block: 'nearest' }); };
+        const open = () => { if (isOpen || sel.disabled) return; act = sel.selectedIndex; draw(); const r = btn.getBoundingClientRect(), up = innerHeight - r.bottom < 330 && r.top > innerHeight - r.bottom; list.className = BASE.replace(' hidden', '') + (up ? ' bottom-full mb-1' : ' top-full mt-1'); if (r.left + list.offsetWidth > innerWidth - 8) list.classList.replace('left-0', 'right-0'); isOpen = true; btn.setAttribute('aria-expanded', 'true'); document.addEventListener('pointerdown', outside, true); sync(); const a = list.children[act]; if (a) a.scrollIntoView({ block: 'nearest' }); };
         const choose = i => { const o = sel.options[i]; if (!o || o.disabled) return; const ch = i !== sel.selectedIndex; I.set.call(sel, i); close(true); if (ch) { sel.dispatchEvent(new Event('input', { bubbles: true })); sel.dispatchEvent(new Event('change', { bubbles: true })); } sync(); };
         btn.onclick = e => { e.preventDefault(); isOpen ? close(true) : open(); };
         list.onmousedown = e => e.preventDefault(); list.onclick = e => { const b = e.target.closest('[data-i]'); if (b) choose(+b.dataset.i); };
@@ -2213,7 +2213,7 @@ ${sec('Згоди')}${chk('cp', 'Клієнт дав згоду на оброб�
       val: { k: 'val', t: 'Вартість залишку, грн', a: 'text-right', nw: true, val: stVal, h: m => +m.balance > 0 ? `<span class="tabular-nums">${stN(stVal(m))}</span>` : '<span class="text-mist">—</span>', p: m => +m.balance > 0 ? stN(stVal(m)) : '' },
     };
     const STH = 'sticky top-0 z-20 whitespace-nowrap border-b border-ink/15 bg-card px-3 py-2 text-left text-xs font-semibold text-mist';
-    const stHead = (cols, sort = {}) => `<tr>${cols.map(c => `<th scope="col"${c.val ? ` aria-sort="${sort.k === c.k ? (sort.dir > 0 ? 'ascending' : 'descending') : 'none'}"` : ''}${c.tip ? ` title="${esc(c.tip)}"` : ''} class="${STH} ${c.a || ''} ${c.thc || ''}">${c.val && sort.on ? `<button type="button" data-sort="${c.k}" class="inline-flex items-center gap-1 font-semibold hover:text-ink">${c.t}<span aria-hidden="true" class="text-[10px] ${sort.k === c.k ? 'text-accent-ink' : 'opacity-30'}">${sort.k === c.k ? (sort.dir > 0 ? '▲' : '▼') : '↕'}</span></button>` : c.t}</th>`).join('')}</tr>`;
+    const stHead = (cols, sort = {}) => `<tr>${cols.map(c => `<th scope="col"${c.val ? ` aria-sort="${sort.k === c.k ? (sort.dir > 0 ? 'ascending' : 'descending') : 'none'}"` : ''}${c.tip ? ` title="${esc(c.tip)}"` : ''} class="${STH} ${c.a || ''} ${c.thc || ''}">${c.val && sort.on ? `<button type="button" data-sort="${c.k}" class="inline-flex items-center gap-1 font-semibold hover:text-ink">${c.t}<span aria-hidden="true" class="text-[10px] ${sort.k === c.k ? 'text-accent-ink' : 'opacity-30'}">${sort.k === c.k ? (sort.dir > 0 ? '▲' : '▼') : ''}</span></button>` : c.t}</th>`).join('')}</tr>`;
     const stRow = (cols, m, attr = '', tint = '') => `<tr ${attr} class="group ${attr ? 'cursor-pointer' : ''} ${m.active === false ? 'opacity-60' : ''}">${cols.map(c => `<td class="border-b border-ink/10 px-3 py-2 ${tint || 'group-hover:bg-canvas'} ${c.nw ? 'whitespace-nowrap' : ''} ${c.a || ''} ${tint ? (c.tdc || '').replace('bg-card', '') : c.tdc || ''}">${c.h(m)}</td>`).join('')}</tr>`;
     const stGroupRow = (n, label, count) => `<tr><td colspan="${n}" class="border-b border-ink/10 bg-canvas px-3 py-1.5"><div class="sticky left-3 inline-block text-xs font-bold uppercase tracking-wide text-mist">${esc(label)} · ${count}</div></td></tr>`;
     const stWrap = (cols, sort, body, foot = '', hcls = 'max-h-[calc(100dvh-17rem)]') => `<div class="${hcls} overflow-auto rounded-2xl bg-card" tabindex="0" role="region" aria-label="Таблиця матеріалів"><table class="w-full min-w-max border-separate border-spacing-0 text-sm"><thead>${stHead(cols, sort)}</thead><tbody>${body}</tbody>${foot}</table></div>`;
@@ -2684,15 +2684,24 @@ ${sec('Згоди')}${chk('cp', 'Клієнт дав згоду на оброб�
     }
     async function clientBonus(id) { const { data } = await sb.from('bonus_moves').select('*').eq('client_id', id).order('created_at'); return { moves: data || [], balance: bonusBalance(data || []) }; }
     async function viewLoyalty() {
-      await loadLoyalty(); const L = LS, fld = (k, t, step = 'any') => `<label class="text-sm text-mist">${t}<input name="${k}" type="number" step="${step}" min="0" class="${INP} mt-1" value="${L[k] ?? ''}"></label>`;
-      $('view').innerHTML = `<h1 class="text-2xl font-extrabold">Бонуси і рекомендації</h1><p class="mt-2 text-sm text-mist">Нуль означає «вимкнено». Усі суми у гривнях. Цифри визначаєте ви, перед запуском порахуйте, скільки програма коштує з маржі.</p>
-  <form id="lf2" class="mt-4 grid gap-3">${fld('cashback_percent', 'Кешбек, % від суми, сплаченої грошима')}${fld('bonus_valid_days', 'Строк дії бонусів, днів (порожньо = безстроково)', '1')}${fld('max_pay_share_percent', 'Максимум чека, який можна оплатити бонусами, %')}
-  <h2 class="mt-3 font-bold">Рекомендації</h2>${fld('referral_referrer_uah', 'Бонус тому, хто порекомендував')}${fld('referral_referred_uah', 'Бонус новому клієнту')}${fld('referral_min_order_uah', 'Мінімальна сума першого замовлення')}${fld('referral_max_per_referrer', 'Максимум винагород на одного рекомендатора (порожньо = без ліміту)', '1')}
-  <p class="text-xs text-mist">Бонус за рекомендацію нараховується обом лише після першого видачі замовлення нового клієнта на потрібну суму.</p><button class="${BTN}">Зберегти</button><p id="msg" class="text-sm"></p></form>`;
+      await loadLoyalty(); const L = LS;
+      const fld = (k, t, { step = 'any', ph = '0', def = '' } = {}) => `<label class="flex min-h-[2.75rem] items-center justify-between gap-3 text-sm"><span>${t}</span><input name="${k}" type="number" inputmode="decimal" step="${step}" min="0" placeholder="${ph}" value="${L[k] ?? def}" class="h-10 w-28 shrink-0 rounded-lg border border-ink/30 bg-white px-3 text-right text-base tabular-nums placeholder:text-xs placeholder:text-mist/80 focus:border-accent focus:outline-none"></label>`;
+      const card = (t, rows, hint) => `<section class="rounded-2xl bg-card p-4"><h2 class="mb-2 font-bold">${t}</h2><div class="space-y-1">${rows}</div><p class="mt-2 text-xs text-mist">${hint}</p></section>`;
+      $('view').innerHTML = `<h1 class="text-2xl font-extrabold">Бонуси і рекомендації</h1><p class="mt-2 text-sm text-mist">Суми у гривнях. Нуль означає «вимкнено».</p>
+<form id="lf2" class="mt-3 max-w-6xl"><div class="grid items-start gap-3 md:grid-cols-2 xl:grid-cols-3">
+${card('Бонуси', fld('cashback_percent', 'Кешбек, %') + fld('max_pay_share_percent', 'Оплата бонусами, до % чека') + fld('bonus_valid_days', 'Строк дії, днів', { step: '1', ph: 'без строку' }), 'Кешбек нараховується від суми, сплаченої грошима.')}
+${card('Рекомендації', fld('referral_referrer_uah', 'Тому, хто порекомендував') + fld('referral_referred_uah', 'Новому клієнту') + fld('referral_min_order_uah', 'Мін. перше замовлення') + fld('referral_max_per_referrer', 'Ліміт винагород на людину', { step: '1', ph: 'без ліміту' }), 'Обидва отримують бонус після видачі першого замовлення нового клієнта.')}
+${card('День народження', fld('birthday_bonus_uah', 'Бонус, грн') + fld('birthday_days_before', 'Нарахувати за, днів до', { step: '1', def: 7 }) + fld('birthday_valid_days', 'Бонус діє, днів', { step: '1', ph: 'без строку', def: L.birthday_bonus_uah == null ? 14 : '' }), 'Раз на рік клієнтам із заповненою датою народження.')}
+</div><div class="mt-3 flex flex-wrap items-center gap-3"><button class="${BTN} w-full sm:w-auto sm:min-w-[14rem]">Зберегти</button><p id="msg" class="text-sm" role="status"></p></div></form>`;
       $('lf2').onsubmit = async e => {
         e.preventDefault(); const f = e.target, n = k => f[k].value === '' ? null : +f[k].value;
         const row = { id: 1, cashback_percent: n('cashback_percent') || 0, bonus_valid_days: n('bonus_valid_days'), max_pay_share_percent: n('max_pay_share_percent') ?? 100, referral_referrer_uah: n('referral_referrer_uah') || 0, referral_referred_uah: n('referral_referred_uah') || 0, referral_min_order_uah: n('referral_min_order_uah') || 0, referral_max_per_referrer: n('referral_max_per_referrer') };
-        const { error } = await sb.from('loyalty_settings').upsert(row); $('msg').textContent = error ? 'Помилка: ' + error.message + ' (чи виконано loyalty.sql?)' : 'Збережено.'; if (!error) LS = row;
+        const bd = { birthday_bonus_uah: n('birthday_bonus_uah') || 0, birthday_days_before: n('birthday_days_before') || 0, birthday_valid_days: n('birthday_valid_days') };
+        let { error } = await sb.from('loyalty_settings').upsert({ ...row, ...bd });
+        const noBd = error && /birthday_/.test(error.message);
+        if (noBd) ({ error } = await sb.from('loyalty_settings').upsert(row));
+        $('msg').textContent = error ? 'Помилка: ' + error.message + ' (чи виконано loyalty.sql?)' : noBd ? 'Збережено все, крім «Дня народження»: виконайте loyalty_birthday.sql у Supabase.' : 'Збережено.';
+        if (!error) LS = noBd ? row : { ...row, ...bd };
       };
     }
     async function openBonus(id) {
@@ -3106,7 +3115,6 @@ ${sec('Згоди')}${chk('cp', 'Клієнт дав згоду на оброб�
     /* ===== Записи: каркас ===== */
     /* Кнопки режимів і «+»: одна розмітка і для шапки (ПК), і для розділу (телефон) */
     const apModeCls = on => 'flex h-8 w-10 items-center justify-center rounded-lg ' + (on ? 'bg-accent text-ink' : 'text-mist hover:bg-ink/5');
-    const apFiltBtn = () => { const n = apBadge(); return `<div class="inline-flex rounded-xl border border-ink/25 bg-white p-0.5"><button type="button" data-filter aria-haspopup="dialog" aria-expanded="false" class="inline-flex h-8 items-center gap-2 rounded-lg bg-accent px-3 text-sm font-semibold text-ink"><svg width="16" height="16" ${svgAttr}><path d="M22 3H2l8 9.46V19l4 2v-8.54z"/></svg>Фільтр<span data-fn class="rounded-full bg-ink px-1.5 py-0.5 text-[11px] font-bold leading-none text-white ${n ? '' : 'hidden'}">+${n}</span></button></div>`; };
     const apBadge = () => apActive() - (AP.f.q.trim() ? 1 : 0);      // пошук видно окремо, у лічильник не входить
     function apTools() {
       const ic = (d, s = 14) => `<svg width="${s}" height="${s}" ${svgAttr}>${d}</svg>`;
@@ -3115,7 +3123,7 @@ ${sec('Згоди')}${chk('cp', 'Клієнт дав згоду на оброб�
         ['kanban', 'Канбан', '<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/>']
       ];
       return {
-        sw: `<div role="group" aria-label="Режим перегляду" class="inline-flex rounded-xl border border-ink/25 bg-white p-0.5">${modes.map(([k, l, d]) => `<button type="button" data-mode="${k}" aria-pressed="${AP.mode === k}" aria-label="${l}" title="${l}" class="${apModeCls(AP.mode === k)}">${ic(d)}</button>`).join('')}</div>`,
+        sw: `<div role="group" aria-label="Режим перегляду" class="inline-flex rounded-xl border border-ink/25 bg-white p-0.5">${modes.map(([k, l, d]) => `<button type="button" data-mode="${k}" aria-pressed="${AP.mode === k}" aria-label="${l}" title="${l}" class="${apModeCls(AP.mode === k)}">${ic(d)}</button>`).join('')}<button type="button" data-filter aria-label="Фільтр" title="Фільтр" aria-haspopup="dialog" aria-expanded="false" class="flex h-8 min-w-[2.5rem] items-center justify-center gap-1 rounded-lg px-2 text-mist hover:bg-ink/5">${ic('<path d="M22 3H2l8 9.46V19l4 2v-8.54z"/>')}<span data-fn class="rounded-full bg-ink px-1.5 py-0.5 text-[11px] font-bold leading-none text-white ${apBadge() ? '' : 'hidden'}">+${apBadge()}</span></button></div>`,
         add: `<button type="button" data-new-appt aria-label="Новий запис" title="Новий запис" class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-accent text-ink transition hover:brightness-110">${ic('<path d="M12 5v14M5 12h14"/>', 20)}</button>`
       };
     }
@@ -3309,7 +3317,7 @@ ${apSvc(x) ? `<div class="mt-2 line-clamp-2 break-words text-sm text-mist">${esc
 
     function apTable() {
       apPop = null;
-      $('ap').innerHTML = `<div class="mb-2 flex flex-wrap items-center gap-2">${apTools().sw}${AP.mode === 'kanban' ? '' : apFiltBtn()}<p id="apmsg" class="text-sm text-mist" role="status"></p></div>
+      $('ap').innerHTML = `<div class="mb-2 flex flex-wrap items-center gap-2">${apTools().sw}<p id="apmsg" class="text-sm text-mist" role="status"></p></div>
 <div id="apbd" class="fixed inset-0 z-30 hidden"></div>
 <div id="appop" class="fixed z-40 hidden overflow-y-auto rounded-2xl border border-ink/15 bg-card p-1.5" role="dialog" aria-label="Фільтр"></div>
 <div id="apres"></div>`;
@@ -3478,8 +3486,7 @@ ${compact ? '' : `<div class="break-words text-mist">${esc(apCar(x))}</div>${apS
       if (h === 'day') rows = rows.map(x => ({ ...x, _seg: wkDaySeg(new Date(x.starts_at), kbEnd(x) || new Date(x.starts_at), day) })).filter(x => x._seg);
       const seg = (k, items, cur, lead = '') => `<div class="inline-flex rounded-xl border border-ink/25 bg-white p-0.5">${lead}${items.map(([v, l]) => `<button type="button" data-kb="${k}" data-v="${v}" aria-pressed="${cur === v}" class="rounded-lg px-3 py-1.5 text-sm font-semibold ${cur === v ? 'bg-accent text-ink' : 'text-mist'}">${l}</button>`).join('')}</div>`;
       const nav = (k, t, l) => `<button type="button" data-kb="${k}" aria-label="${l}" class="h-9 w-8 shrink-0 text-2xl leading-none text-mist hover:text-ink">${t}</button>`;
-      const fn = apBadge(), filt = `<button type="button" data-filter aria-label="Фільтр" title="Фільтр" aria-haspopup="dialog" aria-expanded="false" class="mr-1 inline-flex h-8 items-center gap-1 rounded-lg bg-accent px-2.5 text-ink"><svg width="16" height="16" ${svgAttr}><path d="M22 3H2l8 9.46V19l4 2v-8.54z"/></svg><span data-fn class="rounded-full bg-ink px-1.5 py-0.5 text-[11px] font-bold leading-none text-white ${fn ? '' : 'hidden'}">+${fn}</span></button>`;
-      const bar = `<div class="mb-3 grid grid-cols-[1fr_auto] items-end gap-2 lg:grid-cols-[1fr_auto_1fr]"><div class="flex items-center">${seg('h', [['day', 'День'], ['week', 'Тиждень'], ['month', 'Місяць']], h, filt)}</div><div class="order-last col-span-2 flex items-center justify-center gap-1 lg:order-none lg:col-span-1">${nav('prev', '‹', 'Назад')}<b class="block min-w-0 flex-1 text-center text-xl font-extrabold first-letter:uppercase lg:w-80 lg:flex-none lg:text-2xl">${esc(kbLabel())}</b>${nav('next', '›', 'Вперед')}</div><div class="hidden lg:block"></div></div>`;
+      const bar = `<div class="mb-3 grid grid-cols-[1fr_auto] items-end gap-2 lg:grid-cols-[1fr_auto_1fr]"><div class="flex items-center">${seg('h', [['day', 'День'], ['week', 'Тиждень'], ['month', 'Місяць']], h)}</div><div class="order-last col-span-2 flex items-center justify-center gap-1 lg:order-none lg:col-span-1 lg:self-center lg:-translate-y-[23px]">${nav('prev', '‹', 'Назад')}<b class="block min-w-0 px-1 text-center text-xl font-extrabold first-letter:uppercase lg:text-2xl">${esc(kbLabel())}</b>${nav('next', '›', 'Вперед')}</div><div class="hidden lg:block"></div></div>`;
       let board;
       if (h === 'day') {
         const named = (lane === 'box' ? AP.boxes : AP.masters).map(l => [String(l.id), l.name]);
@@ -3494,7 +3501,6 @@ ${compact ? '' : `<div class="break-words text-mist">${esc(apCar(x))}</div>${apS
           + `<div class="${mon ? 'mt-2 gap-2' : 'gap-3'} grid" style="grid-template-columns:repeat(7,minmax(${mon ? '7.5rem' : '12rem'},1fr))">${days.map(cell).join('')}</div></div>`;
       }
       res.innerHTML = bar + board + (rows.length ? '' : `<p class="mt-2 text-sm text-mist">Записів за цими умовами немає.</p>`) + `<p class="mt-2 text-xs text-mist">${h === 'day' ? 'Перетягніть картку в іншу колонку, щоб змінити ' + (lane === 'box' ? 'бокс' : 'майстра') + '.' : 'Перетягніть картку на інший день, щоб перенести запис (час зберігається).'} На телефоні — тап по картці.</p>`;
-      res.querySelector('[data-filter]').onclick = e => apPopOpen(e.currentTarget);
       const sc = res.querySelector('[data-kbscroll]');
       if (sc) {
         const keep = AP.kb.scroll && AP.kb.scroll.day === AP.kb.anchor ? AP.kb.scroll : null;
