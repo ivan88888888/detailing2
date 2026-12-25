@@ -2,7 +2,7 @@
 -- PostgreSQL database dump
 --
 
-\restrict rKKKtruSQVC09sTxsFcoq8k1cHAZOTwJ53tuAVmtRc6yeJ94OfWi2uWZtIbbDJa
+\restrict XKq3zOu9mnwyBxlOpmOpjFT3fc16EZn4rkpkyFzv3SeVdfENlz1cjdy9M4hfRRj
 
 -- Dumped from database version 17.12
 -- Dumped by pg_dump version 17.12
@@ -31,6 +31,40 @@ CREATE SCHEMA public;
 --
 
 COMMENT ON SCHEMA public IS 'standard public schema';
+
+
+--
+-- Name: accrue_birthday_bonuses(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.accrue_birthday_bonuses() RETURNS integer
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare
+  s record;
+  today date := (now() at time zone 'Europe/Kyiv')::date;
+  added integer;
+begin
+  select * into s from loyalty_settings where id = 1;
+  if coalesce(s.birthday_bonus_uah, 0) <= 0 then return 0; end if;
+
+  insert into bonus_moves (client_id, kind, amount_uah, expires_at, note)
+  select c.id, 'birthday', s.birthday_bonus_uah, today + s.birthday_valid_days, 'Бонус до дня народження'
+  from clients c
+  where exists (
+      select 1 from generate_series(0, s.birthday_days_before) i
+      where c.birth_md = to_char(today + i, 'MM-DD')
+         -- 29 лютого у невисокосний рік рахуємо як 28-ме
+         or (c.birth_md = '02-29' and to_char(today + i, 'MM-DD') = '02-28'
+             and extract(day from today + i + 1) = 1))
+    and not exists (
+      select 1 from bonus_moves m
+      where m.client_id = c.id and m.kind = 'birthday' and m.created_at > now() - interval '300 days');
+
+  get diagnostics added = row_count;
+  return added;
+end $$;
 
 
 --
@@ -663,6 +697,9 @@ CREATE TABLE public.loyalty_settings (
     referral_referred_uah numeric DEFAULT 0 NOT NULL,
     referral_min_order_uah numeric DEFAULT 0 NOT NULL,
     referral_max_per_referrer integer,
+    birthday_bonus_uah numeric DEFAULT 0 NOT NULL,
+    birthday_days_before integer DEFAULT 7 NOT NULL,
+    birthday_valid_days integer DEFAULT 14,
     CONSTRAINT loyalty_settings_id_check CHECK ((id = 1))
 );
 
@@ -2259,5 +2296,5 @@ CREATE POLICY "лише команда" ON public.timeline TO authenticated USIN
 -- PostgreSQL database dump complete
 --
 
-\unrestrict rKKKtruSQVC09sTxsFcoq8k1cHAZOTwJ53tuAVmtRc6yeJ94OfWi2uWZtIbbDJa
+\unrestrict XKq3zOu9mnwyBxlOpmOpjFT3fc16EZn4rkpkyFzv3SeVdfENlz1cjdy9M4hfRRj
 
