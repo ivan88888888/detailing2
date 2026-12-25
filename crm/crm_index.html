@@ -511,6 +511,24 @@
       border: 1px solid #E3E4E6;
     }
 
+    /* Таблиця матеріалів у стилі «Прайсу» */
+    .st-price {
+      border: 1px solid rgba(23, 24, 27, .15);
+      border-radius: .75rem;
+    }
+
+    .st-price th,
+    .st-price tbody td {
+      border-right: 1px solid rgba(23, 24, 27, .1);
+    }
+
+    .st-price thead th,
+    .st-price tr.grp td {
+      background: #F0F1F3;
+      border-bottom: 1px solid rgba(23, 24, 27, .15);
+      padding: .625rem .75rem;
+    }
+
     /* ===== ПК: іконки, шапка, згортання меню ===== */
     @media (min-width: 1024px) {
       :root {
@@ -1307,7 +1325,7 @@
       /* підписані посилання на фото одним пакетом (по 100 шляхів) */
       CT.urls = {}; const paths = [...new Set(rows.flatMap(r => [r.photo, r.carPhoto]).filter(Boolean))];
       for (let i = 0; i < paths.length; i += 100) {
-        try { const { data } = await sb.storage.from('client-photos').createSignedUrls(paths.slice(i, i + 100), 3600); (data || []).forEach(x => { if (x.signedUrl) CT.urls[x.path] = x.signedUrl; }); } catch (e) { }
+        try { const { data } = await signedUrls('client-photos', paths.slice(i, i + 100)); (data || []).forEach(x => { if (x.signedUrl) CT.urls[x.path] = x.signedUrl; }); } catch (e) { }
       }
       CT.rows = rows; CT.mode = mode;
     }
@@ -1412,7 +1430,7 @@
       const loyBtn = (r, cls) => r.loy ? `<button type="button" data-loy="${esc(r.id)}" aria-haspopup="dialog" aria-expanded="false" title="Деталі лояльності" class="${cls}"><span class="tabular-nums">${money(r.loy.balance)}</span></button>` : dash;
       const tierBadge = r => { const t = ctTier(r.sum); return t ? `<span class="shrink-0 rounded-full px-2 py-0.5 text-[11px] font-bold ${t[3]}">${t[2]}</span>` : ''; };
       const avatar = r => CT.urls[r.photo] ? `<button type="button" data-zoom="${esc(CT.urls[r.photo])}" data-cap="${esc(r.name)}" aria-label="Відкрити фото клієнта" class="rounded-full"><img src="${esc(CT.urls[r.photo])}" alt="" loading="lazy" class="h-10 w-10 cursor-zoom-in rounded-full object-cover"></button>` : `<span class="flex h-10 w-10 items-center justify-center rounded-full bg-ink/10 text-sm font-bold text-mist">${esc((r.name.match(/\p{L}/u) || ['·'])[0].toUpperCase())}</span>`;
-      const carPic = r => CT.urls[r.carPhoto] ? `<img src="${esc(CT.urls[r.carPhoto])}" alt="" loading="lazy" class="h-10 w-14 rounded-lg object-cover">` : `<span class="flex h-10 w-14 items-center justify-center rounded-lg bg-ink/5 text-mist">${r.cars.length ? cti('<path d="M3 13l2-5a2 2 0 0 1 1.9-1.3h10.2A2 2 0 0 1 19 8l2 5v5h-2v-2H5v2H3z"/><path d="M7.5 13.5h.01M16.5 13.5h.01"/>', 20) : '—'}</span>`;
+      const carPic = r => CT.urls[r.carPhoto] ? `<img src="${esc(CT.urls[r.carPhoto])}" data-zoom="${esc(CT.urls[r.carPhoto])}" data-cap="${esc(r.name)}" alt="Фото авто" loading="lazy" decoding="async" class="h-10 w-14 cursor-zoom-in rounded-lg object-cover">` : `<span class="flex h-10 w-14 items-center justify-center rounded-lg bg-ink/5 text-mist">${r.cars.length ? cti('<path d="M3 13l2-5a2 2 0 0 1 1.9-1.3h10.2A2 2 0 0 1 19 8l2 5v5h-2v-2H5v2H3z"/><path d="M7.5 13.5h.01M16.5 13.5h.01"/>', 20) : '—'}</span>`;
       const tierCell = r => tierBadge(r) || dash;
       const arrow = k => CT.sort.k !== k ? '' : CT.sort.dir > 0 ? '↑' : '↓';
       const th = (k, l, w, right) => `<th scope="col" aria-sort="${CT.sort.k === k ? (CT.sort.dir > 0 ? 'ascending' : 'descending') : 'none'}" class="sticky top-0 ${k === 'name' ? 'left-16 z-20 shadow-[1px_0_0_#D5D7DB]' : 'z-10'} border-b border-r border-ink/15 bg-[#F0F1F3] p-0 text-xs font-bold uppercase tracking-wide text-mist ${w}"><button type="button" data-sort="${k}" class="flex w-full items-center gap-1 px-3 py-2.5 ${right ? 'justify-end text-right' : 'text-left'} uppercase hover:text-ink">${l}<span class="text-accent-ink">${arrow(k)}</span></button></th>`;
@@ -1565,7 +1583,7 @@ ${sec('Згоди')}${chk('cp', 'Клієнт дав згоду на оброб�
       btn.disabled = false;
       if (r.error) return msg(r.error.code === '23505' ? 'Клієнт із таким телефоном уже є.' : 'Помилка: ' + r.error.message);
       const c = r.data, warn = dropped.length ? ['У базі немає колонок: ' + dropped.join(', ') + ' (виконайте clients_table.sql), тож ці дані не збережено.'] : [];
-      const upl = async (kind, id, file, n) => { const blob = (f._ph && f._ph[n]) || await shrink(file, 1200), path = `${kind}/${id}/${crypto.randomUUID()}.jpg`; const up = await sb.storage.from('client-photos').upload(path, blob, { contentType: 'image/jpeg' }); if (up.error) throw up.error; const u = await sb.from(kind).update({ photo_path: path }).eq('id', id); if (u.error) { await sb.storage.from('client-photos').remove([path]); throw u.error; } };
+      const upl = async (kind, id, file, n) => { const blob = (f._ph && f._ph[n]) || await shrink(file, 1200), path = `${kind}/${id}/${crypto.randomUUID()}.jpg`; const up = await putImg('client-photos', path, blob); if (up.error) throw up.error; const u = await sb.from(kind).update({ photo_path: path }).eq('id', id); if (u.error) { await sb.storage.from('client-photos').remove([path]); throw u.error; } };
       if (v('brand') || v('model')) {
         const car = { client_id: c.id, brand: v('brand') || null, model: v('model'), car_class: E.cls.value || null, plate: v('plate') || null }; if (v('vin')) car.vin = v('vin').toUpperCase();
         let q = await sb.from('cars').insert(car).select('id').single();
@@ -1587,7 +1605,7 @@ ${sec('Згоди')}${chk('cp', 'Клієнт дав згоду на оброб�
       const [c, cars, tl] = await Promise.all([sb.from('clients').select('*').eq('id', id).single(), sb.from('cars').select('*').eq('client_id', id), sb.from('timeline').select('*').eq('client_id', id).order('created_at', { ascending: false }).limit(50)]);
       if (c.error) return; const k = c.data;
       const pp = [k.photo_path, ...cars.data.map(a => a.photo_path)].filter(Boolean);
-      const su = pp.length ? ((await sb.storage.from('client-photos').createSignedUrls(pp, 3600)).data || []) : [], PU = p => (su.find(x => x.path === p) || {}).signedUrl || '';
+      const su = pp.length ? ((await signedUrls('client-photos', pp)).data || []) : [], PU = p => (su.find(x => x.path === p) || {}).signedUrl || '';
       const pic = (url, rid, kind, cls, fb) => `<label class="relative block shrink-0 cursor-pointer" title="${url ? 'Змінити фото' : 'Додати фото'}">${url ? `<img src="${esc(url)}" alt="" class="${cls} object-cover">` : `<span class="${cls} flex items-center justify-center bg-ink/10 text-mist">${fb}</span>`}<input type="file" accept="image/*" data-up="${kind}" data-id="${esc(rid)}" class="sr-only"></label>`;
       const camIco = cti('<path d="M4 8h3l1.5-2h7L17 8h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>', 18);
       const m = modal(`<div class="flex justify-between"><div class="flex min-w-0 items-center gap-3">${pic(PU(k.photo_path), k.id, 'clients', 'h-14 w-14 rounded-full', camIco)}<h2 class="text-xl font-bold">${esc(k.name)}</h2></div><button id="x" class="text-2xl leading-none text-mist" aria-label="Закрити">&times;</button></div>
@@ -1604,7 +1622,7 @@ ${sec('Згоди')}${chk('cp', 'Клієнт дав згоду на оброб�
         const kind = inp.dataset.up, rid = inp.dataset.id, msg = $('phm'); msg.textContent = 'Завантаження фото…';
         try {
           const blob = await shrink(inp.files[0], 1200), path = `${kind}/${rid}/${crypto.randomUUID()}.jpg`;
-          const up = await sb.storage.from('client-photos').upload(path, blob, { contentType: 'image/jpeg' }); if (up.error) throw up.error;
+          const up = await putImg('client-photos', path, blob); if (up.error) throw up.error;
           const old = kind === 'clients' ? k.photo_path : (cars.data.find(a => String(a.id) === rid) || {}).photo_path;
           const r = await sb.from(kind).update({ photo_path: path }).eq('id', rid);
           if (r.error) { await sb.storage.from('client-photos').remove([path]); throw r.error; }
@@ -1674,7 +1692,7 @@ ${sec('Згоди')}${chk('cp', 'Клієнт дав згоду на оброб�
     const SV_IMG = {};
     async function svImgs(paths) {
       const need = [...new Set(paths.filter(p => p && !SV_IMG[p]))]; if (!need.length) return;
-      try { const { data } = await sb.storage.from('service-images').createSignedUrls(need, 3600); (data || []).forEach(x => { if (x.signedUrl) SV_IMG[x.path] = x.signedUrl; }); } catch (e) { }
+      try { const { data } = await signedUrls('service-images', need); (data || []).forEach(x => { if (x.signedUrl) SV_IMG[x.path] = x.signedUrl; }); } catch (e) { }
     }
     const svThumb = s => SV_IMG[s.image_path]
       ? `<img src="${esc(SV_IMG[s.image_path])}" data-zoom="${esc(SV_IMG[s.image_path])}" data-cap="${esc(svFull(s))}" alt="" loading="lazy" class="h-10 w-10 cursor-zoom-in rounded-lg bg-canvas object-cover">`
@@ -1780,7 +1798,7 @@ ${sec('Згоди')}${chk('cp', 'Клієнт дав згоду на оброб�
   <label class="text-sm text-mist">Інтервал повернення, днів<input name="ret" type="number" min="1" class="${INP} mt-1" value="${esc(s.return_interval_days)}"></label>
   <label class="text-sm text-mist">Де виконується (для автопланування боксів)<select name="bk" class="${INP} mt-1"><option value="">Без боксу (не створює етап)</option><option value="wet" ${s.box_kind === 'wet' ? 'selected' : ''}>Вологий бокс</option><option value="dry" ${s.box_kind === 'dry' ? 'selected' : ''}>Сухий бокс</option><option value="outdoor" ${s.box_kind === 'outdoor' ? 'selected' : ''}>На території</option></select></label>
   <label class="text-sm text-mist">Витримка після послуги, хв (авто стоїть, майстер вільний)<input name="ag" type="number" min="0" class="${INP} mt-1" value="${esc(s.after_gap_min || 0)}"></label>
-  ${hasNew ? `<div class="text-sm text-mist">Фото<span class="mt-1 flex items-center gap-3">${SV_IMG[s.image_path] ? `<img src="${esc(SV_IMG[s.image_path])}" alt="" class="h-12 w-12 rounded-lg object-cover">` : ''}<input name="img" type="file" accept="image/*" class="min-w-0 flex-1 text-sm"></span></div>${s.image_path ? '<label class="flex gap-3 text-sm"><input name="rmimg" type="checkbox" class="h-5 w-5 accent-accent">Видалити поточне фото</label>' : ''}` : ''}
+  ${hasNew ? `<div class="text-sm text-mist">Фото<span class="mt-1 flex items-center gap-3">${SV_IMG[s.image_path] ? `<img src="${esc(SV_IMG[s.image_path])}" data-zoom="${esc(SV_IMG[s.image_path])}" alt="Відкрити фото" class="h-12 w-12 cursor-zoom-in rounded-lg object-cover">` : ''}<input name="img" type="file" accept="image/*" class="min-w-0 flex-1 text-sm"></span></div>${s.image_path ? '<label class="flex gap-3 text-sm"><input name="rmimg" type="checkbox" class="h-5 w-5 accent-accent">Видалити поточне фото</label>' : ''}` : ''}
   ${cpRows.length ? `<div class="rounded-xl bg-canvas p-3"><p class="text-sm font-semibold">Власні значення для класу</p><p class="text-xs text-mist">Порожньо = базове значення × коефіцієнт класу.</p>${cpRows.map(({ c, o }, i) => `<div class="mt-2"><span class="text-sm">${c}</span><div class="mt-1 grid grid-cols-3 gap-2"><label class="${lbl}">Ціна від<input name="cp${i}p" type="number" step="any" min="0" value="${esc(o.price_from)}" class="${INP} !px-2 !py-1.5 !text-sm"></label><label class="${lbl}">Хв<input name="cp${i}m" type="number" min="0" value="${esc(o.work_minutes)}" class="${INP} !px-2 !py-1.5 !text-sm"></label><label class="${lbl}">Час (текст)<input name="cp${i}t" value="${esc(o.duration_text)}" class="${INP} !px-2 !py-1.5 !text-sm"></label></div></div>`).join('')}</div>` : ''}
   <label class="flex gap-3 text-sm"><input name="act" type="checkbox" class="h-5 w-5 accent-accent" ${s.active ? 'checked' : ''}>Показувати в замовленнях</label><button class="${BTN}">Зберегти</button>${s.id ? `<button type="button" id="nm2" class="${BTN2}">Норми витрат матеріалів</button>` : ''}<p id="msg" class="text-sm"></p></form>`);
       $('x').onclick = closeModal;
@@ -1797,7 +1815,7 @@ ${sec('Згоди')}${chk('cp', 'Клієнт дав згоду на оброб�
           const r = s.id ? await sb.from('services').update(row).eq('id', s.id) : await sb.from('services').insert({ ...row, sort: 1000 }).select('id').single();
           if (r.error) throw r.error; const id = s.id || r.data.id;
           if (hasNew && q.img && q.img.files[0]) {
-            const blob = await shrink(q.img.files[0], 1200), path = `services/${id}/${crypto.randomUUID()}.jpg`, up = await sb.storage.from('service-images').upload(path, blob, { contentType: 'image/jpeg' }); if (up.error) throw up.error;
+            const blob = await shrink(q.img.files[0], 1200), path = `services/${id}/${crypto.randomUUID()}.jpg`, up = await putImg('service-images', path, blob); if (up.error) throw up.error;
             const u = await sb.from('services').update({ image_path: path }).eq('id', id); if (u.error) { await sb.storage.from('service-images').remove([path]); throw u.error; }
             if (s.image_path) sb.storage.from('service-images').remove([s.image_path]);
           } else if (hasNew && q.rmimg && q.rmimg.checked && s.image_path) { await sb.from('services').update({ image_path: null }).eq('id', id); sb.storage.from('service-images').remove([s.image_path]); }
@@ -2074,20 +2092,48 @@ ${sec('Згоди')}${chk('cp', 'Клієнт дав згоду на оброб�
       catch (e) { try { const out = await (await loadHeic())({ blob: f, toType: 'image/jpeg', quality: .9 }); d = await decodeImg(Array.isArray(out) ? out[0] : out); } catch (e2) { throw new Error(heic ? 'не вдалося обробити HEIC-фото' : 'не вдалося прочитати файл'); } }
       const { img, u } = d, k = Math.min(1, max / Math.max(img.width, img.height)), c = document.createElement('canvas'); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
       c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(u);
-      return new Promise((res, rej) => c.toBlob(b => b ? res(b) : rej(new Error('не вдалося стиснути')), 'image/jpeg', 0.8));
+      const to = type => new Promise(res => c.toBlob(res, type, 0.82));
+      let out = await to('image/webp');
+      if (!out || out.type !== 'image/webp') {
+        const x = c.getContext('2d'); x.globalCompositeOperation = 'destination-over'; x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height);
+        out = await to('image/jpeg');
+      }
+      if (!out) throw new Error('не вдалося стиснути');
+      return out;
     };
+    /* Завантаження фото: довгий кеш (імена унікальні); якщо сховище не приймає WebP — повтор у JPEG */
+    async function putImg(bucket, path, blob) {
+      const send = b => sb.storage.from(bucket).upload(path, b, { contentType: b.type || 'image/jpeg', cacheControl: '31536000' });
+      let up = await send(blob);
+      if (up.error && blob.type === 'image/webp' && /mime|type/i.test(up.error.message)) {
+        const img = await createImageBitmap(blob), c = document.createElement('canvas'); c.width = img.width; c.height = img.height;
+        const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(img, 0, 0);
+        up = await send(await new Promise(res => c.toBlob(res, 'image/jpeg', 0.82)));
+      }
+      return up;
+    }
+    /* Підписані посилання тримаємо 50 хв: та сама адреса — фото береться з кешу браузера, а не качається знову */
+    const SIGNED = new Map();
+    async function signedUrls(bucket, paths) {
+      const now = Date.now(), key = p => bucket + '/' + p, need = paths.filter(p => !(SIGNED.get(key(p)) || {}).until || SIGNED.get(key(p)).until < now);
+      if (need.length) {
+        const { data } = await sb.storage.from(bucket).createSignedUrls(need, 3600);
+        (data || []).forEach(x => { if (x.signedUrl) SIGNED.set(key(x.path), { url: x.signedUrl, until: now + 50 * 60000 }); });
+      }
+      return { data: paths.map(p => ({ path: p, signedUrl: (SIGNED.get(key(p)) || {}).url })) };
+    }
     async function renderPhotos(id, rows, box) {
-      const urls = rows.length ? ((await sb.storage.from('order-photos').createSignedUrls(rows.map(r => r.path), 3600)).data || []) : [];
+      const urls = rows.length ? ((await signedUrls('order-photos', rows.map(r => r.path))).data || []) : [];
       const url = p => (urls.find(u => u.path === p) || {}).signedUrl || '';
       box.innerHTML = Object.entries(KP).map(([k, l]) => `<div><div class="mb-1 flex items-center justify-between text-sm"><span class="font-semibold">${l}</span><label class="${BTN2} cursor-pointer px-3 py-1 text-sm">+ Фото<input type="file" accept="image/*" multiple data-up="${k}" class="sr-only"></label></div>
-    <div class="grid grid-cols-3 gap-2">${rows.filter(r => r.kind === k).map(r => `<div class="relative"><a href="${esc(url(r.path))}" target="_blank" rel="noopener"><img src="${esc(url(r.path))}" alt="${l}" loading="lazy" class="aspect-square w-full rounded-xl object-cover"></a><button type="button" data-dp="${r.id}" data-path="${esc(r.path)}" class="absolute right-1 top-1 h-6 w-6 rounded-full bg-black/70 text-white text-sm leading-none" aria-label="Видалити фото">&times;</button></div>`).join('')}</div></div>`).join('') + '<p id="phm" class="text-xs text-mist"></p>';
+    <div class="grid grid-cols-3 gap-2">${rows.filter(r => r.kind === k).map(r => `<div class="relative"><img src="${esc(url(r.path))}" data-zoom="${esc(url(r.path))}" data-cap="${l}" alt="${l}" loading="lazy" decoding="async" class="aspect-square w-full cursor-zoom-in rounded-xl object-cover"><button type="button" data-dp="${r.id}" data-path="${esc(r.path)}" class="absolute right-1 top-1 h-6 w-6 rounded-full bg-black/70 text-white text-sm leading-none" aria-label="Видалити фото">&times;</button></div>`).join('')}</div></div>`).join('') + '<p id="phm" class="text-xs text-mist"></p>';
       const reload = async () => renderPhotos(id, (await sb.from('order_photos').select('*').eq('order_id', id).order('created_at')).data || [], box);
       box.querySelectorAll('[data-up]').forEach(inp => inp.onchange = async () => {
         const files = [...inp.files], say = t => { const m = $('phm'); if (m) m.textContent = t; }; let fail = 0;
         for (let i = 0; i < files.length; i++) {
           say(`Завантаження ${i + 1} з ${files.length}…`);
           try {
-            const path = `${id}/${crypto.randomUUID()}.jpg`, up = await sb.storage.from('order-photos').upload(path, await shrink(files[i]), { contentType: 'image/jpeg' });
+            const path = `${id}/${crypto.randomUUID()}.jpg`, up = await putImg('order-photos', path, await shrink(files[i]));
             if (up.error) throw up.error; const r = await sb.from('order_photos').insert({ order_id: id, kind: inp.dataset.up, path }); if (r.error) throw r.error;
           } catch (e) { fail++; console.warn(e); }
         }
@@ -2119,11 +2165,11 @@ ${sec('Згоди')}${chk('cp', 'Клієнт дав згоду на оброб�
     const STK_IMG = {};
     async function stImgs(paths) {
       const need = [...new Set(paths.filter(p => p && !STK_IMG[p]))]; if (!need.length) return;
-      const { data } = await sb.storage.from('material-images').createSignedUrls(need, 3600);
+      const { data } = await signedUrls('material-images', need);
       (data || []).forEach(x => { if (x.signedUrl) STK_IMG[x.path] = x.signedUrl; });
     }
     const stDash = v => v || v === 0 ? esc(v) : '<span class="text-mist">—</span>';
-    const stThumb = m => STK_IMG[m.image_path] ? `<img src="${esc(STK_IMG[m.image_path])}" alt="" loading="lazy" class="h-10 w-10 rounded-lg bg-canvas object-cover">`
+    const stThumb = m => STK_IMG[m.image_path] ? `<img src="${esc(STK_IMG[m.image_path])}" data-zoom="${esc(STK_IMG[m.image_path])}" data-cap="${esc(m.name)}" alt="" loading="lazy" decoding="async" class="h-10 w-10 cursor-zoom-in rounded-lg bg-canvas object-cover">`
       : `<span class="flex h-10 w-10 items-center justify-center rounded-lg bg-canvas text-sm font-bold text-mist" aria-hidden="true">${esc(String(m.name || '?').trim().charAt(0).toUpperCase())}</span>`;
     const stState = m => +m.balance < 0 ? 'minus' : +m.balance === 0 ? 'zero' : (+m.min_stock > 0 && +m.balance <= +m.min_stock) ? 'low' : 'ok';
     const ST_ROW = { low: 'bg-amber-100', zero: 'bg-red-100', minus: 'bg-red-100' };   // підсвітка рядка: мін. залишок / закінчилися
@@ -2161,7 +2207,7 @@ ${sec('Згоди')}${chk('cp', 'Клієнт дав згоду на оброб�
     const stGroupRow = (n, label, count) => `<tr><td colspan="${n}" class="border-b border-ink/10 bg-canvas px-3 py-1.5"><div class="sticky left-3 inline-block text-xs font-bold uppercase tracking-wide text-mist">${esc(label)} · ${count}</div></td></tr>`;
     const stWrap = (cols, sort, body, foot = '', hcls = 'max-h-[calc(100dvh-17rem)]') => `<div class="${hcls} overflow-auto rounded-2xl bg-card" tabindex="0" role="region" aria-label="Таблиця матеріалів"><table class="w-full min-w-max border-separate border-spacing-0 text-sm"><thead>${stHead(cols, sort)}</thead><tbody>${body}</tbody>${foot}</table></div>`;
     const stSorted = (rows, c, dir) => rows.slice().sort((a, b) => { const x = c.val(a), y = c.val(b), ex = v => v == null || v === ''; if (ex(x)) return ex(y) ? 0 : 1; if (ex(y)) return -1; return (typeof x === 'number' && typeof y === 'number' ? x - y : String(x).localeCompare(String(y), 'uk')) * dir; });
-    let stockSort = { k: null, dir: 1 }, stockExp = false;
+    let stockSort = { k: null, dir: 1 };
 
     /* Друк: показуємо лише #print-area (стилі в @media print) */
     function printDoc(html) {
@@ -2201,20 +2247,28 @@ ${sec('Згоди')}${chk('cp', 'Клієнт дав згоду на оброб�
       return [...m].sort((a, b) => rank(a[0]) - rank(b[0]) || a[0].localeCompare(b[0], 'uk')).map(([k, r]) => ({ k, rows: r.sort(cmp) }));
     };
     function printEquipment(rows, date = new Date()) {
+      const kt = (EQ_KIND[stockTab] || EQ_KIND.eq).t;
       const g = eqGroups(rows), hasCat = g.some(x => x.k); let n = 0, sum = 0;
       const body = g.map(x => (hasCat ? `<tr class="g"><th colspan="9">${esc(x.k || 'Без категорії')}</th></tr>` : '') + x.rows.map(e => {
         sum += +e.cost_uah || 0;
         return `<tr class="fill"><td class="n">${++n}</td><td>${esc(e.name)}</td><td>${esc(e.inv_number)}</td><td>${esc(e.serial_number)}</td><td>${esc(e.boxes && e.boxes.name)}</td><td>${esc(e.masters && e.masters.name)}</td><td class="n">${stN(e.cost_uah)}</td><td>${EQ_ST[e.status]}</td><td>${e.found === true ? 'Є' : e.found === false ? 'Немає' : ''}${e.remark ? ' · ' + esc(e.remark) : ''}</td></tr>`;
       }).join('')).join('');
-      printDoc(`${stPrintHead('Інвентаризація обладнання', 'станом на ' + stDate(date))}<table><thead><tr><th>№</th><th>Назва</th><th>Інв. №</th><th>Сер. №</th><th>Розташування</th><th>Відповідальний</th><th class="n">Вартість, грн</th><th>Статус</th><th style="width:22mm">Наявність</th></tr></thead><tbody>${body}<tr><th colspan="6" class="n">Разом</th><th class="n">${stN(sum)}</th><th colspan="2"></th></tr></tbody></table>${stSig('Відповідальний', 'Перевірив')}`);
+      printDoc(`${stPrintHead('Інвентаризація: ' + kt, 'станом на ' + stDate(date))}<table><thead><tr><th>№</th><th>Назва</th><th>Інв. №</th><th>Сер. №</th><th>Розташування</th><th>Відповідальний</th><th class="n">Вартість, грн</th><th>Статус</th><th style="width:22mm">Наявність</th></tr></thead><tbody>${body}<tr><th colspan="6" class="n">Разом</th><th class="n">${stN(sum)}</th><th colspan="2"></th></tr></tbody></table>${stSig('Відповідальний', 'Перевірив')}`);
     }
+
+    /* Вкладки обліку в таблиці equipment (колонка asset_kind, equipment_kind.sql) */
+    const EQ_KIND = {
+      eq: { db: 'equipment', t: 'Обладнання', ph: 'Пошук обладнання', add: 'Прихід обладнання', val: 'Вартість обладнання', other: 'Загальне обладнання' },
+      tech: { db: 'machinery', t: 'Техніка', ph: 'Пошук техніки', add: 'Прихід техніки', val: 'Вартість техніки', other: 'Техніка' },
+      tmc: { db: 'tmc', t: 'ТМЦ', ph: 'Пошук ТМЦ', add: 'Прихід ТМЦ', val: 'Вартість ТМЦ', other: 'ТМЦ' }
+    };
 
     async function viewStock() {
       let redraw = () => { };
-      const eq = stockTab === 'eq';
-      pageTools({ title: 'Склад', ph: eq ? 'Пошук обладнання' : 'Пошук: назва, артикул, бренд, постачальник', value: SQ.stock, add: () => eq ? openEquipment(null) : openMaterial(null), label: eq ? 'Прихід обладнання' : 'Новий матеріал', onSearch: v => { SQ.stock = v; redraw(); } },
-        `<div class="mb-4 mt-4 flex flex-wrap items-center gap-2 lg:mt-0">${[['mat', 'Матеріали'], ['eq', 'Обладнання']].map(([k, l]) => `<button data-st="${k}" class="rounded-full border px-4 py-2 text-sm ${stockTab === k ? 'border-accent bg-accent font-bold text-ink' : 'border-ink/25 text-mist'}">${l}</button>`).join('')}<span class="flex-1"></span>${eq ? `<button id="s-eqinv" class="${SBTN}">Інвентаризація</button>` : `<button id="s-rcpt" type="button" class="${SBTN}">Прихід за чеком</button><button id="s-inv" class="${SBTN}">Інвентаризація</button>`}</div><div id="sum" class="mb-4"></div><div id="list"></div>`);
-      document.querySelectorAll('[data-st]').forEach(b => b.onclick = () => { stockTab = b.dataset.st; SQ.stock = ''; stockLow = false; stockExp = false; stockSort = { k: null, dir: 1 }; viewStock(); });
+      const eq = stockTab !== 'mat', K = EQ_KIND[stockTab];
+      pageTools({ title: 'Склад', ph: eq ? K.ph : 'Пошук: назва, артикул, бренд, постачальник', value: SQ.stock, add: () => eq ? openEquipment(null) : openMaterial(null), label: eq ? K.add : 'Новий матеріал', onSearch: v => { SQ.stock = v; redraw(); } },
+        `<div class="mb-4 mt-4 flex flex-wrap items-center gap-2 lg:mt-0">${[['mat', 'Матеріали'], ...Object.entries(EQ_KIND).map(([k, x]) => [k, x.t])].map(([k, l]) => `<button data-st="${k}" class="rounded-full border px-4 py-2 text-sm ${stockTab === k ? 'border-accent bg-accent font-bold text-ink' : 'border-ink/25 text-mist'}">${l}</button>`).join('')}<span class="flex-1"></span>${eq ? `<button id="s-eqrcpt" type="button" class="${SBTN}">Прихід за чеком</button><button id="s-eqinv" class="${SBTN}">Інвентаризація</button>` : `<button id="s-rcpt" type="button" class="${SBTN}">Прихід за чеком</button><button id="s-inv" class="${SBTN}">Інвентаризація</button>`}</div><div id="sum" class="mb-4"></div><div id="list"></div>`);
+      document.querySelectorAll('[data-st]').forEach(b => b.onclick = () => { stockTab = b.dataset.st; SQ.stock = ''; stockLow = false; stockSort = { k: null, dir: 1 }; viewStock(); });
       if (eq) return viewEquipment(f => { redraw = f; });
       $('s-inv').onclick = openInventoryMenu;
       const { data, error } = await sb.from('v_stock').select('*').order('name');
@@ -2222,66 +2276,82 @@ ${sec('Згоди')}${chk('cp', 'Клієнт дав згоду на оброб�
       for (const k in STK_IMG) delete STK_IMG[k]; await stImgs(data.map(m => m.image_path));
       $('s-rcpt').onclick = () => openReceipt(data.filter(m => m.active));
       MAT_CATS = [...new Set(data.map(m => m.category).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'uk'));
-      const act = data.filter(m => m.active), nCrit = act.filter(m => stState(m) !== 'ok').length, nExp = act.filter(m => stExp(m.expires_at)).length, cols = STK_ORDER.map(k => STK[k]);
-      let shown = [], fltOpen = false;
+      const act = data.filter(m => m.active), nCrit = act.filter(m => stState(m) !== 'ok').length, cols = STK_ORDER.map(k => STK[k]);
+      let shown = [];
       const nLow = act.filter(m => stState(m) === 'low').length;
-      const byStock = m => !stockLow || (m.active && (stockLow === 'crit' ? stState(m) !== 'ok' : stockLow === 'low' ? stState(m) === 'low' : ['zero', 'minus'].includes(stState(m))));
-      const opts = (list, cur) => list.map(([v, l]) => `<option value="${v}"${cur === v ? ' selected' : ''}>${l}</option>`).join('');
-      const fld = (t, id, list, cur) => `<label class="block rounded-xl border border-ink/15 p-3 text-sm font-semibold">${t}<select id="${id}" class="mt-2 w-full rounded-lg border border-ink/20 bg-canvas px-3 py-2 font-normal">${opts(list, cur)}</select></label>`;
+      const byStock = m => !stockLow || (m.active && (stockLow === 'low' ? stState(m) === 'low' : ['zero', 'minus'].includes(stState(m))));
+      /* плитка-фільтр: повторне натискання показує знову всі позиції */
+      const pick = (k, label, val) => `<button type="button" data-flt="${k}" aria-pressed="${stockLow === k}" class="rounded-2xl bg-card p-3 text-left ${stockLow === k ? 'ring-2 ring-accent' : ''}"><span class="block text-xs text-mist">${label}</span><span class="mt-0.5 block text-lg font-extrabold">${val}</span></button>`;
       const draw = () => {
         const sq = SQ.stock.toLowerCase();
-        shown = data.filter(m => (!sq || [m.name, m.sku, m.brand, m.supplier, m.color, m.category].join(' ').toLowerCase().includes(sq)) && byStock(m) && (!stockExp || stExp(m.expires_at)));
-        const nf = (stockLow ? 1 : 0) + (stockExp ? 1 : 0);
-        $('sum').innerHTML = `<div class="relative flex justify-end">
-        <button id="s-flt" type="button" aria-haspopup="dialog" aria-expanded="${fltOpen}" aria-label="Фільтр" title="Фільтр" class="relative z-40 flex h-10 w-10 items-center justify-center rounded-full border border-ink/25 bg-white text-ink transition hover:bg-canvas"><svg width="20" height="20" ${svgAttr}><path d="M3 4h18l-7 8.5V19l-4 2v-8.5z"/></svg>${nf ? `<span class="absolute -right-1 -top-1 flex h-5 min-w-[1.25rem] items-center justify-center rounded-full bg-accent px-1 text-xs font-bold text-ink">${nf}</span>` : ''}</button>
-        ${fltOpen ? `<div id="s-flt-bd" class="fixed inset-0 z-30"></div>
-        <div role="dialog" aria-label="Фільтр" class="absolute right-0 top-full z-40 mt-2 w-72 max-w-full space-y-2 rounded-2xl border border-ink/15 bg-card p-3 text-left shadow-2xl">
-          ${fld('Залишок', 's-low', [['', 'Усі'], ['crit', `Критичний залишок (${nCrit})`], ['low', `Мінімальний залишок (${nLow})`], ['zero', `Закінчилися (${nCrit - nLow})`]], stockLow || '')}
-          ${fld('Термін придатності', 's-exp', [['', 'Усі'], ['30', `≤ 30 днів (${nExp})`]], stockExp ? '30' : '')}
-          <div class="flex items-center justify-between pt-1"><button id="s-flt-reset" type="button" class="text-sm text-mist hover:text-ink">Скинути фільтри</button><button id="s-flt-x" type="button" aria-label="Закрити" class="flex h-9 w-9 items-center justify-center rounded-xl border border-ink/25 text-xl leading-none">&times;</button></div>
-        </div>` : ''}
-      </div>
-      <div class="mt-2 grid grid-cols-2 gap-2">${stTile('Вартість складу', stN(act.reduce((n, m) => n + stVal(m), 0), 0) + ' грн')}${stTile('Позицій', act.length)}</div>`;
-        $('s-flt').onclick = () => { fltOpen = !fltOpen; draw(); };
-        if (fltOpen) {
-          $('s-flt-bd').onclick = $('s-flt-x').onclick = () => { fltOpen = false; draw(); };
-          $('s-low').onchange = e => { stockLow = e.target.value || false; draw(); };
-          $('s-exp').onchange = e => { stockExp = !!e.target.value; draw(); };
-          $('s-flt-reset').onclick = () => { stockLow = false; stockExp = false; draw(); };
-        }
+        shown = data.filter(m => (!sq || [m.name, m.sku, m.brand, m.supplier, m.color, m.category].join(' ').toLowerCase().includes(sq)) && byStock(m));
+        $('sum').innerHTML = `<div class="grid grid-cols-2 gap-2 sm:grid-cols-4"><button type="button" data-flt="" class="rounded-2xl bg-card p-3 text-left"><span class="block text-xs text-mist">Позицій</span><span class="mt-0.5 block text-lg font-extrabold">${act.length}</span></button>${stTile('Вартість матеріалів', stN(act.reduce((n, m) => n + stVal(m), 0), 0) + ' грн')}${pick('low', 'Мінімальний залишок', nLow)}${pick('zero', 'Закінчилися', nCrit - nLow)}</div>`;
+        document.querySelectorAll('[data-flt]').forEach(b => b.onclick = () => { const k = b.dataset.flt; stockLow = !k || stockLow === k ? false : k; draw(); });
         const old = $('list').firstElementChild, sl = old ? old.scrollLeft : 0, stp = old ? old.scrollTop : 0, rowH = m => stRow(cols, m, `data-m="${m.id}"`, m.active === false ? '' : ST_ROW[stState(m)]);
-        let body;
+        let body, first = '';
         if (stockSort.k) body = stSorted(shown, STK[stockSort.k], stockSort.dir).map(rowH).join('');
-        else { const g = stGroups(shown), has = g.some(x => x.k); body = g.map(x => (has ? stGroupRow(cols.length, x.k || 'Без категорії', x.rows.length) : '') + x.rows.map(rowH).join('')).join(''); }
-        const FOOT = 'border-t border-ink/15 bg-card px-3 py-2.5 font-semibold';
-        const foot = `<tfoot><tr><td colspan="${cols.length - 1}" class="${FOOT}"><div class="sticky left-3 inline-flex flex-wrap items-center gap-x-5 gap-y-1">Разом: ${shown.length} поз.</div></td><td class="${FOOT} whitespace-nowrap text-right tabular-nums">${stN(shown.reduce((n, m) => n + stVal(m), 0))} грн</td></tr></tfoot>`;
-        $('list').innerHTML = shown.length ? stWrap(cols, { ...stockSort, on: true }, body, foot) + `<p class="mt-2 pb-4 text-xs text-mist">К-сть = Залишок ÷ Обсяг упаковки (без обсягу упаковки показується «—»). Жовтий рядок — мінімальний залишок, червоний — закінчилися. Термін: червоним прострочено, помаранчевим до 14 днів, сірим до 30 днів.</p>`
+        else { const g = stGroups(shown), has = g.some(x => x.k); first = has ? g[0].k || 'Без категорії' : '';   // перший блок підписаний у шапці, поряд із назвами колонок
+          body = g.map((x, i) => (has && i ? `<tr class="grp"><td colspan="${cols.length}"><div class="sticky left-3 inline-block text-base font-bold text-mist">${esc(x.k || 'Без категорії')}</div></td></tr>` : '') + x.rows.map(rowH).join('')).join(''); }
+        $('list').innerHTML = shown.length ? stWrap(first ? cols.map(c => c.k === 'name' ? { ...c, t: esc(first) } : c) : cols, { ...stockSort, on: true }, body, '', 'overflow-x-auto') 
           : `<p class="text-mist">${data.length ? 'Нічого не знайдено.' : 'Матеріалів ще немає. Додайте перший.'}</p>`;
-        const nw = $('list').firstElementChild; if (nw && nw.scrollTo) nw.scrollTo(sl, stp);
+        const nw = $('list').firstElementChild; if (shown.length) nw.classList.add('st-price'); if (nw && nw.scrollTo) nw.scrollTo(sl, stp);
         document.querySelectorAll('[data-sort]').forEach(b => b.onclick = () => { const k = b.dataset.sort; stockSort = stockSort.k !== k ? { k, dir: 1 } : stockSort.dir > 0 ? { k, dir: -1 } : { k: null, dir: 1 }; draw(); });
         document.querySelectorAll('[data-m]').forEach(b => b.onclick = () => openMaterial(data.find(x => x.id == b.dataset.m))); };
 
       redraw = draw; draw();
     }
     async function viewEquipment(setRedraw) {
-      const { data, error } = await sb.from('equipment').select('*, boxes(name), masters(name)').order('name');
+      const K = EQ_KIND[stockTab], res = await sb.from('equipment').select('*, boxes(name), masters(name)').order('name'), error = res.error;
       if (error) return $('list').textContent = 'Помилка: ' + error.message + ' (чи виконано schema_state.sql?)';
+      const data = res.data.filter(e => (e.asset_kind || 'equipment') === K.db);
       EQ_CATS = [...new Set(data.map(e => e.category).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'uk'));
       const live = data.filter(e => e.status !== 'written_off'), today = stLocal(Date.now()), soon = stLocal(Date.now() + 30 * 864e5);
       const nSoon = live.filter(e => e.warranty_until && e.warranty_until >= today && e.warranty_until <= soon).length, nRep = live.filter(e => e.status === 'repair').length;
       let shown = [];
       const draw = () => {
         const sq = SQ.stock.toLowerCase(); shown = data.filter(e => !sq || [e.name, e.inv_number, e.serial_number, e.category, e.supplier].join(' ').toLowerCase().includes(sq));
-        $('sum').innerHTML = `<div class="grid grid-cols-2 gap-2 sm:grid-cols-4">${stTile('Одиниць', live.length)}${stTile('Вартість', stN(live.reduce((n, e) => n + (+e.cost_uah || 0), 0), 0) + ' грн')}${stTile('У ремонті', nRep, nRep)}${stTile('Гарантія спливає за 30 днів', nSoon, nSoon)}</div>`;
-        const g = eqGroups(shown), hasCat = g.some(x => x.k);
+        $('sum').innerHTML = `<div class="grid grid-cols-2 gap-2 sm:grid-cols-4">${stTile('Одиниць', live.length)}${stTile(K.val, stN(live.reduce((n, e) => n + (+e.cost_uah || 0), 0), 0) + ' грн')}${stTile('У ремонті', nRep, nRep)}${stTile('Гарантія спливає за 30 днів', nSoon, nSoon)}</div>`;
+        const g = eqGroups(shown), md = 'hidden md:table-cell', TD = 'border-b border-r border-ink/10 px-3 py-2 last:border-r-0 group-hover:bg-[#F7F7F8]';
+        const TH = 'border-b border-r border-ink/15 bg-[#F0F1F3] px-3 py-2.5 last:border-r-0 font-bold text-mist';
+        /* шапка кожного блоку, як у «Прайсі»: назва напряму + підписи колонок */
+        const th = (t, cls = 'text-left') => `<th scope="col" class="${TH} whitespace-nowrap text-xs ${cls}">${t}</th>`;
+        const head = (k, i) => i ? `<tr><th scope="colgroup" colspan="${matchMedia('(min-width:768px)').matches ? 8 : 6}" class="${TH} text-left text-base">${esc(k)}</th></tr>` : `<tr><th scope="col" class="${TH} text-left text-base">${esc(k)}</th>${th('Інв. №')}${th('Розташування')}${th('Відповідальний', md + ' text-left')}${th('Придбано', md + ' text-left')}${th('Вартість, грн', 'text-right')}${th('Гарантія до')}${th('Статус')}</tr>`;
         const tr = e => { const exp = e.warranty_until && e.warranty_until < today && e.status !== 'written_off';
-          return `<tr data-e="${e.id}" class="cursor-pointer border-t border-ink/10 hover:bg-canvas ${e.status === 'written_off' ? 'opacity-60' : ''}"><td class="px-3 py-2"><button type="button" class="text-left font-semibold">${esc(e.name)}</button></td><td class="px-3 py-2 text-mist">${esc(e.inv_number)}</td><td class="px-3 py-2">${esc(e.boxes && e.boxes.name)}</td><td class="hidden px-3 py-2 md:table-cell">${esc(e.masters && e.masters.name)}</td><td class="hidden px-3 py-2 md:table-cell">${stDate(e.purchased_at)}</td><td class="px-3 py-2 text-right tabular-nums">${stN(e.cost_uah)}</td><td class="px-3 py-2 ${exp ? 'font-bold text-accent-ink' : ''}">${stDate(e.warranty_until)}</td><td class="px-3 py-2">${e.status === 'repair' ? stChip(EQ_ST.repair, 'bg-accent/15 text-accent-ink') : `<span class="text-mist">${EQ_ST[e.status]}</span>`}</td></tr>`; };
-        $('list').innerHTML = shown.length ? `<div class="overflow-x-auto rounded-2xl bg-card"><table class="w-full text-sm"><thead><tr class="text-xs text-mist">${stTh('Назва', 'text-left')}${stTh('Інв. №', 'text-left')}${stTh('Розташування', 'text-left')}${stTh('Відповідальний', 'hidden text-left md:table-cell')}${stTh('Придбано', 'hidden text-left md:table-cell')}${stTh('Вартість, грн', 'text-right')}${stTh('Гарантія до', 'text-left')}${stTh('Статус', 'text-left')}</tr></thead><tbody>${g.map(x => (hasCat ? `<tr class="bg-canvas"><th colspan="8" class="px-3 py-2 text-left text-xs font-bold uppercase tracking-wide text-mist">${esc(x.k || 'Без категорії')} · ${x.rows.length}</th></tr>` : '') + x.rows.map(tr).join('')).join('')}</tbody></table></div>`
-          : `<p class="text-mist">${data.length ? 'Нічого не знайдено.' : 'Обладнання ще не додано. Натисніть «+», щоб оформити прихід.'}</p>`;
+          return `<tr data-e="${e.id}" class="group cursor-pointer ${e.status === 'written_off' ? 'opacity-60' : ''}"><td class="${TD}"><button type="button" class="text-left font-semibold">${esc(e.name)}</button></td><td class="${TD} whitespace-nowrap text-mist">${esc(e.inv_number)}</td><td class="${TD}">${esc(e.boxes && e.boxes.name)}</td><td class="${TD} ${md}">${esc(e.masters && e.masters.name)}</td><td class="${TD} ${md}">${stDate(e.purchased_at)}</td><td class="${TD} text-right tabular-nums">${stN(e.cost_uah)}</td><td class="${TD} ${exp ? 'font-bold text-accent-ink' : ''}">${stDate(e.warranty_until)}</td><td class="${TD}">${e.status === 'repair' ? stChip(EQ_ST.repair, 'bg-accent/15 text-accent-ink') : `<span class="text-mist">${EQ_ST[e.status]}</span>`}</td></tr>`; };
+        $('list').innerHTML = shown.length ? `<div class="overflow-x-auto rounded-xl border border-ink/15 bg-white"><table class="w-full border-separate border-spacing-0 text-sm"><tbody class="[&>tr:last-child>td]:border-b-0">${g.map((x, i) => head(x.k === EQ_OTHER ? K.other : x.k, i) + x.rows.map(tr).join('')).join('')}</tbody></table></div>`
+          : `<div class="overflow-x-auto rounded-xl border border-ink/15 bg-white"><table class="w-full border-separate border-spacing-0 text-sm"><tbody>${head(K.t, 0)}<tr><td colspan="${matchMedia('(min-width:768px)').matches ? 8 : 6}" class="px-3 py-3 text-mist">${data.length ? 'Нічого не знайдено.' : 'Ще нічого не додано. Натисніть «+».'}</td></tr></tbody></table></div>`;
         document.querySelectorAll('[data-e]').forEach(b => b.onclick = () => openEquipment(data.find(x => x.id == b.dataset.e))); };
+      $('s-eqrcpt').onclick = openEqReceipt;
       $('s-eqinv').onclick = () => openEqInventoryMenu(data.filter(e => e.status !== 'written_off'));
       setRedraw(draw); draw();
     }
+    /* Прихід за чеком для обладнання, техніки й ТМЦ: кожен рядок — окрема позиція */
+    function openEqReceipt() {
+      const K = EQ_KIND[stockTab];
+      const row = () => `<div class="rrow grid grid-cols-[minmax(0,1fr)_7rem_7rem_auto] items-end gap-2">${stF('Назва', `<input data-n class="${INP} mt-1">`)}${stF('Інв. №', `<input data-i class="${INP} mt-1">`)}${stF('Вартість, грн', `<input data-c type="number" step="any" min="0" class="${INP} mt-1">`)}<button type="button" data-del class="px-2 pb-2 text-2xl leading-none text-mist" aria-label="Прибрати рядок">&times;</button></div>`;
+      formModal('Прихід за чеком: ' + K.t, `<form id="qf" class="grid gap-3">
+  <div class="grid grid-cols-3 gap-2">${stF('Постачальник', `<input name="sup" class="${INP} mt-1">`)}${stF('Номер чека', `<input name="num" class="${INP} mt-1">`)}${stF('Дата', `<input name="date" type="date" value="${stLocal(Date.now())}" class="${INP} mt-1">`)}</div>
+  <div id="qrows" class="grid gap-3"></div>
+  <div><button type="button" id="qadd" class="${BTN2}">+ Рядок</button></div>
+  <p class="text-lg font-bold">Разом: <span id="qtot">0</span> грн</p><button class="${BTN}">Оприбуткувати</button><p id="msg" role="alert" class="text-sm"></p></form>`);
+      const rows = $('qrows'), form = $('qf');
+      const total = () => { $('qtot').textContent = stN([...rows.querySelectorAll('[data-c]')].reduce((n, x) => n + (+x.value || 0), 0)); };
+      const add = () => rows.insertAdjacentHTML('beforeend', row());
+      add(); $('x').onclick = closeModal; $('qadd').onclick = add; rows.oninput = total;
+      rows.onclick = e => { const d = e.target.closest('[data-del]'); if (d) { d.closest('.rrow').remove(); total(); } };
+      form.onsubmit = async ev => {
+        ev.preventDefault();
+        const v = n => form[n].value.trim() || null, val = (r, a) => r.querySelector(a).value.trim();
+        const items = [...rows.querySelectorAll('.rrow')].filter(r => val(r, '[data-n]')).map(r => ({ name: val(r, '[data-n]'), inv_number: val(r, '[data-i]') || null, cost_uah: +val(r, '[data-c]') || 0, supplier: v('sup'), purchased_at: v('date'), note: v('num') ? 'Чек № ' + v('num') : null, status: 'active', created_by: me.id, ...(K.db === 'equipment' ? {} : { asset_kind: K.db }) }));
+        if (!items.length) return $('msg').textContent = 'Додайте хоча б одну позицію з назвою.';
+        const btn = ev.submitter; if (btn) btn.disabled = true;
+        const { error } = await sb.from('equipment').insert(items);
+        if (!error) return closeModal(), render();
+        if (btn) btn.disabled = false;
+        $('msg').textContent = error.code === '23505' ? 'Інвентарний номер уже використано.' : /asset_kind/.test(error.message) ? 'Спершу виконайте equipment_kind.sql у Supabase.' : 'Помилка: ' + error.message;
+      };
+    }
+
     /* Прихід за чеком: кілька матеріалів одним записом. Ціна за одиницю = сума рядка ÷ кількість в одиницях обліку */
     function openReceipt(mats) {
       const list = [...mats].sort((a, b) => a.name.localeCompare(b.name, 'uk'));
@@ -2347,7 +2417,7 @@ ${sec('Згоди')}${chk('cp', 'Клієнт дав згоду на оброб�
   <div class="grid grid-cols-2 gap-2">${stF('Колір', `<input name="color" value="${esc(m && m.color)}" class="${INP} mt-1">`)}${stF('Термін придатності', `<input name="exp" type="date" value="${esc(m && m.expires_at)}" class="${INP} mt-1">`)}</div>
   <div class="grid grid-cols-2 gap-2">${stF('Одиниця обліку', `<select name="unit" class="${INP} mt-1">${UNITS.map(u => `<option ${m && m.unit === u ? 'selected' : ''}>${u}</option>`).join('')}</select>`)}${stF('Мін. залишок', `<input name="min" type="number" step="any" min="0" value="${m ? m.min_stock : ''}" class="${INP} mt-1">`)}</div>
   ${stF('Обсяг упаковки (в одиницях обліку)', `<input name="pack" type="number" step="any" min="0" placeholder="Напр. 1000 для флакона 1000 мл" value="${m && m.pack_size ? m.pack_size : ''}" class="${INP} mt-1">`)}<p class="-mt-2 text-xs text-mist">К-сть у таблиці = Залишок ÷ Обсяг упаковки. Залиште порожнім, щоб К-сть не дублювала Залишок.</p>
-  ${stF('Зображення', `<span class="mt-1 flex items-center gap-3">${m && STK_IMG[m.image_path] ? `<img src="${esc(STK_IMG[m.image_path])}" alt="" class="h-12 w-12 rounded-lg object-cover">` : ''}<input name="img" type="file" accept="image/*" class="min-w-0 flex-1 text-sm"></span>`)}${m && m.image_path ? `<label class="flex gap-3 text-sm"><input name="rmimg" type="checkbox" class="h-5 w-5 accent-accent">Видалити поточне зображення</label>` : ''}
+  ${stF('Зображення', `<span class="mt-1 flex items-center gap-3">${m && STK_IMG[m.image_path] ? `<img src="${esc(STK_IMG[m.image_path])}" data-zoom="${esc(STK_IMG[m.image_path])}" data-cap="${esc(m.name)}" alt="Відкрити фото" class="h-12 w-12 cursor-zoom-in rounded-lg object-cover">` : ''}<input name="img" type="file" accept="image/*" class="min-w-0 flex-1 text-sm"></span>`)}${m && m.image_path ? `<label class="flex gap-3 text-sm"><input name="rmimg" type="checkbox" class="h-5 w-5 accent-accent">Видалити поточне зображення</label>` : ''}
   ${m ? `<label class="flex gap-3 text-sm"><input name="act" type="checkbox" class="h-5 w-5 accent-accent" ${m.active ? 'checked' : ''}>Активний</label>` : ''}<button class="${BTN}">Зберегти</button><p id="msg" class="text-sm"></p></form>
   ${m ? `<h3 class="mt-5 font-bold">Прихід</h3><form id="inf" class="mt-2 grid grid-cols-2 gap-2"><input name="q" type="number" step="any" min="0.001" required placeholder="Кількість, ${esc(m.unit)}" class="${INP}"><input name="c" type="number" step="any" min="0" required placeholder="Ціна за ${esc(m.unit)}, грн" class="${INP}"><button class="${BTN2} col-span-2">Додати прихід</button></form>
   <h3 class="mt-5 font-bold">Списання або корекція</h3><form id="adf" class="mt-2 grid grid-cols-2 gap-2"><input name="q" type="number" step="any" required placeholder="± кількість (мінус = списати)" class="${INP}"><input name="n" required placeholder="Причина" class="${INP}"><button class="${BTN2} col-span-2">Записати</button></form>
@@ -2365,7 +2435,7 @@ ${sec('Згоди')}${chk('cp', 'Клієнт дав згоду на оброб�
         if (file || rm) {
           try {
             let path = null;
-            if (file) { path = `${id}/${crypto.randomUUID()}.jpg`; const up = await sb.storage.from('material-images').upload(path, await shrink(file, 480), { contentType: 'image/jpeg' }); if (up.error) throw up.error; }
+            if (file) { path = `${id}/${crypto.randomUUID()}.jpg`; const up = await putImg('material-images', path, await shrink(file, 480)); if (up.error) throw up.error; }
             const u = await sb.from('materials').update({ image_path: path }).eq('id', id); if (u.error) throw u.error;
             if (m && m.image_path) await sb.storage.from('material-images').remove([m.image_path]);
           } catch (x) { alert('Матеріал збережено, але зображення не оновлено: ' + (x.message || x)); }
@@ -2382,7 +2452,7 @@ ${sec('Згоди')}${chk('cp', 'Клієнт дав згоду на оброб�
       const [bx, ms] = await Promise.all([sb.from('boxes').select('id,name,active').order('sort'), sb.from('masters').select('id,name,active').order('sort')]);
       const opts = (r, v) => '<option value="">—</option>' + (r.data || []).map(x => `<option value="${x.id}" ${v == x.id ? 'selected' : ''}>${esc(x.name)}${x.active ? '' : ' (неактивний)'}</option>`).join('');
       const L = (t, inner) => `<label class="text-sm text-mist">${t}${inner}</label>`, I = (n, extra = '') => `<input name="${n}" ${extra} class="${INP} mt-1">`;
-      formModal(`${e ? esc(e.name) : 'Прихід обладнання'}`, `<form id="ef" class="grid gap-3">${L('Назва', I('name', `required value="${esc(e && e.name)}"`))}
+      formModal(`${e ? esc(e.name) : (EQ_KIND[stockTab] || EQ_KIND.eq).add}`, `<form id="ef" class="grid gap-3">${L('Назва', I('name', `required value="${esc(e && e.name)}"`))}
   <div class="grid grid-cols-2 gap-2">${L('Інвентарний номер', I('inv', `value="${esc(e && e.inv_number)}"`))}${L('Серійний номер', I('ser', `value="${esc(e && e.serial_number)}"`))}</div>
   <div class="grid grid-cols-2 gap-2">${L('Категорія', I('cat', `list="eqcats" value="${esc(e && e.category)}"`))}${L('Постачальник', I('sup', `value="${esc(e && e.supplier)}"`))}</div>
   <datalist id="eqcats">${EQ_CATS.map(c => `<option value="${esc(c)}">`).join('')}</datalist>
@@ -2395,8 +2465,9 @@ ${sec('Згоди')}${chk('cp', 'Клієнт дав згоду на оброб�
         ev.preventDefault(); const f = ev.target, v = n => f[n].value.trim() || null;
         const row = { name: f.name.value.trim(), inv_number: v('inv'), serial_number: v('ser'), category: v('cat'), supplier: v('sup'), purchased_at: v('pur'), cost_uah: +f.cost.value || 0, box_id: f.box.value ? +f.box.value : null, master_id: f.mas.value ? +f.mas.value : null, warranty_until: v('war'), status: f.st.value, note: v('note') };
         if (!e) row.created_by = me.id;
+        if (!e && stockTab !== 'eq') row.asset_kind = EQ_KIND[stockTab].db;
         const { error } = e ? await sb.from('equipment').update(row).eq('id', e.id) : await sb.from('equipment').insert(row);
-        error ? $('msg').textContent = error.code === '23505' ? 'Інвентарний номер уже використано.' : 'Помилка: ' + error.message : (closeModal(), render());
+        error ? $('msg').textContent = error.code === '23505' ? 'Інвентарний номер уже використано.' : /asset_kind/.test(error.message) ? 'Спершу виконайте equipment_kind.sql у Supabase.' : 'Помилка: ' + error.message : (closeModal(), render());
       };
     }
 
@@ -2461,23 +2532,25 @@ ${sec('Згоди')}${chk('cp', 'Клієнт дав згоду на оброб�
     const eqHead = t => `<div class="flex justify-between"><h2 class="text-xl font-bold">${t}</h2><button id="x" class="text-2xl leading-none text-mist" aria-label="Закрити">&times;</button></div>`;
     const eqPrintBtn = `<button id="i-prn" type="button" aria-label="Друк аркуша" title="Друк аркуша" class="ml-auto flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-ink/25 bg-white text-ink transition hover:bg-canvas"><svg width="20" height="20" ${svgAttr}>${SV_ICO_PRINT}</svg></button>`;
     async function openEqInventoryMenu(items) {
-      const { data: ss, error } = await sb.from('equipment_inventories').select('*').order('started_at', { ascending: false }).limit(10);
+      const { data: ss, error } = await sb.from('equipment_inventories').select('*').order('started_at', { ascending: false }).limit(60);
+      const K = EQ_KIND[stockTab];
       if (error) {
-        modal(`${eqHead('Інвентаризація обладнання')}<p class="mt-3 text-sm">Помилка: ${esc(error.message)} (чи виконано equipment_inventory.sql?)</p><div class="mt-3 flex">${eqPrintBtn}</div>`);
+        modal(`${eqHead('Інвентаризація: ' + K.t)}<p class="mt-3 text-sm">Помилка: ${esc(error.message)} (чи виконано equipment_inventory.sql?)</p><div class="mt-3 flex">${eqPrintBtn}</div>`);
         $('x').onclick = closeModal; $('i-prn').onclick = () => printEquipment(items); return;
       }
-      const open = ss.find(x => x.status === 'open'); if (open) return openEqInventory(open);
-      modal(`${eqHead('Інвентаризація обладнання')}
-  <p class="mt-2 text-sm text-mist">Система зафіксує поточний список обладнання. Роздрукуйте аркуш, перевірте наявність і відмітьте кожну позицію.</p>
+      const mine = ss.filter(x => (x.asset_kind || 'equipment') === K.db);
+      const open = mine.find(x => x.status === 'open'); if (open) return openEqInventory(open);
+      modal(`${eqHead('Інвентаризація: ' + K.t)}
+  <p class="mt-2 text-sm text-mist">Система зафіксує поточний список. Роздрукуйте аркуш, перевірте наявність і відмітьте кожну позицію.</p>
   <button id="i-new" class="${BTN} mt-3">Почати інвентаризацію</button><p id="msg" class="mt-2 text-sm"></p>
-  ${ss.length ? `<h3 class="mt-5 font-bold">Попередні</h3><div class="mt-2 space-y-1">${ss.map(x => `<button type="button" data-s="${x.id}" class="flex w-full justify-between gap-3 rounded-xl bg-canvas px-3 py-2 text-sm"><span>${stDate(x.started_at)}</span><span class="text-mist">завершено ${stDate(x.finished_at)}</span></button>`).join('')}</div>` : ''}`);
+  ${mine.length ? `<h3 class="mt-5 font-bold">Попередні</h3><div class="mt-2 space-y-1">${mine.slice(0, 10).map(x => `<button type="button" data-s="${x.id}" class="flex w-full justify-between gap-3 rounded-xl bg-canvas px-3 py-2 text-sm"><span>${stDate(x.started_at)}</span><span class="text-mist">завершено ${stDate(x.finished_at)}</span></button>`).join('')}</div>` : ''}`);
       $('x').onclick = closeModal;
-      document.querySelectorAll('[data-s]').forEach(b => b.onclick = () => openEqInventory(ss.find(x => x.id == b.dataset.s)));
+      document.querySelectorAll('[data-s]').forEach(b => b.onclick = () => openEqInventory(mine.find(x => x.id == b.dataset.s)));
       $('i-new').onclick = async () => {
         $('i-new').disabled = true;
         const lines = items.map(e => ({ id: e.id, name: e.name, category: e.category, inv_number: e.inv_number, serial_number: e.serial_number, cost_uah: e.cost_uah, status: e.status, boxes: e.boxes, masters: e.masters, found: null, remark: '' }));
-        const r = await sb.from('equipment_inventories').insert({ lines, created_by: me.id }).select().single();
-        if (r.error) { $('i-new').disabled = false; return $('msg').textContent = 'Помилка: ' + r.error.message; }
+        const r = await sb.from('equipment_inventories').insert({ lines, created_by: me.id, ...(K.db === 'equipment' ? {} : { asset_kind: K.db }) }).select().single();
+        if (r.error) { $('i-new').disabled = false; return $('msg').textContent = /asset_kind/.test(r.error.message) ? 'Спершу виконайте equipment_kind.sql у Supabase.' : 'Помилка: ' + r.error.message; }
         openEqInventory(r.data);
       };
     }
@@ -2486,7 +2559,7 @@ ${sec('Згоди')}${chk('cp', 'Клієнт дав згоду на оброб�
       const mark = (i, v, t) => { const on = lines[i].found === v; return `<button type="button" data-f="${i}" data-v="${v}" aria-pressed="${on}" ${open ? '' : 'disabled'} class="rounded-lg border px-3 py-1.5 text-sm font-semibold ${on ? (v ? 'border-accent bg-accent text-ink' : 'border-ink bg-ink text-white') : 'border-ink/25 bg-white text-mist'}">${t}</button>`; };
       const body = eqGroups(lines).map(g => stGroupRow(4, g.k, g.rows.length) + g.rows.map(l => { const i = lines.indexOf(l); return `<tr><td class="border-b border-ink/10 px-3 py-2 font-semibold">${esc(l.name)}</td><td class="whitespace-nowrap border-b border-ink/10 px-3 py-2 text-mist">${esc(l.inv_number)}</td><td class="border-b border-ink/10 px-3 py-2"><div class="flex gap-1">${mark(i, true, 'Є')}${mark(i, false, 'Немає')}</div></td><td class="border-b border-ink/10 px-3 py-2"><input data-n="${i}" value="${esc(l.remark)}" ${open ? '' : 'disabled'} aria-label="Примітка: ${esc(l.name)}" class="w-full min-w-[10rem] rounded-lg border border-ink/30 bg-white px-2 py-1.5"></td></tr>`; }).join('')).join('');
       const th = t => `<th scope="col" class="${STH}">${t}</th>`;
-      modal(`${eqHead(`Інвентаризація обладнання від ${stDate(s.started_at)}${open ? '' : ' (завершено)'}`)}
+      modal(`${eqHead(`Інвентаризація (${EQ_KIND[stockTab].t}) від ${stDate(s.started_at)}${open ? '' : ' (завершено)'}`)}
   <p id="ip" class="mt-1 text-sm text-mist"></p>
   <div class="mt-3 flex flex-wrap gap-2">${open ? `<button id="i-fin" class="${BTN}">Завершити</button><button id="i-del" class="${SBTN}">Скасувати інвентаризацію</button>` : ''}${eqPrintBtn}</div>
   <div class="mt-3 max-h-[60dvh] overflow-auto rounded-2xl bg-card"><table class="w-full border-separate border-spacing-0 text-sm"><thead><tr>${th('Назва')}${th('Інв. №')}${th('Наявність')}${th('Примітка')}</tr></thead><tbody>${body || '<tr><td colspan="4" class="px-3 py-3 text-mist">Обладнання немає.</td></tr>'}</tbody></table></div><p id="msg" class="mt-2 text-sm"></p>`, { boxClass: 'mx-auto my-4 max-w-5xl rounded-2xl bg-card p-5' });
@@ -2801,7 +2874,7 @@ ${sec('Згоди')}${chk('cp', 'Клієнт дав згоду на оброб�
         if (error) return $('msg').textContent = 'Помилка: ' + error.message;
         await sb.from('conversations').update({ client_id: data.id }).eq('id', c.id);
         closeModal(); openClient(data.id);
-      };
+      }; 
       if ($('lk')) $('lk').onclick = () => {
         modal(`<div class="flex items-center justify-between gap-3 px-5 pt-4"><h2 class="text-xl font-bold">Прив'язати до клієнта</h2><button type="button" id="x" aria-label="Закрити" class="-mr-2 h-11 w-11 shrink-0 rounded-full text-2xl leading-none text-mist hover:bg-ink/5">&times;</button></div>
           <div class="px-5 pb-3 pt-2"><label class="flex items-center gap-3 rounded-full bg-canvas px-4 focus-within:ring-2 focus-within:ring-accent"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" class="shrink-0 text-mist"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg><input id="cs" type="search" aria-label="Пошук клієнта" placeholder="Ім'я або телефон" class="h-11 w-full min-w-0 bg-transparent outline-none"></label></div>
