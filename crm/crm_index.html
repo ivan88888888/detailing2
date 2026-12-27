@@ -3366,10 +3366,23 @@ ${apSvc(x) ? `<div class="mt-2 line-clamp-2 break-words text-sm text-mist">${esc
         if (AP.mode === 'kanban') kbNew(e);
       };
       res.onchange = e => { const s = e.target.closest('[data-st]'); if (s) apSetStatus(s.dataset.st, s.value, s); };
-      res.ondragstart = e => { const c = e.target.closest('[data-drag]'); if (!c) return; e.dataTransfer.setData('text/plain', c.dataset.drag); e.dataTransfer.effectAllowed = 'move'; };
-      res.ondragover = e => { const d = e.target.closest('[data-drop]'); if (!d) return; e.preventDefault(); document.querySelectorAll('[data-drop].ring-2').forEach(x => { if (x !== d) x.classList.remove('ring-2', 'ring-accent'); }); d.classList.add('ring-2', 'ring-accent'); };
-      res.ondrop = e => { const d = e.target.closest('[data-drop]'); if (!d) return; e.preventDefault(); d.classList.remove('ring-2', 'ring-accent'); kbDrop(e.dataTransfer.getData('text/plain'), d.dataset.drop); };
-      res.ondragend = () => document.querySelectorAll('[data-drop].ring-2').forEach(x => x.classList.remove('ring-2', 'ring-accent'));
+      const unmark = () => { document.querySelectorAll('[data-drop].ring-2').forEach(x => x.classList.remove('ring-2', 'ring-accent')); kbGhost(); };
+      res.ondragstart = e => {
+        const c = e.target.closest('[data-drag]'); if (!c) return;
+        const slot = c.closest('[data-slot]');                     // є лише в «Дні»
+        AP.kb.drag = slot ? { y: e.clientY - slot.getBoundingClientRect().top, min: +c.dataset.min, cont: c.dataset.cont === '1' } : null;
+        AP.kb.dragging = true;
+        e.dataTransfer.setData('text/plain', c.dataset.drag + '|' + (c.dataset.from || '')); e.dataTransfer.effectAllowed = 'move';
+      };
+      res.ondragover = e => { const d = e.target.closest('[data-drop]'); if (!d) return; e.preventDefault(); unmark(); d.classList.add('ring-2', 'ring-accent'); kbGhost(e, d); };
+      res.ondrop = e => {
+        const d = e.target.closest('[data-drop]'); if (!d) return; e.preventDefault();
+        let min = kbDragMin(e, d);
+        if (min !== null && AP.kb.drag.cont) { apFlash('Час міняється в день початку етапу. Тут можна змінити лише колонку.'); min = null; }
+        unmark(); AP.kb.dragging = false;
+        const [id, from] = e.dataTransfer.getData('text/plain').split('|'); kbDrop(id, from, d.dataset.drop, min);
+      };
+      res.ondragend = () => { unmark(); AP.kb.dragging = false; AP.kb.drag = null; };
       apRows();
     }
 
@@ -3424,12 +3437,38 @@ ${apSvc(x) ? `<div class="mt-2 line-clamp-2 break-words text-sm text-mist">${esc
           boxes: AP.boxes.find(b => b.id === t.box_id) || null, masters: AP.masters.find(m => m.id === t.master_id) || null }));
       }).filter(x => +new Date(x.starts_at) < +d1 && +(kbEnd(x) || new Date(x.starts_at)) > +d0);
     };
+    /* «Тиждень»/«Місяць»: копія запису на кожен день, де є робота. Нічні перерви, неділі й свята без робіт пропускаються */
+    function kbDays(x) {
+      const parts = (x.appointment_stages || []).length ? x.appointment_stages : [{ starts_at: x.starts_at, ends_at: kbEnd(x) || x.starts_at }];
+      const days = new Map();                                      // 'РРРР-ММ-ДД' → [від, до] у хвилинах
+      parts.forEach(t => {
+        const a = new Date(t.starts_at), b = new Date(t.ends_at);
+        for (let d = new Date(a.getFullYear(), a.getMonth(), a.getDate()), i = 0; i < 90 && (d < b || iso(d) === iso(a)); d = apAdd(d, 1), i++) {
+          const g = wkDaySeg(a, b, d); if (!g) continue;
+          const o = days.get(iso(d));
+          days.set(iso(d), o ? [Math.min(o[0], g[0]), Math.max(o[1], g[1])] : g);
+        }
+      });
+      const all = [...days].sort((p, q) => p[0] < q[0] ? -1 : 1);
+      return all.map(([day, seg], i) => ({ ...x, _day: day, _seg: seg, _k: i + 1, _days: all.length, _first: all[0][0], _last: all[all.length - 1][0] }));
+    }
+    const kbHm = m => String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(Math.round(m % 60)).padStart(2, '0');
+    /* Запізнення: етап досі не почато через 15 хв після початку, або він у роботі, а плановий кінець минув */
+    function kbLate(x) {
+      if (['done', 'cancelled', 'no_show'].includes(x.status)) return '';
+      const parts = x._stage ? [x._stage] : (x.appointment_stages || []).length ? x.appointment_stages
+        : [{ starts_at: x.starts_at, ends_at: kbEnd(x), status: x.status === 'in_progress' ? 'in_progress' : 'planned' }];
+      if (parts.some(t => t.status === 'in_progress' && t.ends_at && Date.now() > +new Date(t.ends_at))) return 'Прострочено';
+      return parts.some(t => t.status === 'planned' && Date.now() > +new Date(t.starts_at) + 15 * 6e4) ? 'Не почато' : '';
+    }
+    const kbLateChip = t => `<span class="rounded bg-[#C81E1E] px-1 text-[10px] font-bold text-white">${t}</span>`;
+    const kbLegend = () => `<div data-legend class="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-mist">${['new', 'confirmed', 'waiting', 'in_progress', 'done'].map(k => `<span class="inline-flex items-center gap-1.5"><i class="h-3.5 w-5 rounded border border-l-4 ${apKbCls(k)}"></i>${AS[k]}</span>`).join('')}<span class="inline-flex items-center gap-1.5">${kbLateChip('Не почато')}${kbLateChip('Прострочено')}запізнення</span></div>`;
     function kbCard(x, compact) {
       const c = x.clients || {}, e = kbEnd(x);
       const lane = [x.boxes && x.boxes.name, x.masters && x.masters.name].filter(Boolean).join(' · ');
-      return `<div draggable="true" data-drag="${x._stage ? x._stage.id : x.id}" data-a="${x.id}" class="cursor-grab rounded-xl border bg-white p-2 text-xs shadow-sm ${(x._ss || x.status) === 'in_progress' ? 'border-accent' : 'border-ink/10'} ${x._ss === 'done' ? 'opacity-60' : apDim(x)}">
-<div class="flex items-center justify-between gap-2"><b>${hm(x.starts_at)}${e ? '–' + hm(e) + (iso(e) !== iso(x.starts_at) ? ' (' + apDM(iso(e)) + ')' : '') : ''}</b><span class="truncate rounded-full border px-1.5 py-0.5 text-[10px] font-semibold ${apStCls(x.status)}">${AS[x.status] || ''}</span></div>
-<div class="mt-1 break-words text-sm font-bold">${esc(c.name || '—')}</div>${x._stage ? `<div class="text-[11px] font-semibold text-accent-ink">Етап ${x._n}/${x._of}${x._stage.items ? ' · ' + esc(x._stage.items) : ''}</div>` : ''}
+      return `<div draggable="true" data-drag="${x._stage ? x._stage.id : x.id}" data-from="${x._day || ''}" data-a="${x.id}" class="cursor-grab rounded-xl border bg-white p-2 text-xs shadow-sm ${(x._ss || x.status) === 'in_progress' ? 'border-accent' : 'border-ink/10'} ${x._ss === 'done' ? 'opacity-60' : apDim(x)}">
+<div class="flex items-center justify-between gap-2"><b>${x._days > 1 ? kbHm(x._seg[0]) + '–' + kbHm(x._seg[1]) : hm(x.starts_at) + (e ? '–' + hm(e) : '')}</b><span class="truncate rounded-full border px-1.5 py-0.5 text-[10px] font-semibold ${apStCls(x.status)}">${AS[x.status] || ''}</span></div>
+<div class="mt-1 break-words text-sm font-bold">${esc(c.name || '—')}</div>${kbLate(x) ? `<div class="mt-0.5">${kbLateChip(kbLate(x))}</div>` : ''}${x._days > 1 ? `<div class="text-[11px] font-semibold text-accent-ink">День ${x._k}/${x._days}${compact ? '' : ' · ' + apDM(x._first) + '–' + apDM(x._last)}</div>` : ''}${x._stage ? `<div class="text-[11px] font-semibold text-accent-ink">Етап ${x._n}/${x._of}${x._stage.items ? ' · ' + esc(x._stage.items) : ''}</div>` : ''}
 ${compact ? '' : `<div class="break-words text-mist">${esc(apCar(x))}</div>${apSvc(x) ? `<div class="line-clamp-2 break-words text-mist">${esc(apSvc(x))}</div>` : ''}`}
 <div class="mt-1 flex items-center justify-between gap-2 text-mist"><span class="truncate">${esc(compact ? '' : (AP.kb.horizon === 'day' ? '' : lane))}</span><span class="shrink-0 font-semibold text-ink">${x._sum.total ? money(x._sum.total) : ''}</span></div></div>`;
     }
@@ -3470,9 +3509,9 @@ ${compact ? '' : `<div class="break-words text-mist">${esc(apCar(x))}</div>${apS
         const list = items.filter(i => key(i.x) === k);
         return `<div data-drop="${esc(k)}" class="rounded-2xl bg-card"><div class="sticky top-0 z-20 flex h-11 items-center justify-between gap-2 rounded-t-2xl border-b border-ink/10 bg-card px-3"><b class="truncate text-sm">${esc(n)}</b><span class="text-xs text-mist">${list.length}</span></div>
 <div data-slot="${esc(k)}" class="relative cursor-pointer" style="height:${H}px;${bg}">${nowLine}${apPack(list).map(i => {
-          const x = i.x, top = px(i.s), h = Math.max(26, px(i.e - i.s) - 2), svc = apSvc(x), end = kbEnd(x);
+          const x = i.x, top = px(i.s), h = Math.max(26, px(i.e - i.s) - 2), svc = apSvc(x), end = kbEnd(x), late = kbLate(x), cont = iso(x.starts_at) !== iso(day);
           const span = end && iso(end) !== iso(x.starts_at) ? apDM(iso(x.starts_at)) + '–' + apDM(iso(end)) + ' · ' : '';
-          return `<div draggable="true" data-drag="${x._stage ? x._stage.id : x.id}" data-a="${x.id}" class="absolute cursor-grab overflow-hidden rounded-lg border border-l-4 p-1.5 text-left text-xs leading-tight ${apKbCls(x._ss || x.status)}" style="top:${top}px;height:${h}px;left:calc(${i.col * 100 / i.cols}% + 2px);width:calc(${100 / i.cols}% - 4px)"><b class="block truncate">${tm(i.s)}–${tm(i.e)} · ${esc((x.clients && x.clients.name) || '—')}</b>${h >= 40 ? `<span class="block truncate opacity-80">${span}${x._stage ? 'Етап ' + x._n + '/' + x._of + ' · ' : ''}${esc(apCar(x) || 'авто не вказано')}</span>` : ''}${h >= 70 && svc ? `<span class="mt-0.5 block truncate opacity-70">${esc(svc)}</span>` : ''}</div>`;
+          return `<div draggable="true" data-drag="${x._stage ? x._stage.id : x.id}" data-a="${x.id}" data-min="${i.s}" data-cont="${cont ? 1 : 0}" class="absolute cursor-grab overflow-hidden rounded-lg border border-l-4 p-1.5 text-left text-xs leading-tight ${apKbCls(x._ss || x.status)}${late ? ' ring-2 ring-[#C81E1E]' : ''}" style="top:${top}px;height:${h}px;left:calc(${i.col * 100 / i.cols}% + 2px);width:calc(${100 / i.cols}% - 4px)"><b class="block truncate">${late ? kbLateChip(late) + ' ' : ''}${tm(i.s)}–${tm(i.e)} · ${esc((x.clients && x.clients.name) || '—')}</b>${h >= 40 ? `<span class="block truncate opacity-80">${span}${x._stage ? 'Етап ' + x._n + '/' + x._of + ' · ' : ''}${esc(apCar(x) || 'авто не вказано')}</span>` : ''}${h >= 70 && svc ? `<span class="mt-0.5 block truncate opacity-70">${esc(svc)}</span>` : ''}</div>`;
         }).join('')}</div></div>`;
       }).join('');
       /* Прокрутка: там, де залишили; інакше з 8:00 або з першого раннього запису */
@@ -3482,13 +3521,33 @@ ${compact ? '' : `<div class="break-words text-mist">${esc(apCar(x))}</div>${apS
     /* ПК: «День» тягнеться до низу вікна; нижній відступ сторінки гаситься, щоб не з'являлась друга прокрутка */
     function kbFit() {
       const sc = document.querySelector('[data-kbscroll]'); if (!sc) return;
-      sc.style.maxHeight = sc.style.marginBottom = '';
+      const lg = document.querySelector('[data-legend]');
+      sc.style.maxHeight = ''; if (lg) lg.style.marginBottom = '';
       if (innerWidth < 1024) return;                               // на телефоні знизу меню, там відступ потрібен
       const main = sc.closest('main'), pad = main ? parseFloat(getComputedStyle(main).paddingBottom) || 0 : 0;
-      sc.style.maxHeight = Math.max(320, innerHeight - (sc.getBoundingClientRect().top + scrollY) - 12) + 'px';
-      sc.style.marginBottom = Math.min(0, 12 - pad) + 'px';
+      sc.style.maxHeight = Math.max(320, innerHeight - (sc.getBoundingClientRect().top + scrollY) - 12 - (lg ? lg.offsetHeight + 8 : 0)) + 'px';
+      if (lg) lg.style.marginBottom = Math.min(0, 12 - pad) + 'px';
     }
     addEventListener('resize', kbFit);
+    /* Автооновлення дошки: раз на хвилину та коли повертаються на вкладку. Не заважає відкритим вікнам, фільтру й перетягуванню */
+    const kbBusy = () => !!($('mod') || apPop || AP.kb.dragging || document.querySelector('[role="alertdialog"]') || (document.activeElement && document.activeElement.matches('#ap input, #ap select')));
+    let kbRefreshing = false;
+    async function kbRefresh() {
+      if (kbRefreshing || document.hidden || AP.mode !== 'kanban' || !$('apres') || kbBusy()) return;
+      const seq = AP.seq; kbRefreshing = true;
+      try {
+        await apLoad();
+        if (seq !== AP.seq) return apRender();                     // поки вантажили, змінили фільтр чи режим
+        AP.rows.forEach(x => x._sum = apSum(x));
+        const res = $('apres'); if (!res || AP.mode !== 'kanban' || kbBusy()) return;
+        const wrap = res.querySelector('.overflow-x-auto'), left = wrap ? wrap.scrollLeft : 0;
+        apRows();
+        const after = res.querySelector('.overflow-x-auto'); if (after) after.scrollLeft = left;
+      } catch (e) { apFlash('Не вдалося оновити дошку, спробую за хвилину.'); }
+      finally { kbRefreshing = false; }
+    }
+    setInterval(kbRefresh, 60000);
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) kbRefresh(); });
     function apKbRows(res) {
       const h = AP.kb.horizon, lane = AP.kb.lane, today = iso(new Date()), day = new Date(AP.kb.anchor + 'T00:00');
       const rows0 = apSearch(AP.rows, AP.f.q).filter(x => AP.f.status.length || (x.status !== 'cancelled' && x.status !== 'no_show'));
@@ -3504,13 +3563,14 @@ ${compact ? '' : `<div class="break-words text-mist">${esc(apCar(x))}</div>${apS
         board = kbGrid(rows, L);
       } else {
         const [s, e] = kbRange(), days = []; for (let d = s; d < e; d = apAdd(d, 1)) days.push(d);
-        const by = {}; rows.forEach(x => { const k = iso(x.starts_at); (by[k] = by[k] || []).push(x); });
+        const by = {}; rows.flatMap(kbDays).forEach(x => (by[x._day] = by[x._day] || []).push(x));
+        Object.values(by).forEach(l => l.sort((a, b) => a._seg[0] - b._seg[0]));
         const mon = h === 'month', m = day.getMonth();
         const cell = d => { const k = iso(d), it = by[k] || []; return kbCol(k, mon ? d.getDate() : AP_WD[(d.getDay() + 6) % 7] + ' ' + apDM(k), it.length || '', it, mon, (k === today ? 'ring-1 ring-accent ' : '') + (mon && d.getMonth() !== m ? 'opacity-50' : '')); };
         board = `<div class="overflow-x-auto pb-2">` + (mon ? `<div class="grid gap-2 text-center text-xs font-semibold text-mist" style="grid-template-columns:repeat(7,minmax(7.5rem,1fr))">${AP_WD.map(w => `<div>${w}</div>`).join('')}</div>` : '')
           + `<div class="${mon ? 'mt-2 gap-2' : 'gap-3'} grid" style="grid-template-columns:repeat(7,minmax(${mon ? '7.5rem' : '12rem'},1fr))">${days.map(cell).join('')}</div></div>`;
       }
-      res.innerHTML = bar + board;
+      res.innerHTML = bar + board + (h === 'day' ? kbLegend() : '');
       const sc = res.querySelector('[data-kbscroll]');
       if (sc) {
         kbFit();
@@ -3537,18 +3597,47 @@ ${compact ? '' : `<div class="break-words text-mist">${esc(apCar(x))}</div>${apS
 
     /* Перетягування: День — змінює бокс/майстра; Тиждень і Місяць — переносить на інший день із тим самим часом */
     /* Перетягування ЕТАПУ (День): змінює бокс або майстра етапу; перед цим перевіряємо зайнятість */
-    async function kbDropStage(owner, t, target) {
+    /* Новий час картки (хв від 00:00, крок 15) або null, якщо її не рухали по вертикалі чи кинули на заголовок */
+    function kbDragMin(e, d) {
+      const g = AP.kb.drag, slot = d.querySelector('[data-slot]'); if (!g || !slot) return null;
+      const y = e.clientY - slot.getBoundingClientRect().top, delta = (y - g.y) / KB_H * 60;
+      return y < 0 || Math.abs(delta) < 8 ? null : Math.max(0, Math.min(1425, Math.round((g.min + delta) / 15) * 15));
+    }
+    function kbGhost(e, d) {                                       // пунктир із часом, куди стане картка
+      document.querySelectorAll('[data-ghost]').forEach(x => x.remove());
+      const m = d ? kbDragMin(e, d) : null; if (m === null || AP.kb.drag.cont) return;
+      d.querySelector('[data-slot]').insertAdjacentHTML('beforeend', `<div data-ghost class="pointer-events-none absolute inset-x-0 z-10 border-t-2 border-dashed border-ink" style="top:${m / 60 * KB_H}px"><span class="absolute -top-2.5 left-1 rounded bg-ink px-1.5 text-[11px] font-bold text-white">${kbHm(m)}</span></div>`);
+    }
+    async function kbDropStage(owner, t, target, min = null) {
       const f = AP.kb.lane === 'box' ? 'box_id' : 'master_id', v = target === '' ? null : +target;
-      if ((t[f] || null) === v) return;
-      if (v) {
-        try {
-          const busy = (await apBusy(new Date(t.starts_at), new Date(t.ends_at))).filter(b => b.aid !== owner.id);
-          const own = owner.appointment_stages.filter(u => u.id !== t.id && u.status !== 'done').map(u => ({ ...u, who: (owner.clients && owner.clients.name) || '—' }));
-          const clash = apClash({ starts_at: t.starts_at, ends_at: t.ends_at, [f]: v }, busy.concat(own));
-          if (clash.length && !(await apAsk(clash))) return;
-        } catch (e) { return apFlash('Не вдалося перевірити зайнятість: ' + e.message); }
+      const o = new Date(t.starts_at), n = min === null ? null : wkAt(new Date(AP.kb.anchor + 'T00:00'), min);
+      const timed = !!n && +n !== +o, laned = (t[f] || null) !== v;
+      if (!timed && !laned) return;
+      let changed = [{ ...t, [f]: v }];
+      if (timed) {
+        if (t.status !== 'planned' || ['done', 'cancelled', 'no_show'].includes(owner.status)) return apFlash('Час етапу, який уже почато чи закрито, не переноситься.');
+        const st = owner.appointment_stages.slice().sort((a, b) => a.seq - b.seq), i = st.findIndex(u => u.id === t.id), prev = st[i - 1];
+        if (prev && n < new Date(prev.ends_at)) return apFlash(`Не можна почати раніше, ніж закінчиться попередній етап (${apDM(iso(prev.ends_at))} ${hm(prev.ends_at)}).`);
+        let prevOld = new Date(t.ends_at), prevNew = wkAdd(n, wkMins(o, prevOld) || 15);
+        changed = [{ ...t, [f]: v, starts_at: n.toISOString(), ends_at: prevNew.toISOString() }];
+        st.slice(i + 1).forEach(u => {                             // наступні етапи: той самий робочий час і та сама пауза
+          if (u.status !== 'planned') return;
+          const s0 = new Date(u.starts_at), e0 = new Date(u.ends_at);
+          const from = wkStart(wkAdd(prevNew, wkMins(prevOld, s0, o), n), n), to = wkAdd(from, wkMins(s0, e0, o) || 15, n);
+          changed.push({ ...u, starts_at: from.toISOString(), ends_at: to.toISOString() });
+          prevOld = e0; prevNew = to;
+        });
       }
-      const { error } = await sb.from('appointment_stages').update({ [f]: v }).eq('id', t.id);
+      try {
+        const busy = (await apBusy(new Date(changed[0].starts_at), new Date(Math.max(...changed.map(c => +new Date(c.ends_at)))))).filter(b => b.aid !== owner.id);
+        const own = owner.appointment_stages.filter(u => u.status !== 'done' && !changed.some(c => c.id === u.id)).map(u => ({ ...u, who: (owner.clients && owner.clients.name) || '—' }));
+        /* якщо змінили лише колонку, перевіряємо тільки її */
+        const clash = changed.flatMap(c => apClash(timed ? c : { starts_at: c.starts_at, ends_at: c.ends_at, [f]: v }, busy.concat(own)));
+        if (clash.length && !(await apAsk(clash))) return;
+      } catch (e) { return apFlash('Не вдалося перевірити зайнятість: ' + e.message); }
+      const { error } = timed
+        ? await sb.rpc('appt_reschedule', { p_appointment: owner.id, p_stages: changed.map(c => ({ id: c.id, starts_at: c.starts_at, ends_at: c.ends_at, box_id: c.box_id, master_id: c.master_id })) })
+        : await sb.from('appointment_stages').update({ [f]: v }).eq('id', t.id);
       if (error) return apFlash('Не вдалося перенести етап: ' + error.message);
       await apRender();                                                // запис в базі підлаштувався під етапи (тригер), тому перезавантажуємо
       apFlash('Етап перенесено');
@@ -3577,23 +3666,37 @@ ${compact ? '' : `<div class="break-words text-mist">${esc(apCar(x))}</div>${apS
       await apRender();
       apFlash(te ? 'Запис перенесено, але історію клієнта не оновлено: ' + te.message : 'Запис і всі етапи перенесено');
     }
-    async function kbDrop(id, target) {
+    async function kbDrop(id, from, target, min = null) {
       const owner = AP.rows.find(r => (r.appointment_stages || []).some(t => t.id === id));
-      if (owner) return kbDropStage(owner, owner.appointment_stages.find(t => t.id === id), target);
+      if (owner) return kbDropStage(owner, owner.appointment_stages.find(t => t.id === id), target, min);
       const x = AP.rows.find(r => r.id === id); if (!x) return;
+      /* «Тиждень»/«Місяць»: весь запис зсувається на стільки днів, на скільки перетягнули картку */
+      if (AP.kb.horizon !== 'day' && from) {
+        if (from === target) return;
+        target = iso(apAdd(new Date(x.starts_at), Math.round((new Date(target + 'T00:00') - new Date(from + 'T00:00')) / 864e5)));
+      }
       if (AP.kb.horizon !== 'day' && (x.appointment_stages || []).length) return kbShiftStages(x, target);
       let patch;
       if (AP.kb.horizon === 'day') {
         const f = AP.kb.lane === 'box' ? 'box_id' : 'master_id', v = target === '' ? null : +target;
-        if ((x[f] || null) === v) return; patch = { [f]: v };
-        } else {
+        patch = (x[f] || null) === v ? {} : { [f]: v };
+        if (min !== null) {
+          const o = new Date(x.starts_at), n = wkAt(new Date(AP.kb.anchor + 'T00:00'), min);
+          if (+n !== +o) {
+            if (['in_progress', 'done', 'cancelled', 'no_show'].includes(x.status)) return apFlash('Час запису, який уже почато чи закрито, не переноситься.');
+            patch.starts_at = n.toISOString(); patch.ends_at = wkAdd(n, wkMins(o, kbEnd(x) || o) || x.duration_min || 60).toISOString();
+          }
+        }
+        if (!Object.keys(patch).length) return;
+      } else {
         if (iso(x.starts_at) === target) return;
         const o = new Date(x.starts_at), len = wkMins(o, kbEnd(x) || o), n = new Date(target + 'T00:00'); n.setHours(o.getHours(), o.getMinutes(), 0, 0);
         patch = { starts_at: n.toISOString(), ends_at: wkAdd(n, len || x.duration_min || 60).toISOString() };
       }
       try {
         const next = { starts_at: patch.starts_at || x.starts_at, ends_at: patch.ends_at || x.ends_at || kbEnd(x) || x.starts_at };
-        if (patch.starts_at) { next.box_id = x.box_id; next.master_id = x.master_id; } else Object.assign(next, patch);
+        if (patch.starts_at) { next.box_id = x.box_id; next.master_id = x.master_id; }
+        Object.assign(next, patch);
         if (next.box_id || next.master_id) {
           const clash = apClash(next, (await apBusy(new Date(next.starts_at), new Date(next.ends_at))).filter(b => b.aid !== x.id));
           if (clash.length && !(await apAsk(clash))) return;
@@ -3605,8 +3708,9 @@ ${compact ? '' : `<div class="break-words text-mist">${esc(apCar(x))}</div>${apS
       if (patch.starts_at) {
         x.starts_at = patch.starts_at; x.ends_at = patch.ends_at; x.duration_min = Math.round((+new Date(x.ends_at) - +new Date(x.starts_at)) / 6e4);
         if (x.client_id) te = (await sb.from('timeline').insert({ client_id: x.client_id, kind: 'visit', text: `${KIND[x.kind]} перенесено на ${fmt(x.starts_at)}`, created_by: me.id })).error;
-      } else if ('box_id' in patch) { x.box_id = patch.box_id; x.boxes = AP.boxes.find(b => b.id === patch.box_id) || null; }
-      else { x.master_id = patch.master_id; x.masters = AP.masters.find(m => m.id === patch.master_id) || null; }
+      }
+      if ('box_id' in patch) { x.box_id = patch.box_id; x.boxes = AP.boxes.find(b => b.id === patch.box_id) || null; }
+      if ('master_id' in patch) { x.master_id = patch.master_id; x.masters = AP.masters.find(m => m.id === patch.master_id) || null; }
       apFlash(te ? 'Запис оновлено, але історію клієнта не оновлено: ' + te.message : 'Запис оновлено'); apRows();
     }
 
