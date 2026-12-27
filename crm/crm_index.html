@@ -3479,6 +3479,16 @@ ${compact ? '' : `<div class="break-words text-mist">${esc(apCar(x))}</div>${apS
       const first = Math.min(8 * 60, ...items.map(i => i.s));
       return `<div data-kbscroll data-top="${px(first)}" class="isolate max-h-[70dvh] overflow-auto rounded-2xl"><div class="grid gap-2" style="grid-template-columns:3.5rem repeat(${L.length},minmax(11rem,1fr));min-width:calc(3.5rem + ${L.length} * 11.5rem)"><div class="sticky left-0 z-30 bg-canvas"><div class="sticky top-0 h-11 bg-canvas"></div><div class="relative" style="height:${H}px">${hours}</div></div>${cols}</div></div>`;
     }
+    /* ПК: «День» тягнеться до низу вікна; нижній відступ сторінки гаситься, щоб не з'являлась друга прокрутка */
+    function kbFit() {
+      const sc = document.querySelector('[data-kbscroll]'); if (!sc) return;
+      sc.style.maxHeight = sc.style.marginBottom = '';
+      if (innerWidth < 1024) return;                               // на телефоні знизу меню, там відступ потрібен
+      const main = sc.closest('main'), pad = main ? parseFloat(getComputedStyle(main).paddingBottom) || 0 : 0;
+      sc.style.maxHeight = Math.max(320, innerHeight - (sc.getBoundingClientRect().top + scrollY) - 12) + 'px';
+      sc.style.marginBottom = Math.min(0, 12 - pad) + 'px';
+    }
+    addEventListener('resize', kbFit);
     function apKbRows(res) {
       const h = AP.kb.horizon, lane = AP.kb.lane, today = iso(new Date()), day = new Date(AP.kb.anchor + 'T00:00');
       const rows0 = apSearch(AP.rows, AP.f.q).filter(x => AP.f.status.length || (x.status !== 'cancelled' && x.status !== 'no_show'));
@@ -3503,6 +3513,7 @@ ${compact ? '' : `<div class="break-words text-mist">${esc(apCar(x))}</div>${apS
       res.innerHTML = bar + board;
       const sc = res.querySelector('[data-kbscroll]');
       if (sc) {
+        kbFit();
         const keep = AP.kb.scroll && AP.kb.scroll.day === AP.kb.anchor ? AP.kb.scroll : null;
         sc.scrollTop = keep ? keep.top : +sc.dataset.top; if (keep) sc.scrollLeft = keep.left;
         sc.onscroll = () => { AP.kb.scroll = { day: AP.kb.anchor, top: sc.scrollTop, left: sc.scrollLeft }; };
