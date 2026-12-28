@@ -191,7 +191,8 @@
       box-shadow: 0 0 12px 2px rgba(255, 85, 0, .35);
     }
 
-    .app-brand {
+    .app-brand,
+    nav.app-nav .app-toggle {
       display: none;
     }
 
@@ -241,6 +242,24 @@
 
       nav.app-nav .app-brand span {
         color: #FF5500;
+      }
+
+      /* Кнопка «Згорнути меню» праворуч від назви */
+      nav.app-nav button.app-toggle {
+        display: flex;
+        position: absolute;
+        top: 14px;
+        right: .5rem;
+        justify-content: center;
+        height: 28px;
+        margin: 0;
+        padding: 0;
+        border-radius: .5rem;
+        color: #C9CBD0;
+      }
+
+      nav.app-nav button.app-toggle:hover {
+        color: #FFFFFF;
       }
 
       nav.app-nav button,
@@ -1074,6 +1093,13 @@
     function applyNav() {
       document.documentElement.classList.toggle('nav-collapsed', navCollapsed);
       const b = $('nav-toggle'); if (!b) return;
+      /* Меню відкрите: кнопка в меню; згорнуте: у верхній панелі, щоб його можна було розгорнути */
+      const host = document.querySelector(navCollapsed ? '.app-top' : '.app-nav');
+      if (b.parentElement !== host) {
+        const focused = document.activeElement === b;
+        host.prepend(b);
+        if (focused) b.focus({ preventScroll: true });
+      }
       const label = navCollapsed ? 'Розгорнути меню' : 'Згорнути меню';
       b.setAttribute('aria-label', label); b.title = label;
       b.setAttribute('aria-expanded', String(!navCollapsed));
