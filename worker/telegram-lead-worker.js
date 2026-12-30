@@ -414,6 +414,29 @@ export default {
 
   async fetch(request, env, ctx) {
     const path = new URL(request.url).pathname;
+    if (path === '/health') {
+      const requiredEnv = [
+        'ALLOWED_ORIGINS',
+        'SUPABASE_URL',
+        'SUPABASE_SERVICE_KEY',
+        'BOT_TOKEN',
+        'CHAT_ID',
+        'TG_WEBHOOK_SECRET',
+        'IG_APP_SECRET',
+        'IG_VERIFY_TOKEN',
+      ];
+      const missing = requiredEnv.filter((k) => !env[k]);
+      if (missing.length) {
+        console.error('Missing env:', missing.join(', '));
+      }
+      return new Response(
+        JSON.stringify({ ok: missing.length === 0 }),
+        {
+          status: missing.length ? 503 : 200,
+          headers: { 'Content-Type': 'application/json' },
+        }
+      );
+    }
     if (path === '/tg-webhook') return handleTelegram(request, env, ctx);
     if (path === '/ig-webhook') return handleInstagram(request, env, ctx);
     if (path === '/tg-send' || path === '/chat-send') {
