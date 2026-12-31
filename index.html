@@ -78,6 +78,18 @@
   </script>
 
    <link rel="stylesheet" href="style.css">
+
+   <style>
+      /* Автозаповнення не змінює фон і колір тексту в полях форми */
+      #lead-form input:-webkit-autofill,
+      #lead-form input:-webkit-autofill:hover,
+      #lead-form input:-webkit-autofill:focus,
+      #lead-form input:-webkit-autofill:active {
+         -webkit-text-fill-color: #f4f1ea;
+         caret-color: #f4f1ea;
+         transition: background-color 9999999s ease-in-out 0s;
+      }
+   </style>
 </head>
 
 <body class="bg-canvas text-ink font-sans antialiased">
@@ -1732,7 +1744,7 @@
                      <div class="grid gap-5">
                         <div>
                            <label for="lead-name" class="mb-2 block text-sm font-semibold">Ім'я</label>
-                           <input id="lead-name" name="name" type="text" autocomplete="given-name" required
+                           <input id="lead-name" name="name" type="text" autocomplete="off" required
                               placeholder="Як до вас звертатися"
                               class="w-full rounded-xl border border-ink/20 bg-canvas px-4 py-3.5 text-base text-ink placeholder:text-mist/40 focus:border-accent focus:outline-none">
                            <p id="err-name" class="field-error" role="alert" hidden></p>
@@ -1748,8 +1760,8 @@
                               <label><input type="radio" name="method" value="viber" class="peer sr-only"><span
                                     class="chip cursor-pointer peer-checked:border-accent peer-checked:bg-accent peer-checked:font-semibold peer-checked:text-canvas peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-accent">Viber</span></label>
                            </div>
-                           <input id="lead-contact" name="contact" type="tel" inputmode="tel" autocomplete="tel"
-                              required placeholder="+380 __ ___ __ __" aria-label="Контакт"
+                           <input id="lead-contact" name="contact" type="tel" inputmode="tel" autocomplete="tel" value="+38 "
+                              required placeholder="+38 (0__) __-__-___" aria-label="Контакт"
                               class="mt-3 w-full rounded-xl border border-ink/20 bg-canvas px-4 py-3.5 text-base text-ink placeholder:text-mist/40 focus:border-accent focus:outline-none">
                            <p id="err-contact" class="field-error" role="alert" hidden></p>
                         </fieldset>
@@ -2062,7 +2074,13 @@
          }
 
          var form = $('lead-form'), step2 = $('lead-step2'), done = $('lead-done');
-         var contact = $('lead-contact'), submit = $('lead-submit');
+         var contact = $('lead-contact'), submit = $('lead-submit'), nameInput = $('lead-name');
+         /* Щоразу нова назва поля, щоб браузер не пропонував раніше введені значення */
+         nameInput.name = 'visitor_' + Date.now();
+         /* Курсор одразу після +380 */
+         contact.addEventListener('focus', function () {
+            setTimeout(function () { if (contact.value === '+38 ') contact.setSelectionRange(4, 4); }, 0);
+         });
          var leadId = (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : 'l' + Date.now() + Math.random().toString(16).slice(2);
          var started = false;
 
@@ -2077,17 +2095,58 @@
          function applyMethod() {
             if (val('method') === 'telegram') {
                contact.type = 'text'; contact.inputMode = 'text'; contact.autocomplete = 'off'; contact.placeholder = '@нік у Telegram';
+               if (contact.value === '+38 ') contact.value = '';
             } else {
-               contact.type = 'tel'; contact.inputMode = 'tel'; contact.autocomplete = 'tel'; contact.placeholder = '+380 __ ___ __ __';
+               contact.type = 'tel'; contact.inputMode = 'tel'; contact.autocomplete = 'tel'; contact.placeholder = '+38 (0__) __-__-___';
+               if (!/\d/.test(contact.value) || /[^\d\s()+-]/.test(contact.value)) contact.value = '+38 ';
             }
             setErr('err-contact', ''); contact.removeAttribute('aria-invalid');
          }
          [].slice.call(form.querySelectorAll('[name="method"]')).forEach(function (r) { r.addEventListener('change', applyMethod); });
 
+         /* Маска: +38 (0XX) XX-XX-XXX. Інші коди країн не форматуються */
+         function formatPhone(v) {
+            var t = v.trim(), d = t.replace(/\D/g, ''), n;
+            if (t.indexOf('+38') === 0) {
+               n = d.slice(2);
+               if (v.indexOf('+38 ') === 0 && n && n.charAt(0) !== '0') n = '0' + n;
+            } else if (t.indexOf('380') === 0) n = d.slice(2);
+            else if (t.charAt(0) === '0') n = d;
+            else return v;
+            if (n.indexOf('00') === 0) n = n.slice(1);
+            if (n.charAt(0) !== '0') return v;
+            n = n.slice(0, 10);
+            var out = '+38 (' + n.slice(0, 3);
+            if (n.length > 3) out += ') ' + n.slice(3, 5);
+            if (n.length > 5) out += '-' + n.slice(5, 7);
+            if (n.length > 7) out += '-' + n.slice(7);
+            return out;
+         }
+         var lastDigits = contact.value.replace(/\D/g, '');
+         contact.addEventListener('input', function (e) {
+            if (val('method') === 'telegram') return;
+            var v = contact.value, pos = contact.selectionStart;
+            /* Backspace на дужці чи дефісі стирає цифру перед ним */
+            if (e.inputType === 'deleteContentBackward' && v.replace(/\D/g, '') === lastDigits) {
+               var head = v.slice(0, pos).replace(/\d(\D*)$/, '$1');
+               v = head + v.slice(pos); pos = head.length;
+            }
+            var out = formatPhone(v);
+            if (out !== contact.value) {
+               var after = v.slice(pos).replace(/\D/g, '').length, i = out.length;
+               while (after > 0 && i > 0) { if (/\d/.test(out.charAt(--i))) after--; }
+               contact.value = out;
+               contact.setSelectionRange(i, i);
+            }
+            lastDigits = out.replace(/\D/g, '');
+         });
+
          function normalizePhone(v) {
-            var d = v.replace(/\D/g, '');
-            if (d.length === 10 && d.charAt(0) === '0') d = '38' + d;
-            return (d.length === 12 && d.indexOf('380') === 0) ? '+' + d : null;
+            var d = v.replace(/\D/g, ''), intl = v.trim().charAt(0) === '+';
+            if (d.length === 13 && d.indexOf('3800') === 0) d = '380' + d.slice(4); /* +380 0XX... */
+            if (!intl && d.length === 10 && d.charAt(0) === '0') d = '38' + d;
+            if (d.indexOf('380') === 0) return d.length === 12 ? '+' + d : null;
+            return (intl && d.length >= 8 && d.length <= 15 && d.charAt(0) !== '0') ? '+' + d : null; /* інші країни */
          }
          function normalizeNick(v) {
             var n = v.trim().replace(/^https?:\/\/t\.me\//i, '').replace(/^@/, '');
@@ -2110,15 +2169,15 @@
 
          form.addEventListener('submit', function (e) {
             e.preventDefault();
-            var name = form.name.value.trim(), method = val('method') || 'phone', raw = contact.value, c;
+            var name = nameInput.value.trim(), method = val('method') || 'phone', raw = contact.value, c;
             var ok = true;
             setErr('err-name', ''); setErr('err-contact', ''); setErr('err-consent', ''); setErr('lead-error', '');
-            form.name.removeAttribute('aria-invalid'); contact.removeAttribute('aria-invalid');
+            nameInput.removeAttribute('aria-invalid'); contact.removeAttribute('aria-invalid');
 
-            if (name.length < 2) { setErr('err-name', 'Вкажіть, як до вас звертатися.'); form.name.setAttribute('aria-invalid', 'true'); ok = false; }
+            if (name.length < 2) { setErr('err-name', 'Вкажіть, як до вас звертатися.'); nameInput.setAttribute('aria-invalid', 'true'); ok = false; }
             c = method === 'telegram' ? normalizeNick(raw) : normalizePhone(raw);
             if (!c) {
-               setErr('err-contact', method === 'telegram' ? 'Вкажіть нік у форматі @нік (від 5 символів).' : 'Вкажіть номер у форматі +380XXXXXXXXX або 0XXXXXXXXX.');
+               setErr('err-contact', method === 'telegram' ? 'Вкажіть нік у форматі @нік (від 5 символів).' : 'Вкажіть номер у форматі +38 (0XX) XX-XX-XXX або міжнародний із +.');
                contact.setAttribute('aria-invalid', 'true'); ok = false;
             }
             if (!$('consent-processing').checked) { setErr('err-consent', 'Щоб надіслати заявку, потрібна ваша згода.'); ok = false; }

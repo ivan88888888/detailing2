@@ -266,6 +266,16 @@ a:focus-visible, button:focus-visible {
 /* ===== Форма запису ===== */
 .field-error { margin-top: .4rem; font-size: .85rem; line-height: 1.4; color: rgb(var(--ink)); padding-left: .6rem; border-left: 3px solid rgb(var(--accent)); }
 input[aria-invalid="true"] { border-color: rgb(var(--accent)); }
+
+/* Автозаповнення не перефарбовує поля (працює і з увімкненим «зменшенням руху») */
+#lead-form input:-webkit-autofill,
+#lead-form input:-webkit-autofill:hover,
+#lead-form input:-webkit-autofill:focus,
+#lead-form input:-webkit-autofill:active {
+  -webkit-box-shadow: 0 0 0 1000px rgb(var(--base)) inset;
+  -webkit-text-fill-color: rgb(var(--ink));
+  caret-color: rgb(var(--ink));
+}
 .btn-accent:disabled { opacity: .6; cursor: progress; transform: none; filter: none; }
 
 /* Заповнювачі в юридичному тексті: підсвічені, щоб їх не пропустити */
